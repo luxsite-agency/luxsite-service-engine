@@ -55,7 +55,12 @@
         {% set _ogImage %}{% block ogImage %}{{ theme.url('og_image') ?? theme.url('hero_image') ?? site.heroImagePath ?? '' }}{% endblock %}{% endset %}
         {% set _ogImage = _ogImage|trim ~%}
         <meta property="og:type" content="{% block ogType %}website{% endblock %}">
-        <meta property="og:title" content="{{ (_pmTitle ?: block('title'))|striptags|trim }}">
+        {#- block('title') уже екранований: без розкодування сутностей `&amp;` у назві бренду друкувався б як `&amp;amp;` (як _desc вище) -#}
+        {% set _ogTitle = (_pmTitle ?: block('title'))|striptags|trim|replace({
+            '&nbsp;': ' ', '&#039;': "'", '&#39;': "'", '&quot;': '"',
+            '&lt;': '<', '&gt;': '>', '&amp;': '&',
+        }) %}
+        <meta property="og:title" content="{{ _ogTitle }}">
         {% if _desc %}<meta property="og:description" content="{{ _desc }}">{% endif ~%}
         <meta property="og:url" content="{{ _canon[locale]|default(app.request.uri) }}">
         <meta property="og:site_name" content="{{ site.name }}">
