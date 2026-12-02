@@ -36,7 +36,7 @@ final class PageSchemaKernel extends Kernel
             'crumbs_after_home' => [['name' => ['en' => 'New York Guide', 'ru' => 'Справочник'], 'url' => '/']],
             'crumb_parent' => 'crumb_parent',
             'faq_locales' => ['en'],
-            'pages' => ['calculator' => [['@context' => 'https://schema.org', '@type' => 'WebApplication', 'name' => 'Calculator', 'url' => '{base}/calculator/']]],
+            'pages' => ['benefit-calculator' => [['@context' => 'https://schema.org', '@type' => 'WebApplication', 'name' => 'Calculator', 'url' => '{base}/benefit-calculator/']]],
         ]);
     }
 

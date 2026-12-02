@@ -28,7 +28,7 @@ final class PageSchemaTest extends SeoTestCase
     {
         parent::setUp();
         $em = $this->em();
-        $em->find(ServiceCity::class, $this->cityId)->setMetaTitleEn('NY Guide: The Complete Guide | Guide Org')->setMetaDescEn('Home description');
+        $em->find(ServiceCity::class, $this->apexCityId)->setMetaTitleEn('NY Guide: The Complete Guide | Guide Org')->setMetaDescEn('Home description');
         $em->persist((new ServicePage())->setSite($this->site())->setSlugUk('injured-workers')
             ->setTitleEn('For injured workers')->setDescEn('<p>Hub.</p>')->setTitleRu('Работникам'));
         $em->persist((new ServicePage())->setSite($this->site())->setSlugUk('payment-schedule')
@@ -38,7 +38,7 @@ final class PageSchemaTest extends SeoTestCase
                 . "\n<details open><summary>Weekly or biweekly?</summary>\n  <p>Biweekly.</p>\n  <p>Two weeks at a time.</p></details></div>")
             ->setTitleRu('Когда платят')->setDescRu('<details><summary>Вопрос?</summary><p>Ответ.</p></details>')
             ->setExtra(['published' => ['en' => '2026-07-31'], 'modified' => ['en' => '2026-12-02'], 'reviewed' => ['en' => '2026-10-07'], 'crumb_parent' => ['en' => 'injured-workers']]));
-        $em->persist((new ServicePage())->setSite($this->site())->setSlugUk('calculator')
+        $em->persist((new ServicePage())->setSite($this->site())->setSlugUk('benefit-calculator')
             ->setTitleEn('Benefit calculator')->setDescEn('<p>Calc.</p>'));
         $em->flush();
         $em->clear();
@@ -108,10 +108,10 @@ final class PageSchemaTest extends SeoTestCase
     public function testBrandNodesSameOnEveryPageAndPageNodesOnlyWhereConfigured(): void
     {
         $a = $this->ld('/payment-schedule/');
-        $b = $this->ld('/calculator/');
+        $b = $this->ld('/benefit-calculator/');
         self::assertSame(['BreadcrumbList', 'Organization', 'Attorney+LegalService', 'WebPage', 'WebApplication'], $this->types($b), 'без FAQ у тексті — без FAQPage');
         self::assertSame($this->node($a, 'Attorney+LegalService'), $this->node($b, 'Attorney+LegalService'));
-        self::assertSame('https://' . $this->apex . '/calculator/', $this->node($b, 'WebApplication')['url']);
+        self::assertSame('https://' . $this->apex . '/benefit-calculator/', $this->node($b, 'WebApplication')['url']);
         self::assertArrayNotHasKey('datePublished', $this->node($b, 'WebPage'), 'нема дати в extra — нема й поля');
         self::assertCount(3, $this->node($b, 'BreadcrumbList')['itemListElement']);
     }
