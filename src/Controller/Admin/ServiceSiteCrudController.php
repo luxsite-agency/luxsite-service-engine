@@ -110,5 +110,16 @@ class ServiceSiteCrudController extends AbstractCrudController
             yield HtmlField::new('termsEn', 'Умови en')->hideOnIndex()
                 ->setHelp('Порожньо — типовий текст рушія англійською');
         }
+        if (\in_array('es', $this->locales, true)) {
+            yield FormField::addFieldset('English');
+            yield TextField::new('brandNameEs', 'Коротка назва бренду es')->hideOnIndex();
+            yield TextField::new('aboutTitleEs', '«Про нас»: заголовок es')->hideOnIndex();
+            yield HtmlField::new('aboutEs', '«Про нас»: текст es')->hideOnIndex()
+                ->setHelp('Порожньо — сторінки «Про нас» іспанською нема (без фолбеку на uk).');
+            yield HtmlField::new('privacyEs', 'Політика конфіденційності es')->hideOnIndex()
+                ->setHelp('Порожньо — типовий текст рушія іспанською');
+            yield HtmlField::new('termsEs', 'Умови es')->hideOnIndex()
+                ->setHelp('Порожньо — типовий текст рушія іспанською');
+        }
     }
 }

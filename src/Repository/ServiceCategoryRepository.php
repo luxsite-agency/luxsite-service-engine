@@ -41,6 +41,11 @@ class ServiceCategoryRepository extends ServiceEntityRepository
                 ?? $this->findOneBy(['site' => $site, 'slugEn' => null, 'slugUk' => $slug, 'active' => true]);
         }
 
+        if ($locale === 'es') {
+            return $this->findOneBy(['site' => $site, 'slugEs' => $slug, 'active' => true])
+                ?? $this->findOneBy(['site' => $site, 'slugEs' => null, 'slugUk' => $slug, 'active' => true]);
+        }
+
         if ($locale === 'ru') {
             return $this->findOneBy(['site' => $site, 'slugRu' => $slug, 'active' => true])
                 ?? $this->findOneBy(['site' => $site, 'slugRu' => null, 'slugUk' => $slug, 'active' => true]);

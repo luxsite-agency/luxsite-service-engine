@@ -34,7 +34,9 @@ use Vich\UploaderBundle\Mapping\Attribute as Vich;
 #[ORM\Table(name: 'service_page')]
 #[ORM\UniqueConstraint(name: 'uniq_svc_page_site_slug_uk', columns: ['site_id', 'slug_uk'])]
 #[ORM\UniqueConstraint(name: 'uniq_svc_page_site_slug_en', columns: ['site_id', 'slug_en'])]
+#[ORM\UniqueConstraint(name: 'uniq_svc_page_site_slug_es', columns: ['site_id', 'slug_es'])]
 #[UniqueEntity(fields: ['site', 'slugEn'], errorPath: 'slugEn', message: 'Слаг en уже використовується.')]
+#[UniqueEntity(fields: ['site', 'slugEs'], errorPath: 'slugEs', message: 'Слаг es уже використовується.')]
 #[ORM\UniqueConstraint(name: 'uniq_svc_page_site_slug_ru', columns: ['site_id', 'slug_ru'])]
 #[ORM\Index(columns: ['site_id', 'active', 'position'], name: 'idx_svc_page_site_active')]
 #[Vich\Uploadable]
@@ -101,6 +103,11 @@ class ServicePage implements TimestampableInterface
     private ?string $slugEn = null;
 
     #[ORM\Column(length: 160, nullable: true)]
+    #[Assert\Regex(pattern: '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', message: 'Слаг — лише латиниця в нижньому регістрі, цифри й дефіс.')]
+    #[Assert\Length(max: 160, maxMessage: 'Слаг — не довше {{ limit }} символів.')]
+    private ?string $slugEs = null;
+
+    #[ORM\Column(length: 160, nullable: true)]
     #[Assert\Regex(pattern: self::SLUG_PATTERN, message: 'Слаг — лише латиниця в нижньому регістрі, цифри й дефіс (vakansii).')]
     private ?string $slugRu = null;
 
@@ -110,6 +117,9 @@ class ServicePage implements TimestampableInterface
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $titleEn = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $titleEs = null;
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $titleRu = null;
@@ -122,6 +132,9 @@ class ServicePage implements TimestampableInterface
     private ?string $leadEn = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $leadEs = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $leadRu = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
@@ -129,6 +142,9 @@ class ServicePage implements TimestampableInterface
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $descEn = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $descEs = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $descRu = null;
@@ -140,6 +156,9 @@ class ServicePage implements TimestampableInterface
     private ?string $metaTitleEn = null;
 
     #[ORM\Column(length: 255, nullable: true)]
+    private ?string $metaTitleEs = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
     private ?string $metaTitleRu = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
@@ -147,6 +166,9 @@ class ServicePage implements TimestampableInterface
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $metaDescEn = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $metaDescEs = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $metaDescRu = null;
@@ -157,6 +179,9 @@ class ServicePage implements TimestampableInterface
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $h1En = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $h1Es = null;
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $h1Ru = null;
@@ -521,8 +546,8 @@ class ServicePage implements TimestampableInterface
     /** H1 мовою сторінки: свій H1 > заголовок (обидва з фолбеком ru→uk) */
     public function h1(string $locale): string
     {
-        if ($locale === 'en') {
-            return (string) ($this->h1En ?: $this->titleEn);
+        if (\in_array($locale, \App\ServiceSite\SiteLocales::OWN_CONTENT, true)) {
+            return (string) ($this->locRaw('h1', $locale) ?: $this->locRaw('title', $locale));
         }
 
         return (string) ($this->locRaw('h1', $locale) ?: $this->locRaw('title', $locale) ?: $this->loc('h1', $locale) ?: $this->titleUk);
@@ -708,9 +733,21 @@ class ServicePage implements TimestampableInterface
         return $this->slugEn;
     }
 
+    public function getSlugEs(): ?string
+    {
+        return $this->slugEs;
+    }
+
     public function setSlugEn(?string $slugEn): self
     {
         $this->slugEn = $slugEn === null || trim($slugEn) === '' ? null : trim($slugEn);
+
+        return $this;
+    }
+
+    public function setSlugEs(?string $slugEs): self
+    {
+        $this->slugEs = $slugEs === null || trim($slugEs) === '' ? null : trim($slugEs);
 
         return $this;
     }
@@ -720,9 +757,21 @@ class ServicePage implements TimestampableInterface
         return $this->titleEn;
     }
 
+    public function getTitleEs(): ?string
+    {
+        return $this->titleEs;
+    }
+
     public function setTitleEn(?string $titleEn): self
     {
         $this->titleEn = $titleEn;
+
+        return $this;
+    }
+
+    public function setTitleEs(?string $titleEs): self
+    {
+        $this->titleEs = $titleEs;
 
         return $this;
     }
@@ -732,9 +781,21 @@ class ServicePage implements TimestampableInterface
         return $this->leadEn;
     }
 
+    public function getLeadEs(): ?string
+    {
+        return $this->leadEs;
+    }
+
     public function setLeadEn(?string $leadEn): self
     {
         $this->leadEn = $leadEn;
+
+        return $this;
+    }
+
+    public function setLeadEs(?string $leadEs): self
+    {
+        $this->leadEs = $leadEs;
 
         return $this;
     }
@@ -744,9 +805,21 @@ class ServicePage implements TimestampableInterface
         return $this->descEn;
     }
 
+    public function getDescEs(): ?string
+    {
+        return $this->descEs;
+    }
+
     public function setDescEn(?string $descEn): self
     {
         $this->descEn = $descEn;
+
+        return $this;
+    }
+
+    public function setDescEs(?string $descEs): self
+    {
+        $this->descEs = $descEs;
 
         return $this;
     }
@@ -756,9 +829,21 @@ class ServicePage implements TimestampableInterface
         return $this->metaTitleEn;
     }
 
+    public function getMetaTitleEs(): ?string
+    {
+        return $this->metaTitleEs;
+    }
+
     public function setMetaTitleEn(?string $metaTitleEn): self
     {
         $this->metaTitleEn = $metaTitleEn;
+
+        return $this;
+    }
+
+    public function setMetaTitleEs(?string $metaTitleEs): self
+    {
+        $this->metaTitleEs = $metaTitleEs;
 
         return $this;
     }
@@ -768,9 +853,21 @@ class ServicePage implements TimestampableInterface
         return $this->metaDescEn;
     }
 
+    public function getMetaDescEs(): ?string
+    {
+        return $this->metaDescEs;
+    }
+
     public function setMetaDescEn(?string $metaDescEn): self
     {
         $this->metaDescEn = $metaDescEn;
+
+        return $this;
+    }
+
+    public function setMetaDescEs(?string $metaDescEs): self
+    {
+        $this->metaDescEs = $metaDescEs;
 
         return $this;
     }
@@ -780,9 +877,21 @@ class ServicePage implements TimestampableInterface
         return $this->h1En;
     }
 
+    public function getH1Es(): ?string
+    {
+        return $this->h1Es;
+    }
+
     public function setH1En(?string $h1En): self
     {
         $this->h1En = $h1En;
+
+        return $this;
+    }
+
+    public function setH1Es(?string $h1Es): self
+    {
+        $this->h1Es = $h1Es;
 
         return $this;
     }

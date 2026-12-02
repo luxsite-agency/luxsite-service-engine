@@ -67,10 +67,13 @@ class ServiceTeamMemberCrudController extends AbstractCrudController
         yield IdField::new('id')->onlyOnIndex();
         yield AssociationField::new('city', 'Місто')
             ->setHelp('Людину видно лише на сайті цього міста, у блоці «Команда».');
-        yield TextField::new('nameUk', 'Ім\'я uk')->setRequired(!\in_array('en', $this->locales, true) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')
+        yield TextField::new('nameUk', 'Ім\'я uk')->setRequired(!array_intersect(['en', 'es'], $this->locales) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')
             ->setHelp('Імʼя, як його бачить відвідувач. Прізвище зазвичай не пишемо.');
         if (\in_array('en', $this->locales, true)) {
             yield TextField::new('nameEn', 'Ім\'я en')->hideOnIndex()->setRequired(false);
+        }
+        if (\in_array('es', $this->locales, true)) {
+            yield TextField::new('nameEs', 'Ім\'я es')->hideOnIndex()->setRequired(false);
         }
         yield TextField::new('nameRu', 'Ім\'я ru')->hideOnIndex()
             ->setHelp('Порожньо - показується українське імʼя.');
@@ -79,12 +82,18 @@ class ServiceTeamMemberCrudController extends AbstractCrudController
         if (\in_array('en', $this->locales, true)) {
             yield TextField::new('roleEn', 'Роль en')->hideOnIndex()->setRequired(false);
         }
+        if (\in_array('es', $this->locales, true)) {
+            yield TextField::new('roleEs', 'Роль es')->hideOnIndex()->setRequired(false);
+        }
         yield TextField::new('roleRu', 'Роль ru')->hideOnIndex()
             ->setHelp('Порожньо - показується українська посада.');
         yield TextareaField::new('descUk', 'Опис uk')->hideOnIndex()
             ->setHelp('Кілька речень про досвід. Не обовʼязково: без опису картка теж виглядає нормально.');
         if (\in_array('en', $this->locales, true)) {
             yield TextareaField::new('descEn', 'Опис en')->hideOnIndex()->setRequired(false);
+        }
+        if (\in_array('es', $this->locales, true)) {
+            yield TextareaField::new('descEs', 'Опис es')->hideOnIndex()->setRequired(false);
         }
         yield TextareaField::new('descRu', 'Опис ru')->hideOnIndex()
             ->setHelp('Порожньо - показується український опис.');

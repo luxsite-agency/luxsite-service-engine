@@ -67,13 +67,13 @@ final class LeadController extends AbstractController
         // тіло понад post_max_size PHP мовчки викидає разом із $_POST (і токеном) — кажемо про розмір, а не «сесія застаріла»
         $max = ImageApiController::iniBytes((string) ini_get('post_max_size'));
         if ($request->request->count() === 0 && $max > 0 && (int) $request->server->get('CONTENT_LENGTH', 0) > $max) {
-            $this->addFlash('lead_error', $locale === 'en' ? 'Files are too large. Reduce their size or submit without them.' : ($locale === 'ru' ? 'Файлы слишком большие, уменьшите их или отправьте без них.' : 'Файли завеликі, зменште їх або надішліть без них.'));
+            $this->addFlash('lead_error', \in_array($locale, \App\ServiceSite\SiteLocales::OWN_CONTENT, true) ? 'Files are too large. Reduce their size or submit without them.' : ($locale === 'ru' ? 'Файлы слишком большие, уменьшите их или отправьте без них.' : 'Файли завеликі, зменште їх або надішліть без них.'));
 
             return $this->redirect($back);
         }
 
         if (!$this->isCsrfTokenValid('sv_lead', (string) $request->request->get('_token'))) {
-            $this->addFlash('lead_error', $locale === 'en' ? 'Your session has expired. Please try again.' : 'Сесія застаріла, спробуйте ще раз.');
+            $this->addFlash('lead_error', \in_array($locale, \App\ServiceSite\SiteLocales::OWN_CONTENT, true) ? 'Your session has expired. Please try again.' : 'Сесія застаріла, спробуйте ще раз.');
 
             return $this->redirect($back);
         }
@@ -93,7 +93,7 @@ final class LeadController extends AbstractController
         $phoneDigits = preg_replace('/\D/', '', $phone) ?? '';
         if (\strlen($phoneDigits) < 9 || \strlen($phoneDigits) > 15
             || mb_strlen($name) > 128 || mb_strlen($message) > 3000) {
-            $this->addFlash('lead_error', $locale === 'en' ? 'Please check your phone number.' : 'Перевірте номер телефону.');
+            $this->addFlash('lead_error', \in_array($locale, \App\ServiceSite\SiteLocales::OWN_CONTENT, true) ? 'Please check your phone number.' : 'Перевірте номер телефону.');
 
             return $this->redirect($back);
         }
@@ -102,7 +102,7 @@ final class LeadController extends AbstractController
         $emailRaw = $request->request->all()['email'] ?? '';
         $email = \is_scalar($emailRaw) ? trim((string) $emailRaw) : '';
         if ($email !== '' && (mb_strlen($email) > 180 || preg_match('/[\r\n]/', $email) === 1 || filter_var($email, \FILTER_VALIDATE_EMAIL) === false)) {
-            $this->addFlash('lead_error', $locale === 'en' ? 'Please check your email address.' : ($locale === 'ru' ? 'Проверьте адрес email.' : 'Перевірте адресу email.'));
+            $this->addFlash('lead_error', \in_array($locale, \App\ServiceSite\SiteLocales::OWN_CONTENT, true) ? 'Please check your email address.' : ($locale === 'ru' ? 'Проверьте адрес email.' : 'Перевірте адресу email.'));
 
             return $this->redirect($back);
         }
@@ -124,7 +124,7 @@ final class LeadController extends AbstractController
         }
 
         if (!$this->rateLimit->isAccepted($request)) {
-            $this->addFlash('lead_error', $locale === 'en' ? 'Too many requests. Please try again later or call us.' : 'Забагато заявок поспіль - спробуйте пізніше або подзвоніть нам.');
+            $this->addFlash('lead_error', \in_array($locale, \App\ServiceSite\SiteLocales::OWN_CONTENT, true) ? 'Too many requests. Please try again later or call us.' : 'Забагато заявок поспіль - спробуйте пізніше або подзвоніть нам.');
 
             return $this->redirect($back);
         }
@@ -144,7 +144,7 @@ final class LeadController extends AbstractController
         try {
             $stored = $this->files->store($uploads);
         } catch (\Throwable $e) {
-            $this->addFlash('lead_error', $locale === 'en' ? 'Could not save the files. Please try again or submit without them.' : ($locale === 'ru' ? 'Не удалось сохранить файлы, попробуйте ещё раз или отправьте без них.' : 'Не вдалося зберегти файли, спробуйте ще раз або надішліть без них.'));
+            $this->addFlash('lead_error', \in_array($locale, \App\ServiceSite\SiteLocales::OWN_CONTENT, true) ? 'Could not save the files. Please try again or submit without them.' : ($locale === 'ru' ? 'Не удалось сохранить файлы, попробуйте ещё раз или отправьте без них.' : 'Не вдалося зберегти файли, спробуйте ще раз або надішліть без них.'));
 
             return $this->redirect($back);
         }

@@ -111,17 +111,33 @@ class ServiceSite implements TimestampableInterface
     #[ORM\Column(length: 128, nullable: true)]
     private ?string $brandNameEn = null;
 
+    // англійська версія (22.10.2026): без фолбеку на uk
+    #[ORM\Column(length: 128, nullable: true)]
+    private ?string $brandNameEs = null;
+
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $aboutTitleEn = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $aboutTitleEs = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $aboutEn = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $aboutEs = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $privacyEn = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $privacyEs = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $termsEn = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $termsEs = null;
 
     /**
      * Сирий текст «Про нас» для мови сторінки: uk і ru — українське поле (так сторінку й пункт меню вмикали до 22.10.2026),
@@ -371,9 +387,21 @@ class ServiceSite implements TimestampableInterface
         return $this->brandNameEn;
     }
 
+    public function getBrandNameEs(): ?string
+    {
+        return $this->brandNameEs;
+    }
+
     public function setBrandNameEn(?string $brandNameEn): self
     {
         $this->brandNameEn = $brandNameEn === '' ? null : $brandNameEn;
+
+        return $this;
+    }
+
+    public function setBrandNameEs(?string $brandNameEs): self
+    {
+        $this->brandNameEs = $brandNameEs === '' ? null : $brandNameEs;
 
         return $this;
     }
@@ -383,9 +411,21 @@ class ServiceSite implements TimestampableInterface
         return $this->aboutTitleEn;
     }
 
+    public function getAboutTitleEs(): ?string
+    {
+        return $this->aboutTitleEs;
+    }
+
     public function setAboutTitleEn(?string $aboutTitleEn): self
     {
         $this->aboutTitleEn = $aboutTitleEn === '' ? null : $aboutTitleEn;
+
+        return $this;
+    }
+
+    public function setAboutTitleEs(?string $aboutTitleEs): self
+    {
+        $this->aboutTitleEs = $aboutTitleEs === '' ? null : $aboutTitleEs;
 
         return $this;
     }
@@ -395,9 +435,21 @@ class ServiceSite implements TimestampableInterface
         return $this->aboutEn;
     }
 
+    public function getAboutEs(): ?string
+    {
+        return $this->aboutEs;
+    }
+
     public function setAboutEn(?string $aboutEn): self
     {
         $this->aboutEn = $aboutEn === '' ? null : $aboutEn;
+
+        return $this;
+    }
+
+    public function setAboutEs(?string $aboutEs): self
+    {
+        $this->aboutEs = $aboutEs === '' ? null : $aboutEs;
 
         return $this;
     }
@@ -407,9 +459,21 @@ class ServiceSite implements TimestampableInterface
         return $this->privacyEn;
     }
 
+    public function getPrivacyEs(): ?string
+    {
+        return $this->privacyEs;
+    }
+
     public function setPrivacyEn(?string $privacyEn): self
     {
         $this->privacyEn = $privacyEn === '' ? null : $privacyEn;
+
+        return $this;
+    }
+
+    public function setPrivacyEs(?string $privacyEs): self
+    {
+        $this->privacyEs = $privacyEs === '' ? null : $privacyEs;
 
         return $this;
     }
@@ -419,9 +483,21 @@ class ServiceSite implements TimestampableInterface
         return $this->termsEn;
     }
 
+    public function getTermsEs(): ?string
+    {
+        return $this->termsEs;
+    }
+
     public function setTermsEn(?string $termsEn): self
     {
         $this->termsEn = $termsEn === '' ? null : $termsEn;
+
+        return $this;
+    }
+
+    public function setTermsEs(?string $termsEs): self
+    {
+        $this->termsEs = $termsEs === '' ? null : $termsEs;
 
         return $this;
     }

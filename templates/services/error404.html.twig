@@ -10,7 +10,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title>{{ isRu ? 'Страница не найдена (404)' : (_l == 'en' ? 'Page not found (404)' : 'Сторінку не знайдено (404)') }}</title>
+    <title>{{ isRu ? 'Страница не найдена (404)' : (_l == 'en' ? 'Page not found (404)' : (_l == 'es' ? 'Página no encontrada (404)' : 'Сторінку не знайдено (404)')) }}</title>
     <style>
         body { margin: 0; font-family: 'Segoe UI', Roboto, Arial, sans-serif; background: #f7f8fa; color: #24334f;
                min-height: 100vh; display: flex; align-items: center; justify-content: center; }
@@ -39,6 +39,11 @@
         <p class="sub">The link may be outdated, or there is a typo in the address.</p>
         <a class="btn" href="{{ _home }}">Back to home</a><br>
         <a class="plain" href="{{ _home }}services/">All services</a>
+    {% elseif _l == 'es' %}
+        <p class="msg">Esta página no existe</p>
+        <p class="sub">Es posible que el enlace esté desactualizado o que haya un error en la dirección.</p>
+        <a class="btn" href="{{ _home }}">Volver al inicio</a><br>
+        <a class="plain" href="{{ _home }}services/">Todos los servicios</a>
     {% else %}
         <p class="msg">Такої сторінки немає</p>
         <p class="sub">Можливо, посилання застаріло або в адресі одрук.</p>

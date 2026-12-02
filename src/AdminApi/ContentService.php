@@ -45,43 +45,55 @@ final class ContentService
             'desc2_uk' => 'desc2Uk', 'desc2_ru' => 'desc2Ru', 'desc3_uk' => 'desc3Uk', 'desc3_ru' => 'desc3Ru', 'tab_title_uk' => 'tabTitleUk', 'tab_title_ru' => 'tabTitleRu',
             'meta_title_uk' => 'metaTitleUk', 'meta_title_ru' => 'metaTitleRu', 'meta_desc_uk' => 'metaDescUk', 'meta_desc_ru' => 'metaDescRu',
             'faq_uk' => 'faqUk', 'faq_ru' => 'faqRu', 'image_alt' => 'imageAlt', 'active' => 'active', 'noindex' => 'noindex',
-            'slug_en' => 'slugEn', 'title_en' => 'titleEn', 'lead_en' => 'leadEn', 'desc_en' => 'descEn', 'desc2_en' => 'desc2En', 'desc3_en' => 'desc3En', 'tab_title_en' => 'tabTitleEn', 'name_en' => 'nameEn', 'meta_title_en' => 'metaTitleEn', 'meta_desc_en' => 'metaDescEn', 'faq_en' => 'faqEn'],
+            'slug_en' => 'slugEn', 'title_en' => 'titleEn', 'lead_en' => 'leadEn', 'desc_en' => 'descEn', 'desc2_en' => 'desc2En', 'desc3_en' => 'desc3En', 'tab_title_en' => 'tabTitleEn', 'name_en' => 'nameEn', 'meta_title_en' => 'metaTitleEn', 'meta_desc_en' => 'metaDescEn', 'faq_en' => 'faqEn',
+            'slug_es' => 'slugEs', 'title_es' => 'titleEs', 'lead_es' => 'leadEs', 'desc_es' => 'descEs', 'desc2_es' => 'desc2Es', 'desc3_es' => 'desc3Es', 'tab_title_es' => 'tabTitleEs', 'name_es' => 'nameEs', 'meta_title_es' => 'metaTitleEs', 'meta_desc_es' => 'metaDescEs', 'faq_es' => 'faqEs'],
         'categories' => ['title_uk' => 'titleUk', 'title_ru' => 'titleRu', 'desc_uk' => 'descUk', 'desc_ru' => 'descRu', 'desc2_uk' => 'desc2Uk', 'desc2_ru' => 'desc2Ru',
             'desc3_uk' => 'desc3Uk', 'desc3_ru' => 'desc3Ru', 'meta_title_uk' => 'metaTitleUk', 'meta_title_ru' => 'metaTitleRu', 'meta_desc_uk' => 'metaDescUk',
             'meta_desc_ru' => 'metaDescRu', 'image_alt' => 'imageAlt', 'active' => 'active', 'landing' => 'landing', 'noindex' => 'noindex',
-            'lead_en' => 'leadEn', 'faq_en' => 'faqEn', 'slug_en' => 'slugEn', 'title_en' => 'titleEn', 'desc_en' => 'descEn', 'desc2_en' => 'desc2En', 'desc3_en' => 'desc3En', 'meta_title_en' => 'metaTitleEn', 'meta_desc_en' => 'metaDescEn'],
+            'lead_en' => 'leadEn', 'faq_en' => 'faqEn', 'slug_en' => 'slugEn', 'title_en' => 'titleEn', 'desc_en' => 'descEn', 'desc2_en' => 'desc2En', 'desc3_en' => 'desc3En', 'meta_title_en' => 'metaTitleEn', 'meta_desc_en' => 'metaDescEn',
+            'lead_es' => 'leadEs', 'faq_es' => 'faqEs', 'slug_es' => 'slugEs', 'title_es' => 'titleEs', 'desc_es' => 'descEs', 'desc2_es' => 'desc2Es', 'desc3_es' => 'desc3Es', 'meta_title_es' => 'metaTitleEs', 'meta_desc_es' => 'metaDescEs'],
         'districts' => ['name_uk' => 'nameUk', 'name_ru' => 'nameRu', 'title_uk' => 'titleUk', 'title_ru' => 'titleRu', 'lead_uk' => 'leadUk', 'lead_ru' => 'leadRu',
             'desc_uk' => 'descUk', 'desc_ru' => 'descRu', 'meta_title_uk' => 'metaTitleUk', 'meta_title_ru' => 'metaTitleRu', 'meta_desc_uk' => 'metaDescUk',
             'meta_desc_ru' => 'metaDescRu', 'sub_areas_uk' => 'subAreasUk', 'sub_areas_ru' => 'subAreasRu', 'faq_uk' => 'faqUk', 'faq_ru' => 'faqRu', 'active' => 'active',
-            'group_en' => 'groupEn', 'slug_en' => 'slugEn', 'name_en' => 'nameEn', 'title_en' => 'titleEn', 'lead_en' => 'leadEn', 'desc_en' => 'descEn', 'meta_title_en' => 'metaTitleEn', 'meta_desc_en' => 'metaDescEn', 'sub_areas_en' => 'subAreasEn', 'faq_en' => 'faqEn'],
+            'group_en' => 'groupEn', 'slug_en' => 'slugEn', 'name_en' => 'nameEn', 'title_en' => 'titleEn', 'lead_en' => 'leadEn', 'desc_en' => 'descEn', 'meta_title_en' => 'metaTitleEn', 'meta_desc_en' => 'metaDescEn', 'sub_areas_en' => 'subAreasEn', 'faq_en' => 'faqEn',
+            'group_es' => 'groupEs', 'slug_es' => 'slugEs', 'name_es' => 'nameEs', 'title_es' => 'titleEs', 'lead_es' => 'leadEs', 'desc_es' => 'descEs', 'meta_title_es' => 'metaTitleEs', 'meta_desc_es' => 'metaDescEs', 'sub_areas_es' => 'subAreasEs', 'faq_es' => 'faqEs'],
         'posts' => ['title_uk' => 'titleUk', 'title_ru' => 'titleRu', 'lead_uk' => 'leadUk', 'lead_ru' => 'leadRu', 'desc_uk' => 'descUk', 'desc_ru' => 'descRu',
             'meta_title_uk' => 'metaTitleUk', 'meta_title_ru' => 'metaTitleRu', 'meta_desc_uk' => 'metaDescUk', 'meta_desc_ru' => 'metaDescRu',
             'image_alt' => 'imageAlt', 'image_alt_ru' => 'imageAltRu', 'active' => 'active',
             // англійська (22.10.2026): без фолбеку на uk; слаг — як і uk/ru, лише в адмінці
             'title_en' => 'titleEn', 'lead_en' => 'leadEn', 'desc_en' => 'descEn', 'meta_title_en' => 'metaTitleEn',
-            'meta_desc_en' => 'metaDescEn', 'image_alt_en' => 'imageAltEn'],
+            'title_es' => 'titleEs', 'lead_es' => 'leadEs', 'desc_es' => 'descEs', 'meta_title_es' => 'metaTitleEs',
+            'meta_desc_en' => 'metaDescEn', 'image_alt_en' => 'imageAltEn',
+            'meta_desc_es' => 'metaDescEs', 'image_alt_es' => 'imageAltEs'],
         'prices' => ['name_uk' => 'nameUk', 'name_ru' => 'nameRu', 'desc_uk' => 'descUk', 'desc_ru' => 'descRu', 'price' => 'price', 'price_prefix' => 'pricePrefix',
             'price_text_uk' => 'priceTextUk', 'price_text_ru' => 'priceTextRu', 'unit_uk' => 'unitUk', 'unit_ru' => 'unitRu', 'position' => 'position', 'active' => 'active', 'in_calculator' => 'inCalculator',
-            'name_en' => 'nameEn', 'desc_en' => 'descEn', 'price_text_en' => 'priceTextEn', 'unit_en' => 'unitEn'],
+            'name_en' => 'nameEn', 'desc_en' => 'descEn', 'price_text_en' => 'priceTextEn', 'unit_en' => 'unitEn',
+            'name_es' => 'nameEs', 'desc_es' => 'descEs', 'price_text_es' => 'priceTextEs', 'unit_es' => 'unitEs'],
         'item-texts' => ['title_uk' => 'titleUk', 'title_ru' => 'titleRu', 'lead_uk' => 'leadUk', 'lead_ru' => 'leadRu', 'desc_uk' => 'descUk', 'desc_ru' => 'descRu',
             'desc2_uk' => 'desc2Uk', 'desc2_ru' => 'desc2Ru', 'desc3_uk' => 'desc3Uk', 'desc3_ru' => 'desc3Ru', 'tab_title_uk' => 'tabTitleUk', 'tab_title_ru' => 'tabTitleRu',
             'meta_title_uk' => 'metaTitleUk', 'meta_title_ru' => 'metaTitleRu', 'meta_desc_uk' => 'metaDescUk', 'meta_desc_ru' => 'metaDescRu', 'faq_uk' => 'faqUk', 'faq_ru' => 'faqRu',
-            'title_en' => 'titleEn', 'lead_en' => 'leadEn', 'desc_en' => 'descEn', 'desc2_en' => 'desc2En', 'desc3_en' => 'desc3En', 'tab_title_en' => 'tabTitleEn', 'meta_title_en' => 'metaTitleEn', 'meta_desc_en' => 'metaDescEn', 'faq_en' => 'faqEn'],
+            'title_en' => 'titleEn', 'lead_en' => 'leadEn', 'desc_en' => 'descEn', 'desc2_en' => 'desc2En', 'desc3_en' => 'desc3En', 'tab_title_en' => 'tabTitleEn', 'meta_title_en' => 'metaTitleEn', 'meta_desc_en' => 'metaDescEn', 'faq_en' => 'faqEn',
+            'title_es' => 'titleEs', 'lead_es' => 'leadEs', 'desc_es' => 'descEs', 'desc2_es' => 'desc2Es', 'desc3_es' => 'desc3Es', 'tab_title_es' => 'tabTitleEs', 'meta_title_es' => 'metaTitleEs', 'meta_desc_es' => 'metaDescEs', 'faq_es' => 'faqEs'],
         'category-texts' => ['title_uk' => 'titleUk', 'title_ru' => 'titleRu', 'desc_uk' => 'descUk', 'desc_ru' => 'descRu', 'desc2_uk' => 'desc2Uk', 'desc2_ru' => 'desc2Ru',
             'desc3_uk' => 'desc3Uk', 'desc3_ru' => 'desc3Ru', 'meta_title_uk' => 'metaTitleUk', 'meta_title_ru' => 'metaTitleRu', 'meta_desc_uk' => 'metaDescUk', 'meta_desc_ru' => 'metaDescRu',
-            'title_en' => 'titleEn', 'desc_en' => 'descEn', 'desc2_en' => 'desc2En', 'desc3_en' => 'desc3En', 'meta_title_en' => 'metaTitleEn', 'meta_desc_en' => 'metaDescEn'],
+            'title_en' => 'titleEn', 'desc_en' => 'descEn', 'desc2_en' => 'desc2En', 'desc3_en' => 'desc3En', 'meta_title_en' => 'metaTitleEn', 'meta_desc_en' => 'metaDescEn',
+            'title_es' => 'titleEs', 'desc_es' => 'descEs', 'desc2_es' => 'desc2Es', 'desc3_es' => 'desc3Es', 'meta_title_es' => 'metaTitleEs', 'meta_desc_es' => 'metaDescEs'],
         'works' => ['title_uk' => 'titleUk', 'title_ru' => 'titleRu', 'caption_uk' => 'captionUk', 'caption_ru' => 'captionRu', 'image_alt' => 'imageAlt', 'position' => 'position', 'active' => 'active',
-            'title_en' => 'titleEn', 'caption_en' => 'captionEn'],
+            'title_en' => 'titleEn', 'caption_en' => 'captionEn',
+            'title_es' => 'titleEs', 'caption_es' => 'captionEs'],
         'team' => ['name_uk' => 'nameUk', 'name_ru' => 'nameRu', 'role_uk' => 'roleUk', 'role_ru' => 'roleRu', 'desc_uk' => 'descUk', 'desc_ru' => 'descRu', 'image_alt' => 'imageAlt',
             'position' => 'position', 'active' => 'active',
-            'name_en' => 'nameEn', 'role_en' => 'roleEn', 'desc_en' => 'descEn'],
+            'name_en' => 'nameEn', 'role_en' => 'roleEn', 'desc_en' => 'descEn',
+            'name_es' => 'nameEs', 'role_es' => 'roleEs', 'desc_es' => 'descEs'],
         'pages' => ['title_uk' => 'titleUk', 'title_ru' => 'titleRu', 'h1_uk' => 'h1Uk', 'h1_ru' => 'h1Ru', 'lead_uk' => 'leadUk', 'lead_ru' => 'leadRu',
             'desc_uk' => 'descUk', 'desc_ru' => 'descRu', 'meta_title_uk' => 'metaTitleUk', 'meta_title_ru' => 'metaTitleRu', 'meta_desc_uk' => 'metaDescUk',
             'meta_desc_ru' => 'metaDescRu', 'template' => 'template', 'noindex' => 'noindex', 'in_sitemap' => 'inSitemap', 'in_footer' => 'inFooter',
             'position' => 'position', 'active' => 'active',
-            'slug_en' => 'slugEn', 'title_en' => 'titleEn', 'h1_en' => 'h1En', 'lead_en' => 'leadEn', 'desc_en' => 'descEn', 'meta_title_en' => 'metaTitleEn', 'meta_desc_en' => 'metaDescEn'],
+            'slug_en' => 'slugEn', 'title_en' => 'titleEn', 'h1_en' => 'h1En', 'lead_en' => 'leadEn', 'desc_en' => 'descEn', 'meta_title_en' => 'metaTitleEn', 'meta_desc_en' => 'metaDescEn',
+            'slug_es' => 'slugEs', 'title_es' => 'titleEs', 'h1_es' => 'h1Es', 'lead_es' => 'leadEs', 'desc_es' => 'descEs', 'meta_title_es' => 'metaTitleEs', 'meta_desc_es' => 'metaDescEs'],
         'reviews' => ['author_uk' => 'authorUk', 'author_ru' => 'authorRu', 'text_uk' => 'textUk', 'text_ru' => 'textRu', 'location' => 'location', 'stars' => 'stars', 'image_alt' => 'imageAlt', 'active' => 'active',
-            'author_en' => 'authorEn', 'text_en' => 'textEn'],
+            'author_en' => 'authorEn', 'text_en' => 'textEn',
+            'author_es' => 'authorEs', 'text_es' => 'textEs'],
     ];
     private const array ENTITY = [
         'items' => ServiceItem::class, 'categories' => ServiceCategory::class, 'districts' => ServiceDistrict::class, 'posts' => ServicePost::class,
@@ -179,7 +191,7 @@ final class ContentService
         $site = $this->site($siteSlug);
         $e = $this->find($site, $kind, $id);
         $changed = $this->apply($kind, $e, $data);
-        $this->validate($e, isset($changed['slug_en']));
+        $this->validate($e, array_values(array_filter(['en', 'es'], static fn (string $l): bool => isset($changed['slug_' . $l]))));
         $this->em->flush();
         $this->audit('update', $kind, $e, $changed);
 
@@ -397,16 +409,19 @@ final class ContentService
     }
 
     /** Ті самі обмеження, що у формі адмінки (Assert сутності: stars 1–5 тощо) — інакше 422 без запису. */
-    private function validate(object $e, bool $englishSlugChanged = false): void
+    /** @param list<string> $ownSlugsChanged мови без фолбеку (en, es), чий слаг змінено — перевірка збігів адрес у корені */
+    private function validate(object $e, array $ownSlugsChanged = []): void
     {
         $violations = $this->validator->validate($e);
         $messages = [];
         foreach ($violations as $v) {
             $messages[] = ($v->getPropertyPath() !== '' ? $v->getPropertyPath() . ': ' : '') . $v->getMessage();
         }
-        if ($englishSlugChanged && ($e instanceof ServiceItem || $e instanceof ServiceCategory || $e instanceof ServicePage)) {
-            foreach ($this->rootSlugs->conflictsFor($e, 'en') as $message) {
-                $messages[] = 'slugEn: ' . $message;
+        if ($e instanceof ServiceItem || $e instanceof ServiceCategory || $e instanceof ServicePage) {
+            foreach ($ownSlugsChanged as $l) {
+                foreach ($this->rootSlugs->conflictsFor($e, $l) as $message) {
+                    $messages[] = 'slug' . ucfirst($l) . ': ' . $message;
+                }
             }
         }
         if ($messages === []) {
@@ -444,6 +459,9 @@ final class ContentService
                 if ($e->getSlugEn() !== null) {
                     $row += ['slug_en' => $e->getSlugEn(), 'title_en' => $e->getTitleEn()];
                 }
+                if ($e->getSlugEs() !== null) {
+                    $row += ['slug_es' => $e->getSlugEs(), 'title_es' => $e->getTitleEs()];
+                }
                 break;
             case 'prices':
                 $row += ['item_id' => $e->getItem()?->getId(), 'city' => $e->getCity()?->getSlug(), 'name_uk' => $e->getNameUk(), 'price' => $e->getPrice(), 'price_prefix' => $e->getPricePrefix(), 'price_text_uk' => $e->getPriceTextUk(), 'active' => $e->isActive()];
@@ -469,10 +487,12 @@ final class ContentService
                 break;
         }
 
-        foreach (['slug', 'title', 'name', 'author'] as $property) {
-            $getter = 'get' . ucfirst($property) . 'En';
-            if (method_exists($e, $getter)) {
-                $row[$property . '_en'] = $e->{$getter}();
+        foreach (['En', 'Es'] as $suffix) {
+            foreach (['slug', 'title', 'name', 'author'] as $property) {
+                $getter = 'get' . ucfirst($property) . $suffix;
+                if (method_exists($e, $getter)) {
+                    $row[$property . '_' . strtolower($suffix)] = $e->{$getter}();
+                }
             }
         }
 
