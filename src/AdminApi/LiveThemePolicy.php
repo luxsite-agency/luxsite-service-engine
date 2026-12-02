@@ -101,7 +101,7 @@ final class LiveThemePolicy
         'multiplier', 'name', 'noindex', 'object_type', 'opening_hours', 'option', 'perUnit', 'phone', 'pixelId', 'pixelJs',
         'position', 'price', 'pricePerSqm', 'pricePrefix', 'primary', 'publishedAt', 'q', 'reviewedAt', 'revindex', 'revindex0',
         'rows', 'ru', 'runtime', 'runtimeJs', 'schemaType', 'shortName', 'skip', 'slug', 'slugUk', 'source', 'stars', 'tagKind',
-        'telegram', 'uk', 'updatedAt', 'url', 'v', 'value', 'viber', 'whatsapp',
+        'telegram', 'uk', 'updatedAt', 'url', 'asset', 'v', 'value', 'viber', 'whatsapp',
         // сторінки app.pages (schema slug / app.pages): шлях, галерея; батько — лише як parentPage (parent заборонено: loop.parent)
         'images', 'parentPage', 'path', 'caption',
         // шаблони сторінок app.pages (H1, вид шаблону) і HTML-карта сайту (HtmlSitemap: розділи, назви, дочірні)

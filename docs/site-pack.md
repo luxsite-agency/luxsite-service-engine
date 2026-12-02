@@ -20,6 +20,7 @@ site-<key>/
 ├── themes/<key>/                   # → public/themes/<key>/ рушія: лого, фавікони, хіро, og, theme.css
 ├── translations/servicesite.*.yaml # → translations/site/ рушія: бренд-тексти, що перекривають дефолти
 ├── templates/                      # → templates/site/ рушія: свій дизайн (шаблони замість однойменних у рушії), необов'язково
+├── public/                         # → public/ рушія: корінь сайту (/assets/*, llms.txt, іконки), необов'язково
 ├── content/                        # початкові тексти (для нового сайту; на проді живуть у БД)
 ├── seo/                            # семантика, meta, технічні зауваження
 ├── studio/                         # промпти content-studio (без токенів)
@@ -28,6 +29,19 @@ site-<key>/
 
 Клієнтського PHP у паку нема: потрібна функція — PR у рушій (як у shop-engine, п. 8 консиліуму 06.10). Свій дизайн —
 є: Twig-шаблони в `templates/` паку (розділ «Свій дизайн»), без PHP.
+
+**Корінь сайту `public/` (з 02.12.2026).** Файли віддає nginx раніше за PHP рушія за тим самим шляхом: `public/assets/style.css`
+→ `/assets/style.css`, `public/llms.txt`, `public/favicon.ico`. `robots.txt` і `sitemap*.xml` у `public/` — відмова: їх віддає рушій (noindex міста → `Disallow: /`, адреси з БД).
+Для сайту, що переїжджає зі статики з адресами файлів 1:1. `bin/site validate` відмовляє:
+- не-статиці (лише `.css .js .txt .xml .json .webmanifest`, картинки, шрифти, `.pdf`; не `.php` і не `.html` — сторінки рендерить рушій);
+- прихованим файлам;
+- файлам рушія (`index.php`, `assets/admin-*.js`);
+- текам `themes/ media/ theme-live/ bundles/ build/`.
+
+Кеш: у nginx рушія (`traefik.conf` стенда, `edge.conf` docker-проду) будь-який файл з `?v=<хеш>` іде з
+`Cache-Control: public, max-age=31536000, immutable`, без `?v=` — без нього. FastPanel-прод має свій nginx, там правило
+треба додати окремо. Коментарі з файлів кореня не прибираються (на відміну від `themes/`) — пак кладе їх уже чистими.
+HSTS для такого сайту — `app.hsts` (нижче), не в nginx. У шаблонах паку адреса з версією — `{{ theme.asset('assets/calc.js') }}` → `/assets/calc.js?v=<md5:8>`.
 
 ## Як рушій підхоплює пак
 
@@ -97,6 +111,8 @@ live (токен) > пак > рушій.
 `site-template` для нових паків ставить обидва `true`; на вже живих сайтах — вмикати лише з «так» власника сайту.
 
 ### Параметри `config/parameters.yaml` (дефолти рушія в `config/services.yaml`)
+
+- `app.hsts: 'max-age=31536000; includeSubDomains'` — `Strict-Transport-Security` з кожною відповіддю рушія (з 02.12.2026; за замовчуванням порожньо — нема).
 
 | Параметр | Дефолт | Для чого |
 |---|---|---|

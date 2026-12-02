@@ -6,7 +6,7 @@
 #   ref  — тег/коміт рушія (типово engine з реєстру, далі HEAD); деплоїться закомічене, не робоча копія.
 #   пак  — --pack, або SITE_PACK, або pack (локальний шлях) з реєстру, або клон repo (owner/name на GitHub).
 # Локально: git archive рушія + з паку config/parameters.yaml → config/site/parameters.local.yaml, themes/<key>/ →
-# public/themes/<key>/, translations/*.yaml → translations/site/, templates/ (свій дизайн) → templates/site/; файл SITE_RELEASE (версії) → на сервер у
+# public/themes/<key>/, translations/*.yaml → translations/site/, templates/ (свій дизайн) → templates/site/, public/ (корінь сайту) → public/; файл SITE_RELEASE (версії) → на сервер у
 # <path>/releases/<тег>, тег = <sha рушія 12>-<хеш паку 8>. На сервері (bin/site.d/_remote.sh deploy): shared
 # (.env.local, media, log) → composer install у релізі → бекап БД → міграції → cache:warmup → smoke (ядро Symfony) →
 # перемикання current (+ скидання php-fpm) → перевірка через nginx; провал після перемикання — відкат на попередній тег.
@@ -60,7 +60,7 @@ pack="$(cd "$pack" && pwd)"
 [ -d "$pack/themes/$key" ] || warn "у паку нема themes/$key/ — тема лише з параметрів"
 pack_git="$(git -C "$pack" rev-parse --short=12 HEAD 2>/dev/null || echo -)"
 [ "$pack_git" != - ] && [ -n "$(git -C "$pack" status --porcelain 2>/dev/null)" ] && pack_git="$pack_git+dirty"
-pack_hash="$(cd "$pack" && { find config/parameters.yaml "themes/$key" translations templates -type f 2>/dev/null || true; } | LC_ALL=C sort | xargs -r sha256sum | sha256sum | cut -c1-8)"
+pack_hash="$(cd "$pack" && { find config/parameters.yaml "themes/$key" translations templates public -type f 2>/dev/null || true; } | LC_ALL=C sort | xargs -r sha256sum | sha256sum | cut -c1-8)"
 tag="$sha-$pack_hash"
 log "сайт $key: рушій $sha ($ref), пак $pack ($pack_git) → тег $tag, сервер $(ssh_dest):$S_PATH ($S_RUNTIME)"
 
@@ -84,6 +84,11 @@ fi
 if ls "$pack"/translations/*.yaml >/dev/null 2>&1; then cp -a "$pack"/translations/*.yaml "$ctx/translations/site/"; fi
 # свій дизайн: templates/ паку → templates/site/ рушія (Twig шукає там першим; на сервері lint:twig перед smoke)
 if [ -d "$pack/templates" ]; then cp -a "$pack/templates/." "$ctx/templates/site/"; fi
+# корінь сайту: public/ паку → public/ релізу (/assets/*, llms.txt, іконки); validate уже відкинув файли рушія й не-статику
+if [ -d "$pack/public" ]; then
+    cp -a "$pack/public/." "$ctx/public/"
+    log "корінь сайту з паку: $(find "$pack/public" -type f | wc -l | tr -d ' ') файл. → public/"
+fi
 rm -rf "$ctx/local" "$ctx/.github" "$ctx/tests"
 {
     echo "key=$key"
