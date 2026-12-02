@@ -11,6 +11,9 @@ use App\Entity\ServiceCategory;
 use App\Entity\ServiceItem;
 use App\Entity\ServicePage;
 use App\Tests\Support\EnEsRuKernel;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
  * Розгортання [en, es, ru] (02.12.2026): es — мова з власними колонками без фолбеку, як en. Сторінка й послуга існують
@@ -110,5 +113,39 @@ final class SpanishLocaleTest extends SeoTestCase
         self::assertStringContainsString('https://' . $this->apex . '/es/benefits-guide/', $xml);
         self::assertStringContainsString('https://' . $this->apex . '/es/beneficio-semanal/', $xml);
         self::assertStringNotContainsString('/es/english-only/', $xml);
+    }
+
+    /** Seed на [en, es, ru]: *_es і slug_es пишуться; скаляр extra — усіма мовами розгортання, бо ru тут не має uk, на який падати */
+    public function testSeedSpanishFieldsAndScalarExtraForAllLocales(): void
+    {
+        $dir = sys_get_temp_dir() . '/seed-es-' . $this->s;
+        @mkdir($dir . '/content', 0o777, true);
+        $file = $dir . '/content/seed.yaml';
+        file_put_contents($file, "site: {slug: seed-es-{$this->s}, name: 'Seed es', apex: es-{$this->s}.example}\n"
+            . "cities:\n  - {slug: main, host: es-{$this->s}.example, apex: true, name_nom_uk: 'NY', name_nom_en: 'New York'}\n"
+            . "pages:\n  - {slug: guide-{$this->s}, title_en: Guide, title_es: Guía, slug_es: guia-{$this->s}, title_ru: Гид, h1_es: Guía H1,"
+            . " body_es: '<p>Texto</p>', extra: {reviewed: '2026-10-07', note: {en: Note, es: Nota, ru: Заметка}}}\n");
+        $app = new Application(static::$kernel);
+        $app->setAutoExit(false);
+        try {
+            self::assertSame(0, $app->run(new ArrayInput(['command' => 'app:site:seed', 'file' => $file]), $out = new BufferedOutput()), $out->fetch());
+            $this->em()->clear();
+            $page = $this->em()->getRepository(ServicePage::class)->findOneBy(['slugUk' => 'guide-' . $this->s]);
+            self::assertNotNull($page);
+            self::assertSame('Guía', $page->getTitleEs());
+            self::assertSame('guia-' . $this->s, $page->getSlugEs());
+            self::assertSame('Guía H1', $page->getH1Es());
+            self::assertSame('<p>Texto</p>', $page->getDescEs());
+            foreach (['en', 'es', 'ru'] as $l) {
+                self::assertSame('2026-10-07', $page->extraValue('reviewed', $l), "скаляр extra мовою $l");
+            }
+            self::assertSame('Nota', $page->extraValue('note', 'es'));
+            self::assertSame('Заметка', $page->extraValue('note', 'ru'));
+        } finally {
+            $this->em()->getConnection()->executeStatement('DELETE FROM service_site WHERE slug = ?', ['seed-es-' . $this->s]);
+            @unlink($file);
+            @rmdir($dir . '/content');
+            @rmdir($dir);
+        }
     }
 }

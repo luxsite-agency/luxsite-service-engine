@@ -461,7 +461,8 @@ final class SiteSeedCommand
      */
     private function extra(array $values, array $current): array
     {
-        $langs = array_values(array_intersect(['uk', 'en', 'es'], $this->locales)) ?: ['uk'];
+        // скаляр — усіма мовами розгортання; ru окремо лише там, де нема uk (інакше ru бере uk, як і раніше)
+        $langs = array_values(array_filter($this->locales, fn (string $l): bool => $l !== 'ru' || !\in_array('uk', $this->locales, true))) ?: ['uk'];
         foreach ($values as $key => $value) {
             $key = (string) $key;
             if (preg_match('/^[a-z0-9_]{1,40}$/', $key) !== 1) {
