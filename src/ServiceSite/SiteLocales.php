@@ -115,7 +115,7 @@ final class SiteLocales
      */
     public function needsOwnContent(string $locale): bool
     {
-        return $locale !== $this->default() && \in_array($locale, self::OWN_CONTENT, true);
+        return $locale !== $this->default() && !\in_array($locale, ['uk', 'ru'], true);
     }
 
     /** Запис є мовою $locale (поточною, якщо не передано): перевірка LocalizedFieldsTrait::translatedIn, де вона потрібна */
