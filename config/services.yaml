@@ -51,6 +51,10 @@ parameters:
     # false — вимкнено (404); { default_next: '/consultation/?sent=1', email: false } — увімкнено: заявка в ServiceLead і Telegram
     # (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID у .env.local), 303 на _next свого домену чи default_next; email: true — ще й лист, як /lead.
     app.site_receiver: false
+    # Облік джерел (EventSubscriber/SourceStatsSubscriber, адмінка → SEO → «Джерела трафіку»): денні лічильники переходів
+    # з пошуку, AI-чатів, інших сайтів, utm_source і читань AI-асистентами. false — вимкнено; { timezone: 'America/New_York',
+    # days: 400 } — день за часовим поясом сайту, зберігати N днів (app:source-stats:prune, cron).
+    app.source_stats: false
     # Російська версія сайту (/ru/…): full — як є (типово); noindex — ru ще без перекладу (тексти записів падають на uk):
     # кожна /ru/-сторінка «noindex, follow» (meta і X-Robots-Tag), без hreflang на обох мовах, sitemap лише з uk-адресами;
     # off — ru вимкнено: /ru/… → 404, перемикач мов і hreflang зникають, sitemap лише uk. App\EventSubscriber\RuModeSubscriber.
