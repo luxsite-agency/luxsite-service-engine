@@ -551,7 +551,8 @@ class ServicePage implements TimestampableInterface
     /** Ключ свого шаблону сторінки для view:<ключ> (services/page/view/<ключ>.html.twig паку), інакше null */
     public function viewKey(): ?string
     {
-        return str_starts_with($this->template, 'view:') ? substr($this->template, 5) : null;
+        // лише за шаблоном ключа — навіть якщо значення потрапило в БД повз валідацію, шлях до шаблону не вийде за view/
+        return preg_match('/^view:([a-z0-9_-]+)$/', $this->template, $m) === 1 ? $m[1] : null;
     }
 
     /** Ключ форми для form:<ключ>, інакше null */

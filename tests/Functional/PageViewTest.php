@@ -101,5 +101,6 @@ final class PageViewTest extends SeoTestCase
         self::assertNull((new ServicePage())->setTemplate('form:lead')->viewKey());
         self::assertSame(1, preg_match(ServicePage::TEMPLATE_PATTERN, 'view:settlement-calc_2'));
         self::assertSame(0, preg_match(ServicePage::TEMPLATE_PATTERN, 'view:../x'));
+        self::assertNull((new ServicePage())->setTemplate('view:../../base')->viewKey(), 'ключ повз валідацію — не шлях');
     }
 }
