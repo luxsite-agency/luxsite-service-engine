@@ -28,6 +28,10 @@
 - **og:title без подвійного екранування.** Апостроф, `&` і лапки в заголовку сторінки потрапляли в `og:title` як `&amp;#039;`
   (`|striptags` знімав з `block('title')` позначку «безпечно»). Тепер `og:title` збігається з `<title>`. Дій не треба; прев'ю в соцмережах
   оновляться після повторного обходу.
+- **Карта на кожну мову і robots.txt шаблоном.** `app.sitemap_split_locales: true` — `/sitemap.xml` стає індексом `/sitemap-<мова>.xml`
+  (адреси мови + `xhtml:link` усіх мов). Записи карти несуть `route` і `record` — пак у своєму `sitemap.xml.twig` бере lastmod/priority з полів сторінки.
+  `robots.txt` рендериться шаблоном `services/robots.txt.twig` (байти ті самі); пак може задати свої правила, noindex міста — як і було `Disallow: /`.
+  Дій не треба: типово `false`.
 
 - **gzip на стендах за traefik.** `docker/nginx/traefik.conf` стискає текстові відповіді (HTML, CSS, JS, JSON, SVG, XML)
   для запитів з `Accept-Encoding: gzip`; картинки й відповіді до 1 КБ — як були. Прод (FastPanel, docker за edge і
