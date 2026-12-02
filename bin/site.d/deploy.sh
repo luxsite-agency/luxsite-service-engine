@@ -89,6 +89,24 @@ if [ -d "$pack/public" ]; then
     cp -a "$pack/public/." "$ctx/public/"
     log "корінь сайту з паку: $(find "$pack/public" -type f | wc -l | tr -d ' ') файл. → public/"
 fi
+# site.yaml static_immutable: префікси, де статика без ?v= теж immutable — у map nginx релізу (стенд traefik, docker-прод edge);
+# validate уже перевірив формат. FastPanel-прод має свій nginx — там правило вручну (docs/site-pack.md).
+immut="$("${SITE_PYTHON:-python3}" - "$pack/site.yaml" "$ctx/docker/nginx/traefik.conf" "$ctx/docker/nginx/edge.conf" <<'PY'
+import sys, yaml
+prefixes = [str(p) for p in (yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}).get("static_immutable") or []]
+if not prefixes:
+    sys.exit(0)
+lines = "".join("    ~^" + p.replace(".", "\\.") + ' "public, max-age=31536000, immutable";\n' for p in prefixes)
+for conf in sys.argv[2:]:
+    t = open(conf, encoding="utf-8").read()
+    mark = "    # @pack-static-immutable\n"
+    if t.count(mark) != 1:
+        sys.exit(f"{conf}: нема позначки @pack-static-immutable — рушій цього коміту static_immutable не підтримує")
+    open(conf, "w", encoding="utf-8").write(t.replace(mark, mark + lines))
+print(" ".join(prefixes))
+PY
+)" || die "static_immutable: не вдалося вписати в nginx релізу"
+[ -z "$immut" ] || log "статика без ?v=, immutable (site.yaml static_immutable): $immut"
 rm -rf "$ctx/local" "$ctx/.github" "$ctx/tests"
 {
     echo "key=$key"

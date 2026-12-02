@@ -324,6 +324,18 @@ def check_pack(engine_dir, pack_dir, reg_path, key=None):
                     err(f"{where}: public/{rel} — у корені сайту лише статика ({', '.join(sorted(PUBLIC_EXT))})")
                 elif engine_dir and os.path.exists(os.path.join(engine_dir, "public", rel)):
                     err(f"{where}: public/{rel} — перекрив би файл рушія")
+    # static_immutable (site.yaml): префікси адрес, де статика з public/ паку кешується на рік і без ?v= (nginx рушія, deploy)
+    si = meta.get("static_immutable")
+    if si is not None:
+        if not isinstance(si, list) or not si:
+            err(f"{where}: site.yaml static_immutable — непорожній список префіксів, напр. ['/assets/']")
+        else:
+            for p in si:
+                p = str(p)
+                if not re.fullmatch(r"/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)+", p):
+                    err(f"{where}: site.yaml static_immutable: '{p}' — префікс теки від кореня, зі слешем у кінці (/assets/)")
+                elif p.split("/")[1] in PUBLIC_RESERVED:
+                    err(f"{where}: site.yaml static_immutable: '{p}' — тека /{p.split('/')[1]}/ належить рушію чи deploy")
     # файли: секрети, розміри
     total = 0
     for dp, dirs, files in os.walk(pack_dir):
