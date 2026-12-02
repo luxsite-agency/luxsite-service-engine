@@ -31,6 +31,7 @@ class EngineBlocksTest extends SeoTestCase
             foreach (self::MARKERS as $marker => $what) {
                 self::assertSame(1, substr_count($html, $marker), $path . ': ' . $what);
             }
+            self::assertSame(['<main>'], preg_match_all('~<main[^>]*>~', $html, $mm) > 0 ? $mm[0] : [], $path . ': <main> без атрибутів');
             self::assertSame(1, substr_count($html, 'action="/lead"') - substr_count($this->main($html), 'action="/lead"'), $path . ': форма /lead поза <main> — лише в модальному вікні');
         }
     }

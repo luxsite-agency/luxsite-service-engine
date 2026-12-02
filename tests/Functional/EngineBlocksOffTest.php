@@ -9,7 +9,7 @@ namespace App\Tests\Functional;
 
 use App\Tests\Support\BarePackKernel;
 
-/** Пак перекрив блоки порожніми — ні скриптів рушія, ні плаваючої кнопки, ні модальної форми; решта сторінки на місці */
+/** Пак перекрив блоки порожніми — ні скриптів рушія, ні плаваючої кнопки, ні модальної форми; <main> з id паку; решта на місці */
 final class EngineBlocksOffTest extends EngineBlocksTest
 {
     protected static function getKernelClass(): string
@@ -24,7 +24,7 @@ final class EngineBlocksOffTest extends EngineBlocksTest
             foreach (self::MARKERS as $marker => $what) {
                 self::assertStringNotContainsString($marker, $html, $path . ': ' . $what);
             }
-            self::assertStringContainsString('<main', $html);
+            self::assertStringContainsString('<main id="main">', $html, $path . ': атрибути <main> з паку (ціль посилання «до змісту»)');
         }
     }
 }

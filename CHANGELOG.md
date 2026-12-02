@@ -39,7 +39,7 @@
   відсів ботів. Дія: нема — сайти без параметра нічого не помічають (`/__lead` → 404). Увімкнення — `docs/site-pack.md`,
   «Приймач форм і візитів».
 - **Скрипти й віджет заявки в блоках `services/base.html.twig`.** `engine_head_scripts` (валідація форм, бургер),
-  `engine_body_scripts` (джерело заявки, події dataLayer, відгуки), `lead_widget` (плаваюча кнопка й модальна форма).
+  `engine_body_scripts` (джерело заявки, події dataLayer, відгуки), `lead_widget` (плаваюча кнопка й модальна форма), `main_attributes` (атрибути `<main>`).
   HTML без паку побайтно той самий. Дія: нема; пак, що переносить сайт 1:1, може перекрити блоки порожніми.
 - **gzip на стендах за traefik.** `docker/nginx/traefik.conf` стискає текстові відповіді (HTML, CSS, JS, JSON, SVG, XML)
   для запитів з `Accept-Encoding: gzip`; картинки й відповіді до 1 КБ — як були. Прод (FastPanel, docker за edge і
