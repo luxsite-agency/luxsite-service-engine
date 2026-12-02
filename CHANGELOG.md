@@ -4,6 +4,11 @@
 
 ## Невипущене
 
+- **Карта на кожну мову і robots.txt шаблоном.** `app.sitemap_split_locales: true` — `/sitemap.xml` стає індексом `/sitemap-<мова>.xml`
+  (адреси мови + `xhtml:link` усіх мов). Записи карти несуть `route` і `record` — пак у своєму `sitemap.xml.twig` бере lastmod/priority з полів сторінки.
+  `robots.txt` рендериться шаблоном `services/robots.txt.twig` (байти ті самі); пак може задати свої правила, noindex міста — як і було `Disallow: /`.
+  Дій не треба: типово `false`.
+
 - **gzip на стендах за traefik.** `docker/nginx/traefik.conf` стискає текстові відповіді (HTML, CSS, JS, JSON, SVG, XML)
   для запитів з `Accept-Encoding: gzip`; картинки й відповіді до 1 КБ — як були. Прод (FastPanel, docker за edge і
   Cloudflare) не зачеплено. Дія: нема — стенд підхопить конфіг з наступною викладкою рушія (nginx перестворюється з релізом).
