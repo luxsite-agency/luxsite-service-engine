@@ -51,9 +51,10 @@ class ServicePage implements TimestampableInterface
 
     /**
      * Шаблон сторінки: page — текст; hub — текст і картки обраних послуг (items) з різних категорій; sitemap — текст і
-     * автоматична HTML-карта сайту; form:<ключ> — текст і форма services/page/form/<ключ>.html.twig (пак або рушій).
+     * автоматична HTML-карта сайту; form:<ключ> — текст і форма services/page/form/<ключ>.html.twig (пак або рушій);
+     * view:<ключ> — уся сторінка за шаблоном паку services/page/view/<ключ>.html.twig (калькулятор, свій JS), нема файлу — page.
      */
-    public const TEMPLATE_PATTERN = '/^(?:page|hub|sitemap|form:[a-z0-9_-]+)$/';
+    public const TEMPLATE_PATTERN = '/^(?:page|hub|sitemap|form:[a-z0-9_-]+|view:[a-z0-9_-]+)$/';
 
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -188,7 +189,7 @@ class ServicePage implements TimestampableInterface
 
     /** Ключ шаблону (TEMPLATE_PATTERN) */
     #[ORM\Column(length: 64, options: ['default' => 'page'])]
-    #[Assert\Regex(pattern: self::TEMPLATE_PATTERN, message: 'Шаблон: page, hub, sitemap або form:<ключ> (латиниця, цифри, - і _).')]
+    #[Assert\Regex(pattern: self::TEMPLATE_PATTERN, message: 'Шаблон: page, hub, sitemap, form:<ключ> або view:<ключ> (латиниця, цифри, - і _).')]
     private string $template = 'page';
 
     /** Поза індексом: noindex, follow + X-Robots-Tag, без sitemap.xml і HTML-карти */
@@ -566,10 +567,17 @@ class ServicePage implements TimestampableInterface
         return $this;
     }
 
-    /** Вид шаблону без ключа форми: page|hub|sitemap|form */
+    /** Вид шаблону без ключа: page|hub|sitemap|form|view */
     public function templateKind(): string
     {
-        return str_starts_with($this->template, 'form:') ? 'form' : $this->template;
+        return preg_match('/^(form|view):/', $this->template, $m) === 1 ? $m[1] : $this->template;
+    }
+
+    /** Ключ свого шаблону сторінки для view:<ключ> (services/page/view/<ключ>.html.twig паку), інакше null */
+    public function viewKey(): ?string
+    {
+        // лише за шаблоном ключа — навіть якщо значення потрапило в БД повз валідацію, шлях до шаблону не вийде за view/
+        return preg_match('/^view:([a-z0-9_-]+)$/', $this->template, $m) === 1 ? $m[1] : null;
     }
 
     /** Ключ форми для form:<ключ>, інакше null */

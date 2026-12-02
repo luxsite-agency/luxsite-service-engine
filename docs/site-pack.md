@@ -428,6 +428,7 @@ pages:
 | `hub` | картки обраних послуг (поле «Послуги хаба», `items:` у seed — slug послуг будь-яких категорій сайту) у порядку каталогу; вимкнені й не надавані в місті не показуються | `templates/services/page/_hub.html.twig` (змінна `hubItems`) |
 | `sitemap` | HTML-карта: категорії → послуги, сторінки з дочірніми, статті (лише на апексі), розділи (послуги, райони, калькулятор, про нас, відгуки, FAQ, контакти). Ті самі правила, що в `sitemap.xml`: без noindex-записів, непосадкових категорій і сторінок «не в карті» | `templates/services/page/_sitemap.html.twig` (змінна `htmlSitemap`: `catalog`, `pages`, `posts`, `fixed`) |
 | `form:<ключ>` | форма `services/page/form/<ключ>.html.twig` (з паку чи рушія; файлу нема — сторінка без форми). У рушії: `form:lead` — стандартна форма заявки | свій файл у `templates/services/page/form/` паку (контекст: `site`, `city`, `page`, `locale`) |
+| `view:<ключ>` | уся сторінка шаблоном паку `services/page/view/<ключ>.html.twig` замість `show.html.twig` (з 02.12.2026; калькулятор, своя розмітка, свій JS у `block javascripts`); файлу нема — звичайна сторінка | `{% extends 'services/page/show.html.twig' %}` і свої блоки (`page_body`, `page_extra`, `javascripts`); змінні ті самі, що в `show.html.twig` |
 
 - **H1** — поле «H1» (`h1_uk/ru`), порожньо = заголовок; заголовок лишається назвою в меню, крихтах, списках і `<title>`.
 - **noindex** сторінки (і всіх її дочірніх): `noindex, follow` у meta і `X-Robots-Tag`, поза `sitemap.xml` і HTML-картою;
