@@ -60,7 +60,10 @@ pack="$(cd "$pack" && pwd)"
 [ -d "$pack/themes/$key" ] || warn "у паку нема themes/$key/ — тема лише з параметрів"
 pack_git="$(git -C "$pack" rev-parse --short=12 HEAD 2>/dev/null || echo -)"
 [ "$pack_git" != - ] && [ -n "$(git -C "$pack" status --porcelain 2>/dev/null)" ] && pack_git="$pack_git+dirty"
-pack_hash="$(cd "$pack" && { find config/parameters.yaml "themes/$key" translations templates public -type f 2>/dev/null || true; } | LC_ALL=C sort | xargs -r sha256sum | sha256sum | cut -c1-8)"
+# site.yaml — у хеші лише з static_immutable (міняє nginx релізу): інакше зміна ключа дала б той самий тег, і upload лишив би старий реліз
+pack_hash_files=(config/parameters.yaml "themes/$key" translations templates public)
+grep -q '^static_immutable:' "$pack/site.yaml" 2>/dev/null && pack_hash_files+=(site.yaml)
+pack_hash="$(cd "$pack" && { find "${pack_hash_files[@]}" -type f 2>/dev/null || true; } | LC_ALL=C sort | xargs -r sha256sum | sha256sum | cut -c1-8)"
 tag="$sha-$pack_hash"
 log "сайт $key: рушій $sha ($ref), пак $pack ($pack_git) → тег $tag, сервер $(ssh_dest):$S_PATH ($S_RUNTIME)"
 
