@@ -453,6 +453,8 @@
         {% elseif theme.url('stylesheet') %}<link rel="stylesheet" href="{{ theme.url('stylesheet') }}">{% endif %}
         {# живий CSS під токеном менеджера (ThemeService, theme.css) — після стилів рушія й паку -#}
         {% if theme.liveCssUrl() %}<link rel="stylesheet" href="{{ theme.liveCssUrl() }}">{% endif %}
+        {#~ Тексти валідації форм рушія (FORM_MSG) і бургер меню; пак зі своїми формами й меню може перекрити блок. #}
+        {%~ block engine_head_scripts %}
         <script>
             var FORM_MSG = {
                 required: {{ 'form.required'|trans({}, 'servicesite')|json_encode|raw }},
@@ -479,6 +481,7 @@
                 burger.setAttribute('aria-expanded', open ? 'true' : 'false');
             });
         </script>
+        {%~ endblock %}
         {% block javascripts %}{% endblock %}
         {#~ Черга svTags і Consent Mode (адмінка → Налаштування: Meta Pixel, конверсія Ads, GA4 сайту, банер згоди) — поза
             block analytics, щоб пак, який перекриває аналітику, не загубив згоду. Без цих налаштувань нічого не виводиться. #}
@@ -694,6 +697,9 @@
                 {% endblock %}
             </div>
         </footer>
+        {#~ Скрипти рушія після футера: джерело заявки (sv_src), події dataLayer (дзвінок, месенджер, відкриття форми),
+            «Читати далі» й прокрутка відгуків. Пак, що переносить свій сайт 1:1, може перекрити блок. #}
+        {%~ block engine_body_scripts %}
         <script>
             /* Джерело заявки. Мітки приходять на першій сторінці візиту, а форму
                людина часто відправляє вже з іншої - тому кладемо в localStorage
@@ -853,6 +859,10 @@
                 });
             })();
         </script>
+        {%~ endblock %}
+        {#~ Плаваюча кнопка заявки, модальна форма /lead і скрипт, що ховає кнопку над футером. Пак зі своїми формами
+            (дизайн 1:1 зі старого сайту) перекриває блок порожнім. #}
+        {%~ block lead_widget %}
         <div class="floating-cta">
             <button class="btn" onclick="document.getElementById('lead-modal').showModal()">{{ 'lead.cta'|trans({}, 'servicesite') }}</button>
         </div>
@@ -875,6 +885,7 @@
                 update();
             })();
         </script>
+        {%~ endblock %}
         {#~ Банер згоди на cookie (адмінка → Налаштування → «Банер згоди на cookie»): показується, поки нема cookie sv_consent;
             «Прийняти» — consent update granted і старт Clarity/Pixel (svTags 'consent'), «Відхилити» — denied. 180 днів. #}
         {%~ if _svTags.consentBanner %}
