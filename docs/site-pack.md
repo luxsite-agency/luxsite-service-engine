@@ -65,6 +65,12 @@ HSTS для такого сайту — `app.hsts` (нижче), не в nginx. 
    `services/base.html.twig`, `services/catalog/item.html.twig`, `partials/_img.html.twig`…), перекриває шаблон рушія.
    Частково: `{% extends '@engine/services/home.html.twig' %}` і свої блоки; повністю: свій файл без `extends`
    (змінні контролера ті самі — список у шаблоні рушія). Власні partial-и паку — у `partials/`.
+   Скрипти й віджет заявки рушія в `services/base.html.twig` теж у блоках:
+   - `engine_head_scripts` — тексти валідації форм (`FORM_MSG`) і бургер меню;
+   - `engine_body_scripts` — джерело заявки (`sv_src`), події `dataLayer`, «Читати далі» у відгуках;
+   - `lead_widget` — плаваюча кнопка, модальна форма `/lead` і її скрипт.
+
+   Пак, що переносить сайт 1:1 зі своїми формами й аналітикою, перекриває їх порожніми. Без паку HTML той самий.
 
 **Команда:** `bin/site theme new <key>` створює тему в паку — `themes/<key>/theme.css` (якщо нема) і заготовки
 `templates/services/base.html.twig`, `templates/services/home.html.twig` як `{% extends '@engine/…' %}` з усіма блоками
