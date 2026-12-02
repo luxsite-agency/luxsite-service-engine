@@ -105,6 +105,7 @@ app.page_schema:
 - WebPage: `name` = `<title>` сторінки (meta title або назва), `description` = meta description (або лід), `url` = canonical,
   `inLanguage` = `app.locale_codes.<мова>.schema`, дати — з `extra` сторінки (seed `pages[].extra: {published: '2026-07-31'}`).
 - FAQPage — питання в тому ж порядку, що на сторінці; відповідь — текст без тегів. Окремого поля FAQ не треба.
+  Вкладені `<details>` (FAQ усередині відповіді) не розбираються — у FAQ лише плоский список.
 - Видимі крихти паку беруть того самого батька: `{% set _p = page_crumb_parent(page) %}`.
 - Хибна форма (невідомий ключ, вузол без `@type`, крихта без `url`) — помилка на старті, не мовчазний пропуск.
 
