@@ -15,7 +15,19 @@ use Twig\TwigFunction;
 
 final class FixedPages extends AbstractExtension
 {
-    public const KEYS = ['faq', 'contacts', 'reviews', 'privacy', 'terms'];
+    // services, districts — індекси розділів /services/ і /districts/ (сайт без каталогу чи районів: перенесений довідник тощо)
+    public const KEYS = ['faq', 'contacts', 'reviews', 'privacy', 'terms', 'services', 'districts'];
+
+    /**
+     * Адреса — індекс розділу (/services/, /districts/, з мовним префіксом чи без), який пак вимкнув (app.fixed_pages: false):
+     * 404 на ній — так і задумано (bin/smoke.php не вважає це провалом релізу).
+     *
+     * @param array<string, mixed> $pages app.fixed_pages
+     */
+    public static function isOffSection(string $path, array $pages): bool
+    {
+        return preg_match('~^(?:/[a-z]{2})?/(services|districts)/$~', $path, $m) === 1 && ($pages[$m[1]] ?? true) === false;
+    }
 
     public function __construct(
         private readonly SiteLocales $locales,
