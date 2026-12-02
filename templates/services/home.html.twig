@@ -7,6 +7,9 @@
 
 {% block schema %}
     {% import 'services/partials/_schema.html.twig' as schema %}
+    {% if page_schema_enabled() %}
+    {% for _node in page_schema(null, locale, altUrls[locale], city.loc('metaTitle', locale) ?? (site.name ~ ' - ' ~ city.name(locale)), city.loc('metaDesc', locale), app.request.schemeAndHttpHost) %}{{ schema.ld(_node) }}{% endfor %}
+    {% else %}
     {# бізнес міста + рейтинг і ПОВНИЙ список відгуків (на сторінці карток лише 4) -#}
     {% set extra = {} %}
     {% if reviewsAggregate %}
@@ -40,6 +43,7 @@
         'url': app.request.schemeAndHttpHost ~ '/',
         'inLanguage': sv_locale_code(locale, 'schema'),
     }) }}
+    {% endif %}
 {% endblock %}
 
 {% block body %}
