@@ -163,7 +163,8 @@ final class PageSchema
         $wp['url'] = $url;
         $wp['inLanguage'] = $this->siteLocales?->code($locale, 'schema') ?? $locale;
         if ($page === null) {
-            $wp += $this->config['home'] ?? [];
+            // поля головної з конфігу перекривають name/description з <title>/meta (як fields на сторінках)
+            $wp = array_replace($wp, $this->config['home'] ?? []);
         } else {
             foreach ($this->config['fields'] ?? [] as $field => $key) {
                 $value = self::firstValue($page->getExtra()[$key] ?? null, $locale);
