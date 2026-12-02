@@ -305,7 +305,7 @@ def check_pack(engine_dir, pack_dir, reg_path, key=None):
                     err(f"{where}: templates/{rel} — пак перекриває лише services/ і partials/ (не адмінку)")
                 elif engine_dir and not os.path.isfile(os.path.join(engine_dir, "templates", rel)):
                     warn(f"{where}: templates/{rel} — у рушії такого шаблону нема (новий partial паку або одрук у назві)")
-    # корінь сайту: public/ паку → public/ релізу поруч з index.php (/assets/*, robots.txt, llms.txt, іконки; 02.12.2026).
+    # корінь сайту: public/ паку → public/ релізу поруч з index.php (/assets/*, llms.txt, іконки; 02.12.2026).
     # nginx віддає файл раніше за PHP, тож файл рушія (index.php, assets/admin-*.js) чи тека рушія/deploy під ним — відмова;
     # лише статика з білого списку розширень (не .php, не .html — сторінки рендерить рушій), без прихованих файлів.
     pub = os.path.join(pack_dir, "public")
@@ -316,6 +316,9 @@ def check_pack(engine_dir, pack_dir, reg_path, key=None):
                 parts = rel.split("/")
                 if any(x.startswith(".") for x in parts):
                     err(f"{where}: public/{rel} — прихований файл чи тека в корені сайту заборонені")
+                elif rel == "robots.txt" or re.fullmatch(r"sitemap[^/]*\.xml", rel):
+                    err(f"{where}: public/{rel} — robots.txt і карту сайту віддає рушій (noindex міста → Disallow, адреси з БД); "
+                        "свій robots — шаблоном templates/services/robots.txt.twig")
                 elif parts[0] in PUBLIC_RESERVED and len(parts) > 1:
                     err(f"{where}: public/{rel} — тека /{parts[0]}/ належить рушію чи deploy (тема — themes/<key>/ паку)")
                 elif os.path.splitext(f)[1].lower() not in PUBLIC_EXT:
