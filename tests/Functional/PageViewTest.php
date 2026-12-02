@@ -53,7 +53,7 @@ final class PageViewTest extends SeoTestCase
         self::assertStringContainsString('<script src="/assets/calc.en.js" defer></script>', $html);
         self::assertMatchesRegularExpression('~<h1[^>]*>\s*NY benefit calculator\s*</h1>~', $html, 'решта сторінки — з шаблону рушія');
         self::assertStringContainsString('Enter your wage.', $html);
-        self::assertStringContainsString('hreflang="ru"', $html);
+        self::assertStringContainsString('hreflang="ru-UA" href="https://' . $this->apex . '/ru/benefit-calculator/"', $html);
 
         [$status, $ru] = $this->get('/ru/benefit-calculator/');
         self::assertSame(200, $status);
