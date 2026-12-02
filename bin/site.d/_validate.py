@@ -21,6 +21,10 @@ HOST_RE = re.compile(r"^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 SECRET_FILE_RE = re.compile(r"(^|/)(\.env(\..*)?|.*\.sql(\.gz)?|.*\.pem|id_rsa.*|id_ed25519.*|.*\.p12|\.secrets.*)$")
 SECRET_TEXT_RE = re.compile(r"mysql://[^:/\s]+:[^@/\s]{6,}@|(PIPEDRIVE_API_TOKEN|STUDIO_API_TOKEN|APP_SECRET|GOOGLE_CLIENT_SECRET|CLOUDFLARE_DNS_TOKEN)\s*[:=]\s*['\"]?[A-Za-z0-9_-]{12,}")
 TEXT_EXT = {".yaml", ".yml", ".md", ".json", ".txt", ".css", ".twig", ".html", ".svg", ".csv"}
+# корінь сайту з паку (public/ → public/ релізу): лише статика; теки, якими керує рушій чи deploy, не перекриваються
+PUBLIC_EXT = {".css", ".js", ".mjs", ".map", ".txt", ".xml", ".json", ".webmanifest", ".png", ".jpg", ".jpeg", ".gif", ".webp",
+              ".avif", ".svg", ".ico", ".woff", ".woff2", ".ttf", ".otf", ".pdf"}
+PUBLIC_RESERVED = ("themes", "media", "theme-live", "bundles", "build")
 MAX_PACK_MB = 30
 MAX_FILE_MB = 5
 
@@ -301,6 +305,23 @@ def check_pack(engine_dir, pack_dir, reg_path, key=None):
                     err(f"{where}: templates/{rel} — пак перекриває лише services/ і partials/ (не адмінку)")
                 elif engine_dir and not os.path.isfile(os.path.join(engine_dir, "templates", rel)):
                     warn(f"{where}: templates/{rel} — у рушії такого шаблону нема (новий partial паку або одрук у назві)")
+    # корінь сайту: public/ паку → public/ релізу поруч з index.php (/assets/*, robots.txt, llms.txt, іконки; 02.12.2026).
+    # nginx віддає файл раніше за PHP, тож файл рушія (index.php, assets/admin-*.js) чи тека рушія/deploy під ним — відмова;
+    # лише статика з білого списку розширень (не .php, не .html — сторінки рендерить рушій), без прихованих файлів.
+    pub = os.path.join(pack_dir, "public")
+    if os.path.isdir(pub):
+        for dp, _dirs, files in os.walk(pub):
+            for f in files:
+                rel = os.path.relpath(os.path.join(dp, f), pub).replace(os.sep, "/")
+                parts = rel.split("/")
+                if any(x.startswith(".") for x in parts):
+                    err(f"{where}: public/{rel} — прихований файл чи тека в корені сайту заборонені")
+                elif parts[0] in PUBLIC_RESERVED and len(parts) > 1:
+                    err(f"{where}: public/{rel} — тека /{parts[0]}/ належить рушію чи deploy (тема — themes/<key>/ паку)")
+                elif os.path.splitext(f)[1].lower() not in PUBLIC_EXT:
+                    err(f"{where}: public/{rel} — у корені сайту лише статика ({', '.join(sorted(PUBLIC_EXT))})")
+                elif engine_dir and os.path.exists(os.path.join(engine_dir, "public", rel)):
+                    err(f"{where}: public/{rel} — перекрив би файл рушія")
     # файли: секрети, розміри
     total = 0
     for dp, dirs, files in os.walk(pack_dir):

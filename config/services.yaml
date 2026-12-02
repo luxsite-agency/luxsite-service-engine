@@ -116,6 +116,9 @@ parameters:
     # address: {street, locality, region, postal_code, country} (street замінює адресу міста),
     # area_served: рядок або список назв Place (порожнє — City); name_with_city: false — лише назва бренду.
     # порожньо = поле в розмітку не йде
+    # Strict-Transport-Security з кожною відповіддю рушія (HTML, 404, robots): напр. 'max-age=31536000; includeSubDomains'
+    # для сайту, що переїжджає з краю, який його слав. Порожньо — заголовка нема (TLS і HSTS зазвичай ставить край/traefik).
+    app.hsts: ''
     app.schema: { legal_name: '', founder: '', opening_hours: '', price_range: '$$', address: {}, area_served: '', name_with_city: true }
     # 301-редіректи зі старого сайту (ключ = старий слаг першого рівня без слешів):
     #   { city: slug|null, item: slug-послуги|null, route: назва-маршруту|null, locale: uk|ru }
