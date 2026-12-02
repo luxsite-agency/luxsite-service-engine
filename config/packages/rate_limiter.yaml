@@ -17,6 +17,16 @@ framework:
             policy: sliding_window
             limit: 5
             interval: '60 minutes'
+        # POST /__lead приймача сайту (app.site_receiver): як у воркера, з якого переїхав сайт — 6 запитів за хвилину з IP
+        site_receiver_lead_ip:
+            policy: sliding_window
+            limit: 6
+            interval: '1 minute'
+        # POST /__visit: звіти visit.js; ліміт лише від засипання чату чужим скриптом
+        site_receiver_visit_ip:
+            policy: sliding_window
+            limit: 30
+            interval: '1 minute'
         # POST /reviews/submit — подача відгуків (Google-юзери)
         service_review_ip:
             policy: sliding_window

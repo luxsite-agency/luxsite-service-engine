@@ -1,0 +1,263 @@
+<?php
+
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 LuxSite (https://luxsite.agency). See LICENSE and NOTICE.
+
+declare(strict_types=1);
+
+namespace App\Controller\Services;
+
+use App\Entity\ServiceLead;
+use App\ServiceSite\LeadAttribution;
+use App\ServiceSite\LeadNotifier;
+use App\ServiceSite\Receiver\SiteReceiverMessages;
+use App\ServiceSite\Receiver\TelegramOutbox;
+use App\ServiceSite\ServiceCityAware;
+use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\Target;
+use Symfony\Component\HttpFoundation\IpUtils;
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
+use Symfony\Component\Routing\Attribute\Route;
+
+/**
+ * Приймач форм і подій сайту, що переїхав з воркера зі своєю розміткою форм (app.site_receiver у паку; типово вимкнено — 404).
+ *
+ * POST /__lead — форма (`<form action="/__lead">`): Origin/Referer лише свого домену (інакше 403), ліміт на IP (429),
+ *   honeypot `_honey`; поля без `_` → ServiceLead і повідомлення в Telegram; 303 на `_next` свого домену
+ *   (інакше — default_next). CSRF-токена нема: розмітку форм пак переносить як є, захист — Origin і ліміт.
+ * POST /__visit — JSON від visit.js: звіт про візит або гаряча подія (event: call|form) → Telegram; боти, чужий Origin,
+ *   порожній маршрут — мовчки 204.
+ * Місто відвідувача — із заголовків Cloudflare (cf-ipcity, cf-region, cf-ipcountry), коли сайт за ним; без них — «Unknown location».
+ */
+final class SiteReceiverController extends AbstractController
+{
+    use ServiceCityAware;
+
+    private const MAX_VISIT_BODY = 65536;
+
+    /** Поля форми, що лягають у колонки заявки; решта — у extra */
+    private const COLUMNS = ['name', 'phone', 'email', 'phone_or_email', 'message'];
+
+    private readonly bool $enabled;
+    private readonly string $defaultNext;
+    private readonly bool $email;
+    private readonly bool $store;
+    private readonly bool $toTelegram;
+
+    /** @param bool|array{default_next?: string, store?: bool, telegram?: bool, email?: bool} $config */
+    public function __construct(
+        private readonly EntityManagerInterface $em,
+        private readonly TelegramOutbox $telegram,
+        private readonly LeadAttribution $attribution,
+        private readonly LeadNotifier $notifier,
+        private readonly LoggerInterface $logger,
+        #[Target('site_receiver_lead_ip')]
+        private readonly RateLimiterFactoryInterface $leadLimiter,
+        #[Target('site_receiver_visit_ip')]
+        private readonly RateLimiterFactoryInterface $visitLimiter,
+        #[Autowire('%app.site_receiver%')]
+        bool|array $config = false,
+        #[Autowire(env: 'LEAD_RATE_LIMIT_ALLOWLIST')]
+        private readonly string $allowlist = '',
+    ) {
+        $this->enabled = $config !== false;
+        $config = \is_array($config) ? $config : [];
+        $next = (string) ($config['default_next'] ?? '/');
+        $this->defaultNext = str_starts_with($next, '/') && !str_starts_with($next, '//') ? $next : '/';
+        // канали заявки вмикаються окремо: БД (типово так), Telegram (типово так, якщо є доступи), лист (типово ні)
+        $this->store = (bool) ($config['store'] ?? true);
+        $this->toTelegram = (bool) ($config['telegram'] ?? true);
+        $this->email = (bool) ($config['email'] ?? false);
+    }
+
+    #[Route(path: '/__lead', name: 'sv_site_lead', priority: 10, condition: "request.attributes.has('service_city')")]
+    public function lead(Request $request): Response
+    {
+        if (($early = $this->guard($request)) !== null) {
+            return $early;
+        }
+        $origin = (string) ($request->headers->get('origin') ?: $request->headers->get('referer') ?: '');
+        if ($origin !== '' && !$this->sameSite($origin, $request)) {
+            return new Response(null, Response::HTTP_FORBIDDEN);
+        }
+        if (!$this->accepted($this->leadLimiter, $request)) {
+            return new Response('Too many requests', Response::HTTP_TOO_MANY_REQUESTS, ['Content-Type' => 'text/plain; charset=UTF-8']);
+        }
+
+        $next = $this->next($request->request->all()['_next'] ?? null, $request);
+        $redirect = new RedirectResponse($request->getSchemeAndHttpHost() . $next, Response::HTTP_SEE_OTHER);
+        if ($this->scalar($request->request->all()['_honey'] ?? null) !== '') {
+            return $redirect;
+        }
+
+        $fields = [];
+        foreach ($request->request->all() as $k => $v) {
+            $v = $this->scalar($v);
+            if (\is_string($k) && $k !== '' && $k[0] !== '_' && $v !== '') {
+                $fields[$k] = mb_substr($v, 0, 400);
+            }
+        }
+        $page = (string) (parse_url($next, \PHP_URL_PATH) ?: '/consultation/');
+        $lang = str_contains($next, '/ru/') ? 'ru' : (str_contains($next, '/es/') ? 'es' : 'en');
+
+        if ($fields !== [] && ($this->store || $this->email)) {
+            $this->store($request, $fields, $page, $lang);
+        }
+        $ua = (string) $request->headers->get('user-agent', '');
+        if ($this->toTelegram) {
+            $this->telegram->queue(SiteReceiverMessages::hot(['event' => 'form', 'p' => [$page], 'lang' => $lang, 'fields' => $fields], $this->location($request), SiteReceiverMessages::device($ua)));
+        }
+
+        return $redirect;
+    }
+
+    #[Route(path: '/__visit', name: 'sv_site_visit', priority: 10, condition: "request.attributes.has('service_city')")]
+    public function visit(Request $request): Response
+    {
+        if (($early = $this->guard($request)) !== null) {
+            return $early;
+        }
+        $done = new Response(null, Response::HTTP_NO_CONTENT);
+        $origin = (string) ($request->headers->get('origin') ?: $request->headers->get('referer') ?: '');
+        if ($origin !== '' && !$this->sameSite($origin, $request)) {
+            return $done;
+        }
+        $content = $request->getContent();
+        $b = \strlen($content) <= self::MAX_VISIT_BODY ? json_decode($content, true) : null;
+        if (!\is_array($b) || !\is_array($b['p'] ?? null) || $b['p'] === [] || !$this->toTelegram || !$this->telegram->isEnabled()) {
+            return $done;
+        }
+        $ua = (string) $request->headers->get('user-agent', '');
+        if (SiteReceiverMessages::isBot($ua, (string) $request->headers->get('cf-ipcity', ''), (string) $request->headers->get('cf-region', ''))) {
+            return $done;
+        }
+        // у воркера ліміту тут не було; щедрий ліміт на IP — щоб чужий скрипт не засипав чат
+        if (!$this->accepted($this->visitLimiter, $request)) {
+            return $done;
+        }
+        $loc = $this->location($request);
+        $dev = SiteReceiverMessages::device($ua);
+        $this->telegram->queue(($b['event'] ?? null) ? SiteReceiverMessages::hot($b, $loc, $dev) : SiteReceiverMessages::visit($b, $loc, $dev, SiteReceiverMessages::inApp($ua)));
+
+        return $done;
+    }
+
+    /** Вимкнений приймач — 404 (адреси на сайті нема); не POST — 405 */
+    private function guard(Request $request): ?Response
+    {
+        if (!$this->enabled) {
+            throw $this->createNotFoundException();
+        }
+
+        return $request->isMethod('POST') ? null : new Response(null, Response::HTTP_METHOD_NOT_ALLOWED, ['Allow' => 'POST']);
+    }
+
+    /** @param array<string, string> $fields */
+    private function store(Request $request, array $fields, string $page, string $lang): void
+    {
+        // колонки заявки: телефон, email, ім'я, повідомлення; phone_or_email — у ту колонку, на яку схоже; решта (і те,
+        // що в колонку не лягло) — у extra, щоб нічого з форми не загубилось
+        $isEmail = static fn (string $v): bool => $v !== '' && mb_strlen($v) <= 180 && filter_var($v, \FILTER_VALIDATE_EMAIL) !== false;
+        $extra = array_diff_key($fields, array_flip(self::COLUMNS));
+        $email = $fields['email'] ?? null;
+        if ($email !== null && !$isEmail($email)) {
+            $extra['email'] = $email;
+            $email = null;
+        }
+        $phone = $fields['phone'] ?? '';
+        if (isset($fields['phone_or_email'])) {
+            $poe = $fields['phone_or_email'];
+            if ($isEmail($poe) && $email === null) {
+                $email = $poe;
+            } elseif (!$isEmail($poe) && $phone === '') {
+                $phone = $poe;
+            } else {
+                $extra['phone_or_email'] = $poe;
+            }
+        }
+
+        $lead = (new ServiceLead())
+            ->setCity($this->serviceCity($request))
+            ->setPhone(mb_substr($phone, 0, 32))
+            ->setName(isset($fields['name']) ? mb_substr($fields['name'], 0, 128) : null)
+            ->setEmail($email)
+            ->setMessage($fields['message'] ?? null)
+            ->setExtra($extra !== [] ? $extra : null)
+            ->setPageUrl(mb_substr($page, 0, 512))
+            ->setLocale($lang);
+        $this->attribution->apply($request, $lead);
+        if ($this->store) {
+            try {
+                $this->em->persist($lead);
+                $this->em->flush();
+            } catch (\Throwable $e) {
+                // Telegram і лист однаково отримають заявку: відвідувач не має побачити помилку через БД
+                $this->logger->error('site receiver: заявку не збережено: {error}', ['error' => $e->getMessage()]);
+            }
+        }
+        // лист — лише на явно задані адреси міста («Пересилка заявок», lead_emails), без запасного email міста:
+        // адресу на сайті може не обслуговувати пошта, а адресата задає власник, не рушій
+        if ($this->email && trim((string) $lead->getCity()?->getLeadEmails()) !== '') {
+            $this->notifier->notify($lead, 'Заявка', $request->getHost());
+        }
+    }
+
+    /** _next: шлях від кореня або адреса свого домену (з www чи без); інакше — default_next */
+    private function next(mixed $value, Request $request): string
+    {
+        $s = $this->scalar($value);
+        if ($s === '' || preg_match('/[\x00-\x1f\x7f\\\\]/', $s) === 1) {
+            return $this->defaultNext;
+        }
+        if (str_starts_with($s, '/') && !str_starts_with($s, '//')) {
+            return $s;
+        }
+        $u = parse_url($s);
+        if (\is_array($u) && \in_array(strtolower($u['scheme'] ?? ''), ['http', 'https'], true) && $this->sameSite($s, $request)) {
+            $path = $u['path'] ?? '/';
+
+            return (str_starts_with($path, '/') && !str_starts_with($path, '//') ? $path : '/') . (isset($u['query']) ? '?' . $u['query'] : '');
+        }
+
+        return $this->defaultNext;
+    }
+
+    private function sameSite(string $url, Request $request): bool
+    {
+        $host = parse_url($url, \PHP_URL_HOST);
+        $own = static fn (string $h): string => (string) preg_replace('/^www\./', '', strtolower($h));
+
+        return \is_string($host) && $host !== '' && $own($host) === $own($request->getHost());
+    }
+
+    private function accepted(RateLimiterFactoryInterface $limiter, Request $request): bool
+    {
+        $ip = $request->getClientIp();
+        $ranges = array_filter(array_map('trim', explode(',', $this->allowlist)));
+        if ($ip !== null && $ranges !== [] && IpUtils::checkIp($ip, $ranges)) {
+            return true;
+        }
+
+        return $limiter->create($ip ?? 'unknown')->consume()->isAccepted();
+    }
+
+    private function location(Request $request): string
+    {
+        return implode(', ', array_filter([
+            mb_substr((string) $request->headers->get('cf-ipcity', ''), 0, 80),
+            mb_substr((string) $request->headers->get('cf-region', ''), 0, 80),
+            mb_substr((string) $request->headers->get('cf-ipcountry', ''), 0, 8),
+        ], static fn (string $v): bool => $v !== ''));
+    }
+
+    private function scalar(mixed $v): string
+    {
+        return \is_scalar($v) ? trim((string) $v) : '';
+    }
+}
