@@ -14,6 +14,9 @@
 
 {% block schema %}
     {% import 'services/partials/_schema.html.twig' as schema %}
+    {% if page_schema_enabled() %}
+    {% for _node in page_schema(page, locale, altUrls[locale], page.loc('metaTitle', locale) ?? (page.loc('title', locale) ~ ' - ' ~ site.name), page.loc('metaDesc', locale) ?? page.loc('lead', locale), app.request.schemeAndHttpHost) %}{{ schema.ld(_node) }}{% endfor %}
+    {% else %}
     {% set _crumbs = [{'name': 'common.breadcrumb_home'|trans({}, 'servicesite'), 'url': url('sv_home', {_locale: locale})}] %}
     {% if page.parentPage %}
         {% set _crumbs = _crumbs|merge([{'name': page.parentPage.loc('title', locale), 'url': url('sv_page', {path: page.parentPage.path(locale), _locale: locale})}]) %}
@@ -30,6 +33,7 @@
     {% if page.loc('lead', locale) %}{% set _ld = _ld|merge({'description': page.loc('lead', locale)|striptags}) %}{% endif %}
     {% if page.imageName %}{% set _ld = _ld|merge({'primaryImageOfPage': app.request.schemeAndHttpHost ~ '/media/service_page/' ~ page.imageName}) %}{% endif %}
     {{ schema.ld(_ld) }}
+    {% endif %}
 {% endblock %}
 
 {% block body %}

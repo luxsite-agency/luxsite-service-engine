@@ -80,6 +80,35 @@ live (токен) > пак > рушій.
 рушія звіряти перекриті файли з `@engine` (CI рушія лінтить лише фікстуру `tests/site/pack-demo/templates`; паки
 перевіряє їхній деплой). Після зміни дизайну на проді — `/analytics-healthcheck`.
 
+### Розмітка сторінок з паку: `app.page_schema` (з 02.12.2026)
+
+Розмітка (JSON-LD) — зона рушія, шаблон паку її не перекриває. Сайту, якому потрібен свій граф на сторінках `app.pages` і
+головній (довідник з автором і рецензентом, бренд-вузли, дати перевірки), пак дає **дані**, рушій їх виводить. Порожній
+`app.page_schema` (за замовчуванням) — розмітка рушія як була.
+
+```yaml
+app.page_schema:
+  locales: [en]                # мови з графом; інші — без JSON-LD (FAQ — за faq_locales); [] — усі
+  nodes:                       # однаково на кожній сторінці, після BreadcrumbList
+    - {'@context': https://schema.org, '@type': Organization, '@id': '{base}/#org', name: …, url: '{base}/'}
+  website: {'@context': https://schema.org, '@type': WebSite, '@id': '{base}/#website', …}   # лише головна
+  webpage: {isPartOf: {'@id': '{base}/#website'}, author: {…}, reviewedBy: {…}, speakable: {…}}  # домішується у WebPage
+  fields: {datePublished: published, dateModified: modified, lastReviewed: reviewed, name: ld_name}  # поле WebPage: ключ extra сторінки
+  home: {datePublished: '2026-07-31', dateModified: '2026-10-31'}                            # поля WebPage головної
+  crumbs_after_home: [{name: {en: 'Section name'}, url: /}]   # крихти між «Home» і сторінкою
+  crumb_parent: crumb_parent   # ключ extra зі шляхом логічного батька (у крихтах; адреса сторінки не змінюється)
+  faq_locales: [en]            # FAQPage з <details><summary>питання</summary>відповідь</details> тексту сторінки
+  pages: {benefit-calculator: [{'@type': WebApplication, …}]}   # вузли окремих сторінок (слаг; home — головна)
+```
+
+- Порядок: BreadcrumbList, WebSite (головна), `nodes`, WebPage, `pages.<слаг>`, FAQPage. `{base}` у рядках — `https://хост`.
+- WebPage: `name` = `<title>` сторінки (meta title або назва), `description` = meta description (або лід), `url` = canonical,
+  `inLanguage` = `app.locale_codes.<мова>.schema`, поля з `fields` (дати, а також `name`/`description`, коли вони в розмітці інші, ніж `<title>`/meta) — з `extra` сторінки (seed `pages[].extra: {published: '2026-07-31'}`); нема значення — поле як вище або без нього.
+- FAQPage — питання в тому ж порядку, що на сторінці; відповідь — текст без тегів. Окремого поля FAQ не треба.
+  Вкладені `<details>` (FAQ усередині відповіді) не розбираються — у FAQ лише плоский список.
+- Видимі крихти паку беруть того самого батька: `{% set _p = page_crumb_parent(page) %}`.
+- Хибна форма (невідомий ключ, вузол без `@type`, крихта без `url`) — помилка на старті, не мовчазний пропуск.
+
 ### Швидкість (рецепт для всіх сайтів, 11.10.2026)
 
 Виведено на сайті з Joomla-імпортом (PSI mobile 69–77 → 81–100):
