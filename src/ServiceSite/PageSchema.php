@@ -20,7 +20,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  */
 final class PageSchema
 {
-    private const KEYS = ['locales', 'nodes', 'website', 'webpage', 'dates', 'home', 'crumbs_after_home', 'crumb_parent', 'faq_locales', 'pages'];
+    private const KEYS = ['locales', 'nodes', 'website', 'webpage', 'fields', 'home', 'crumbs_after_home', 'crumb_parent', 'faq_locales', 'pages'];
 
     /** @var array<string, mixed> */
     private array $config;
@@ -165,7 +165,7 @@ final class PageSchema
         if ($page === null) {
             $wp += $this->config['home'] ?? [];
         } else {
-            foreach ($this->config['dates'] ?? [] as $field => $key) {
+            foreach ($this->config['fields'] ?? [] as $field => $key) {
                 $value = self::firstValue($page->getExtra()[$key] ?? null, $locale);
                 if ($value !== null) {
                     $wp[$field] = $value;
@@ -252,8 +252,8 @@ final class PageSchema
         if (isset($c['website']['@type']) === false && isset($c['website'])) {
             throw $fail('website — вузол з @type');
         }
-        if (isset($c['dates']) && (!\is_array($c['dates']) || array_filter($c['dates'], static fn ($v): bool => !\is_string($v)) !== [])) {
-            throw $fail('dates — мапа «поле WebPage: ключ extra сторінки»');
+        if (isset($c['fields']) && (!\is_array($c['fields']) || array_filter($c['fields'], static fn ($v): bool => !\is_string($v)) !== [])) {
+            throw $fail('fields — мапа «поле WebPage: ключ extra сторінки» (дати, name, description)');
         }
         if (isset($c['crumb_parent']) && !\is_string($c['crumb_parent'])) {
             throw $fail('crumb_parent — ключ extra сторінки');
