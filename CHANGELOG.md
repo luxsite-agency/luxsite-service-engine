@@ -17,6 +17,10 @@
   FAQPage — з `<details><summary>` тексту. Сторінки `app.pages` і головна. Дія: нема (див. `docs/site-pack.md`).
 - **Свій шаблон окремої сторінки: `template: view:<ключ>`.** Сторінку `app.pages` рендерить `services/page/view/<ключ>.html.twig`
   паку (калькулятор, свій JS) з тими самими змінними; нема файлу — звичайна сторінка. Seed, адмінка й REST приймають `view:`. Дія: нема.
+- **Корінь сайту з паку: `public/`** → `public/` релізу (`/assets/*`, `robots.txt`, `llms.txt`, іконки); validate відкидає
+  не-статику, приховані файли, файли й теки рушія. **nginx** (`traefik.conf`, `edge.conf`): файл з `?v=` — `Cache-Control:
+  public, max-age=31536000, immutable` (і статика теми). **`app.hsts`** — Strict-Transport-Security з відповідей рушія
+  (порожньо — нема). Дія: нема; FastPanel-прод — правило кешу додати у свій nginx, якщо потрібне.
 - **gzip на стендах за traefik.** `docker/nginx/traefik.conf` стискає текстові відповіді (HTML, CSS, JS, JSON, SVG, XML)
   для запитів з `Accept-Encoding: gzip`; картинки й відповіді до 1 КБ — як були. Прод (FastPanel, docker за edge і
   Cloudflare) не зачеплено. Дія: нема — стенд підхопить конфіг з наступною викладкою рушія (nginx перестворюється з релізом).
