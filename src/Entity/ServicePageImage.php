@@ -56,6 +56,9 @@ class ServicePageImage implements TimestampableInterface
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $captionEn = null;
 
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $captionEs = null;
+
     #[ORM\Column(type: Types::INTEGER, options: ['default' => 0])]
     private int $position = 0;
 
@@ -142,9 +145,21 @@ class ServicePageImage implements TimestampableInterface
         return $this->captionEn;
     }
 
+    public function getCaptionEs(): ?string
+    {
+        return $this->captionEs;
+    }
+
     public function setCaptionEn(?string $captionEn): self
     {
         $this->captionEn = $captionEn;
+
+        return $this;
+    }
+
+    public function setCaptionEs(?string $captionEs): self
+    {
+        $this->captionEs = $captionEs;
 
         return $this;
     }
@@ -156,7 +171,7 @@ class ServicePageImage implements TimestampableInterface
     public function caption(string $locale): ?string
     {
         $value = $this->loc('caption', $locale);
-        if (($value === null || trim((string) $value) === '') && $locale === 'en') {
+        if (($value === null || trim((string) $value) === '') && \in_array($locale, \App\ServiceSite\SiteLocales::OWN_CONTENT, true)) {
             $value = $this->captionUk;
         }
 

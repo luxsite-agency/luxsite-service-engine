@@ -24,7 +24,9 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\Table(name: 'service_district')]
 #[ORM\UniqueConstraint(name: 'uniq_svc_district_city_slug_uk', columns: ['city_id', 'slug_uk'])]
 #[ORM\UniqueConstraint(name: 'uniq_svc_district_city_slug_en', columns: ['city_id', 'slug_en'])]
+#[ORM\UniqueConstraint(name: 'uniq_svc_district_city_slug_es', columns: ['city_id', 'slug_es'])]
 #[UniqueEntity(fields: ['city', 'slugEn'], errorPath: 'slugEn', message: 'Слаг en уже використовується.')]
+#[UniqueEntity(fields: ['city', 'slugEs'], errorPath: 'slugEs', message: 'Слаг es уже використовується.')]
 #[ORM\UniqueConstraint(name: 'uniq_svc_district_city_slug_ru', columns: ['city_id', 'slug_ru'])]
 class ServiceDistrict implements TimestampableInterface
 {
@@ -53,6 +55,11 @@ class ServiceDistrict implements TimestampableInterface
     private ?string $slugEn = null;
 
     #[ORM\Column(length: 64, nullable: true)]
+    #[Assert\Regex(pattern: '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', message: 'Слаг — лише латиниця в нижньому регістрі, цифри й дефіс.')]
+    #[Assert\Length(max: 64, maxMessage: 'Слаг — не довше {{ limit }} символів.')]
+    private ?string $slugEs = null;
+
+    #[ORM\Column(length: 64, nullable: true)]
     private ?string $slugRu = null;
 
     /** Група в акордеоні «Де ми працюємо» (адмінрайон: «Оболонський район») */
@@ -61,6 +68,9 @@ class ServiceDistrict implements TimestampableInterface
 
     #[ORM\Column(length: 128, nullable: true)]
     private ?string $groupEn = null;
+
+    #[ORM\Column(length: 128, nullable: true)]
+    private ?string $groupEs = null;
 
     #[ORM\Column(length: 128, nullable: true)]
     private ?string $groupRu = null;
@@ -73,6 +83,9 @@ class ServiceDistrict implements TimestampableInterface
     private ?string $nameEn = null;
 
     #[ORM\Column(length: 128, nullable: true)]
+    private ?string $nameEs = null;
+
+    #[ORM\Column(length: 128, nullable: true)]
     private ?string $nameRu = null;
 
     #[ORM\Column(length: 255, nullable: true)]
@@ -80,6 +93,9 @@ class ServiceDistrict implements TimestampableInterface
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $titleEn = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $titleEs = null;
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $titleRu = null;
@@ -91,6 +107,9 @@ class ServiceDistrict implements TimestampableInterface
     private ?string $leadEn = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $leadEs = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $leadRu = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
@@ -98,6 +117,9 @@ class ServiceDistrict implements TimestampableInterface
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $descEn = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $descEs = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $descRu = null;
@@ -109,6 +131,9 @@ class ServiceDistrict implements TimestampableInterface
     private ?string $metaTitleEn = null;
 
     #[ORM\Column(length: 255, nullable: true)]
+    private ?string $metaTitleEs = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
     private ?string $metaTitleRu = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
@@ -116,6 +141,9 @@ class ServiceDistrict implements TimestampableInterface
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $metaDescEn = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $metaDescEs = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $metaDescRu = null;
@@ -130,6 +158,9 @@ class ServiceDistrict implements TimestampableInterface
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $subAreasEn = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $subAreasEs = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $subAreasRu = null;
@@ -165,6 +196,9 @@ class ServiceDistrict implements TimestampableInterface
 
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $faqEn = null;
+
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    private ?array $faqEs = null;
 
     /** @var array<int, array{q: string, a: string}>|null */
     #[ORM\Column(type: Types::JSON, nullable: true)]
@@ -530,9 +564,21 @@ class ServiceDistrict implements TimestampableInterface
         return $this->slugEn;
     }
 
+    public function getSlugEs(): ?string
+    {
+        return $this->slugEs;
+    }
+
     public function setSlugEn(?string $slugEn): self
     {
         $this->slugEn = $slugEn === null || trim($slugEn) === '' ? null : trim($slugEn);
+
+        return $this;
+    }
+
+    public function setSlugEs(?string $slugEs): self
+    {
+        $this->slugEs = $slugEs === null || trim($slugEs) === '' ? null : trim($slugEs);
 
         return $this;
     }
@@ -542,9 +588,21 @@ class ServiceDistrict implements TimestampableInterface
         return $this->groupEn;
     }
 
+    public function getGroupEs(): ?string
+    {
+        return $this->groupEs;
+    }
+
     public function setGroupEn(?string $groupEn): self
     {
         $this->groupEn = $groupEn;
+
+        return $this;
+    }
+
+    public function setGroupEs(?string $groupEs): self
+    {
+        $this->groupEs = $groupEs;
 
         return $this;
     }
@@ -554,9 +612,21 @@ class ServiceDistrict implements TimestampableInterface
         return $this->nameEn;
     }
 
+    public function getNameEs(): ?string
+    {
+        return $this->nameEs;
+    }
+
     public function setNameEn(?string $nameEn): self
     {
         $this->nameEn = $nameEn;
+
+        return $this;
+    }
+
+    public function setNameEs(?string $nameEs): self
+    {
+        $this->nameEs = $nameEs;
 
         return $this;
     }
@@ -566,9 +636,21 @@ class ServiceDistrict implements TimestampableInterface
         return $this->titleEn;
     }
 
+    public function getTitleEs(): ?string
+    {
+        return $this->titleEs;
+    }
+
     public function setTitleEn(?string $titleEn): self
     {
         $this->titleEn = $titleEn;
+
+        return $this;
+    }
+
+    public function setTitleEs(?string $titleEs): self
+    {
+        $this->titleEs = $titleEs;
 
         return $this;
     }
@@ -578,9 +660,21 @@ class ServiceDistrict implements TimestampableInterface
         return $this->leadEn;
     }
 
+    public function getLeadEs(): ?string
+    {
+        return $this->leadEs;
+    }
+
     public function setLeadEn(?string $leadEn): self
     {
         $this->leadEn = $leadEn;
+
+        return $this;
+    }
+
+    public function setLeadEs(?string $leadEs): self
+    {
+        $this->leadEs = $leadEs;
 
         return $this;
     }
@@ -590,9 +684,21 @@ class ServiceDistrict implements TimestampableInterface
         return $this->descEn;
     }
 
+    public function getDescEs(): ?string
+    {
+        return $this->descEs;
+    }
+
     public function setDescEn(?string $descEn): self
     {
         $this->descEn = $descEn;
+
+        return $this;
+    }
+
+    public function setDescEs(?string $descEs): self
+    {
+        $this->descEs = $descEs;
 
         return $this;
     }
@@ -602,9 +708,21 @@ class ServiceDistrict implements TimestampableInterface
         return $this->metaTitleEn;
     }
 
+    public function getMetaTitleEs(): ?string
+    {
+        return $this->metaTitleEs;
+    }
+
     public function setMetaTitleEn(?string $metaTitleEn): self
     {
         $this->metaTitleEn = $metaTitleEn;
+
+        return $this;
+    }
+
+    public function setMetaTitleEs(?string $metaTitleEs): self
+    {
+        $this->metaTitleEs = $metaTitleEs;
 
         return $this;
     }
@@ -614,9 +732,21 @@ class ServiceDistrict implements TimestampableInterface
         return $this->metaDescEn;
     }
 
+    public function getMetaDescEs(): ?string
+    {
+        return $this->metaDescEs;
+    }
+
     public function setMetaDescEn(?string $metaDescEn): self
     {
         $this->metaDescEn = $metaDescEn;
+
+        return $this;
+    }
+
+    public function setMetaDescEs(?string $metaDescEs): self
+    {
+        $this->metaDescEs = $metaDescEs;
 
         return $this;
     }
@@ -626,9 +756,21 @@ class ServiceDistrict implements TimestampableInterface
         return $this->subAreasEn;
     }
 
+    public function getSubAreasEs(): ?string
+    {
+        return $this->subAreasEs;
+    }
+
     public function setSubAreasEn(?string $subAreasEn): self
     {
         $this->subAreasEn = $subAreasEn;
+
+        return $this;
+    }
+
+    public function setSubAreasEs(?string $subAreasEs): self
+    {
+        $this->subAreasEs = $subAreasEs;
 
         return $this;
     }
@@ -639,9 +781,22 @@ class ServiceDistrict implements TimestampableInterface
         return $this->faqEn;
     }
 
+    /** @return list<array{q: string, a: string}>|null */
+    public function getFaqEs(): ?array
+    {
+        return $this->faqEs;
+    }
+
     public function setFaqEn(?array $faqEn): self
     {
         $this->faqEn = $faqEn;
+
+        return $this;
+    }
+
+    public function setFaqEs(?array $faqEs): self
+    {
+        $this->faqEs = $faqEs;
 
         return $this;
     }

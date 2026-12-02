@@ -66,7 +66,7 @@ class ServicePostCrudController extends AbstractCrudController
             ->setEntityLabelInSingular('Пост блогу')
             ->setEntityLabelInPlural('Блог сервісів')
             ->setDefaultSort(['publishedAt' => 'DESC'])
-            ->setSearchFields(array_merge(['titleUk', 'titleRu', 'slugUk', 'slugRu'], $this->has('en') ? ['titleEn', 'slugEn'] : []))
+            ->setSearchFields(array_merge(['titleUk', 'titleRu', 'slugUk', 'slugRu'], $this->has('en') ? ['titleEn', 'slugEn'] : [], $this->has('es') ? ['titleEs', 'slugEs'] : []))
             ->setEntityPermission('ROLE_MODERATOR');
     }
 
@@ -119,6 +119,12 @@ class ServicePostCrudController extends AbstractCrudController
             yield TextField::new('slugEn', 'Слаг en')->setColumns(6)->setRequired($this->locales[0] === 'en')
                 ->setHelp('Частина адреси латиницею. ⚠️ Після публікації краще не міняти.');
         }
+        if ($this->has('es')) {
+            yield TextField::new('titleEs', 'Заголовок es')->setColumns(6)->setRequired($this->locales[0] === 'es')
+                ->setHelp('Стаття існує іспанською, лише коли є і заголовок, і слаг en.');
+            yield TextField::new('slugEs', 'Слаг es')->setColumns(6)->setRequired($this->locales[0] === 'es')
+                ->setHelp('Частина адреси латиницею. ⚠️ Після публікації краще не міняти.');
+        }
         yield FormField::addFieldset('Публікація');
         yield DateTimeField::new('publishedAt', 'Опубліковано')->setColumns(6)
             ->setHelp('Порожньо = чернетка, на сайті не видно');
@@ -137,6 +143,9 @@ class ServicePostCrudController extends AbstractCrudController
         if ($this->has('en')) {
             yield TextareaField::new('leadEn', 'Лід en')->hideOnIndex()->setColumns(6);
         }
+        if ($this->has('es')) {
+            yield TextareaField::new('leadEs', 'Лід es')->hideOnIndex()->setColumns(6);
+        }
         // статті довгі - редактору потрібна повна ширина; ru одразу під uk
         yield FormField::addFieldset('Текст статті');
         yield HtmlField::new('descUk', 'Текст uk')->hideOnIndex()->setColumns(12)
@@ -146,6 +155,9 @@ class ServicePostCrudController extends AbstractCrudController
         }
         if ($this->has('en')) {
             yield HtmlField::new('descEn', 'Текст en')->hideOnIndex()->setColumns(12);
+        }
+        if ($this->has('es')) {
+            yield HtmlField::new('descEs', 'Текст es')->hideOnIndex()->setColumns(12);
         }
 
         if ($this->customFields->has('post')) {
@@ -164,6 +176,9 @@ class ServicePostCrudController extends AbstractCrudController
         if ($this->has('en')) {
             yield TextField::new('metaTitleEn', 'Meta title en')->hideOnIndex()->setColumns(6);
         }
+        if ($this->has('es')) {
+            yield TextField::new('metaTitleEs', 'Meta title es')->hideOnIndex()->setColumns(6);
+        }
         yield TextareaField::new('metaDescUk', 'Meta description uk')->hideOnIndex()->setColumns(6)
             ->setHelp('~150-160 символів');
         if ($this->has('ru')) {
@@ -172,6 +187,10 @@ class ServicePostCrudController extends AbstractCrudController
         if ($this->has('en')) {
             yield TextareaField::new('metaDescEn', 'Meta description en')->hideOnIndex()->setColumns(6);
             yield TextField::new('imageAltEn', 'Alt обкладинки en')->hideOnIndex()->setColumns(6);
+        }
+        if ($this->has('es')) {
+            yield TextareaField::new('metaDescEs', 'Meta description es')->hideOnIndex()->setColumns(6);
+            yield TextField::new('imageAltEs', 'Alt обкладинки es')->hideOnIndex()->setColumns(6);
         }
 
         if ($this->has('ru')) {

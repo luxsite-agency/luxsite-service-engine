@@ -97,7 +97,10 @@ final class SpanishLocaleTest extends SeoTestCase
         self::assertSame(200, $status);
         self::assertStringContainsString('Beneficio semanal', $html);
         self::assertStringContainsString('<html lang="es"', $html);
-        self::assertSame(404, $this->get('/es/item-' . $this->s . '/')[0], 'uk-слаг не друга es-адреса, коли є slug_es');
+        // slug_es заведено після створення послуги: стара es-адреса (з uk-слага) — авто-301 на нову, не друга жива адреса
+        $r = $this->http('GET', 'https://' . $this->apex . '/es/item-' . $this->s . '/');
+        self::assertSame(301, $r->getStatusCode());
+        self::assertStringEndsWith('/es/beneficio-semanal/', (string) $r->headers->get('Location'));
     }
 
     public function testSitemapHasSpanishUrls(): void

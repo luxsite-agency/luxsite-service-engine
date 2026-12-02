@@ -47,9 +47,9 @@ final class ExtraFieldsType extends AbstractType
                     'help' => 'Порожньо = як uk',
                 ]);
             }
-            if (\in_array('en', $this->locales, true)) {
-                $builder->add($def['key'] . '__en', TextType::class, [
-                    'label' => $def['label']['en'] . ' (en)',
+            foreach (array_intersect(\App\ServiceSite\SiteLocales::OWN_CONTENT, $this->locales) as $l) {
+                $builder->add($def['key'] . '__' . $l, TextType::class, [
+                    'label' => $def['label'][$l] . ' (' . $l . ')',
                     'required' => false,
                 ]);
             }
@@ -81,7 +81,7 @@ final class ExtraFieldsType extends AbstractType
                         continue;
                     }
                     [$key, $lang] = explode('__', (string) $name, 2);
-                    if ($lang !== 'uk' && $lang !== 'en' && isset($localized[$key]) && !$localized[$key]) {
+                    if ($lang === 'ru' && isset($localized[$key]) && !$localized[$key]) {
                         continue;
                     }
                     $value = trim((string) $value);

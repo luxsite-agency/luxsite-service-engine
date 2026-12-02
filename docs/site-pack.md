@@ -606,3 +606,23 @@ parameters:
 
 Seed: кожне поле `<key>_uk` приймає пару `<key>_en`, адреси — `slug_en` (категорії, послуги, райони, сторінки).
 Розгортання `[uk, ru]` і `[en]` поводяться як раніше.
+
+### Іспанська: `es` (з 02.12.2026)
+
+`es` — друга мова з власними колонками без фолбеку на uk (`SiteLocales::OWN_CONTENT = [en, es]`): усе, що вище сказано про
+en, діє і для es — поля `*Es`, `slug_es`, «запис існує іспанською лише з `title_es` (`name_es`)», 404 без перекладу,
+hreflang і sitemap лише перекладених записів, юридичні сторінки лише з текстом бренду `privacy_es`/`terms_es`.
+Мови в будь-якому порядку, перша — без префікса:
+
+```yaml
+parameters:
+    app.locales: [en, es, ru]          # en без префікса, /es/…, /ru/…
+    app.locale_codes:                  # мапа цілком: hreflang / og:locale / inLanguage / підпис
+        en: { hreflang: en, og: en_US, schema: en-US, label: EN }
+        es: { hreflang: es, og: es_US, schema: es-US, label: ES }
+        ru: { hreflang: ru, og: ru_RU, schema: ru, label: RU }
+```
+
+ru на такому розгортанні — як і раніше, з фолбеком на uk-колонки (на англомовному сайті вони технічні: заповнюйте `*_ru`
+для всіх записів). UI-рядки рушія — `translations/servicesite.es.yaml` (пак перекриває своїми). Повідомлення про помилки форм
+рушія (`/lead`, анкети, файли) для es — поки англійською.

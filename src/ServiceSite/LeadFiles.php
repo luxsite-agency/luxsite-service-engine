@@ -113,7 +113,7 @@ final class LeadFiles
             return null;
         }
         $ru = $locale === 'ru';
-        $en = $locale === 'en';
+        $en = \in_array($locale, SiteLocales::OWN_CONTENT, true); // es — поки англійською (тексти форм рушія лише uk/ru/en)
         $c = $this->config;
         if (\count($files) > $c['max_files']) {
             return sprintf($en ? 'You can attach up to %d files.' : ($ru ? 'Можно приложить не больше %d файлов.' : 'Можна додати не більше %d файлів.'), $c['max_files']);

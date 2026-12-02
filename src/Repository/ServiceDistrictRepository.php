@@ -39,7 +39,7 @@ class ServiceDistrictRepository extends ServiceEntityRepository
         $grouped = [];
         $ungrouped = [];
         foreach ($this->findActiveByCity($city) as $district) {
-            $key = $locale === 'en' ? $district->getGroupEn() : $district->getGroupUk();
+            $key = match ($locale) { 'en' => $district->getGroupEn(), 'es' => $district->getGroupEs(), default => $district->getGroupUk() };
             if ($key === null) {
                 $ungrouped[] = $district;
             } else {
@@ -73,13 +73,13 @@ class ServiceDistrictRepository extends ServiceEntityRepository
      */
     public function findInGroup(ServiceDistrict $district, int $limit = 12, string $locale = 'uk'): array
     {
-        $group = $locale === 'en' ? $district->getGroupEn() : $district->getGroupUk();
+        $group = match ($locale) { 'en' => $district->getGroupEn(), 'es' => $district->getGroupEs(), default => $district->getGroupUk() };
         if ($group === null) {
             return [];
         }
 
         $all = $this->createQueryBuilder('d')
-            ->andWhere('d.city = :city AND d.active = 1 AND d.' . ($locale === 'en' ? 'groupEn' : 'groupUk') . ' = :group AND d.id != :self')
+            ->andWhere('d.city = :city AND d.active = 1 AND d.' . (match ($locale) { 'en' => 'groupEn', 'es' => 'groupEs', default => 'groupUk' }) . ' = :group AND d.id != :self')
             ->andWhere('d.isPrimary = 0')
             ->setParameter('city', $district->getCity())
             ->setParameter('group', $group)
@@ -137,6 +137,11 @@ class ServiceDistrictRepository extends ServiceEntityRepository
         if ($locale === 'en') {
             return $this->findOneBy(['city' => $city, 'slugEn' => $slug, 'active' => true])
                 ?? $this->findOneBy(['city' => $city, 'slugEn' => null, 'slugUk' => $slug, 'active' => true]);
+        }
+
+        if ($locale === 'es') {
+            return $this->findOneBy(['city' => $city, 'slugEs' => $slug, 'active' => true])
+                ?? $this->findOneBy(['city' => $city, 'slugEs' => null, 'slugUk' => $slug, 'active' => true]);
         }
 
         if ($locale === 'ru') {

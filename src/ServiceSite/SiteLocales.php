@@ -24,6 +24,12 @@ final class SiteLocales
     public const CODE_KINDS = ['hreflang', 'og', 'schema', 'label'];
 
     /**
+     * Мови з власними колонками без фолбеку на uk (en з 22.10.2026, es з 02.12.2026): порожнє поле — порожньо, а не
+     * українською; запис існує такою мовою (коли вона не основна) лише з власною назвою; порожній слаг каталогу бере uk-слаг.
+     */
+    public const OWN_CONTENT = ['en', 'es'];
+
+    /**
      * @param list<string> $locales app.locales
      * @param array<string, array<string, string>> $codes app.locale_codes
      */
@@ -104,12 +110,12 @@ final class SiteLocales
     }
 
     /**
-     * Чи потрібен запису власний переклад, щоб існувати цією мовою: так для мов без фолбеку на uk (en), коли вона
+     * Чи потрібен запису власний переклад, щоб існувати цією мовою: так для мов без фолбеку на uk (en, es), коли вона
      * не основна в розгортанні. [uk, ru, en] — en-сторінка лише з англійськими полями; [en] — як і раніше, усі записи.
      */
     public function needsOwnContent(string $locale): bool
     {
-        return $locale !== $this->default() && !\in_array($locale, ['uk', 'ru'], true);
+        return $locale !== $this->default() && \in_array($locale, self::OWN_CONTENT, true);
     }
 
     /** Запис є мовою $locale (поточною, якщо не передано): перевірка LocalizedFieldsTrait::translatedIn, де вона потрібна */

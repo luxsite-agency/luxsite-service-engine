@@ -69,6 +69,7 @@ parameters:
         uk: { hreflang: uk-UA, og: uk_UA, schema: uk-UA, label: UA }
         ru: { hreflang: ru-UA, og: ru_UA, schema: ru-UA, label: RU }
         en: { hreflang: en, og: en_US, schema: en, label: EN }
+        es: { hreflang: es, og: es_ES, schema: es, label: ES }
     # SEO-перевизначення фіксованих сторінок (коли після міграції треба зберегти старий <title>/description 1:1):
     #   { sv_blog: { title_uk: 'Новини - Бренд', title_ru: '…', desc_uk: '…', desc_ru: '…' }, sv_privacy: {…} }
     # Ключ — назва маршруту без локалі (sv_about, sv_blog, sv_privacy, sv_reviews, sv_contacts, sv_faq, sv_services…);
