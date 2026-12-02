@@ -43,7 +43,9 @@ final class FixedPageSlugTest extends SeoTestCase
             self::assertStringContainsString($text, (string) $r->getContent(), $path);
         }
         $xml = (string) $this->http('GET', 'https://' . $this->apex . '/sitemap.xml')->getContent();
-        self::assertSame(1, substr_count($xml, '<loc>https://' . $this->apex . '/faq/</loc>'), 'у карті один раз — як сторінка');
+        foreach (['/faq/', '/about/', '/ru/faq/'] as $path) {
+            self::assertSame(1, substr_count($xml, '<loc>https://' . $this->apex . $path . '</loc>'), $path . ': у карті один раз — як сторінка, не як розділ');
+        }
     }
 
     public function testWithoutPageDisabledAddressIs404(): void
