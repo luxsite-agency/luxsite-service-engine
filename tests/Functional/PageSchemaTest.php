@@ -129,7 +129,7 @@ final class PageSchemaTest extends SeoTestCase
             ['@type' => 'ListItem', 'position' => 2, 'name' => 'New York Guide', 'item' => $base . '/'],
         ], $this->node($ld, 'BreadcrumbList')['itemListElement']);
         $wp = $this->node($ld, 'WebPage');
-        self::assertSame('NY Guide: The Complete Guide | Guide Org', $wp['name']);
+        self::assertSame('NY Guide: The Complete Guide | Guide Org | Brand', $wp['name'], 'home.name перекриває <title> головної, як fields на сторінках');
         self::assertSame('Home description', $wp['description']);
         self::assertSame($base . '/', $wp['url']);
         self::assertSame('2026-10-31', $wp['dateModified']);
