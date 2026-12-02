@@ -125,6 +125,8 @@ final class CatalogController extends AbstractController
             // тексти категорії під місто (порожні поля падають на категорію)
             'override' => $this->categoryTexts->findOneByCategoryAndCity($cat, $city),
             'items' => $items,
+            // фахівці розділу (люди, прив'язані до його послуг) — шаблон паку вирішує, чи показувати блок
+            'categoryTeam' => $this->team->findActiveByCategoryAndCity($cat, $city),
             'altUrls' => $this->altUrls('sv_category', ['category' => $cat->slug('uk')], ['category' => $cat->slug('ru')]),
         ]);
     }

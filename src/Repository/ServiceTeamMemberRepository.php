@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Entity\ServiceCategory;
 use App\Entity\ServiceCity;
 use App\Entity\ServiceItem;
 use App\Entity\ServiceSite;
@@ -45,6 +46,20 @@ class ServiceTeamMemberRepository extends ServiceEntityRepository
     {
         return $this->activeInCity($city)
             ->andWhere(':item MEMBER OF m.items')->setParameter('item', $item)
+            ->getQuery()->getResult();
+    }
+
+    /**
+     * Люди міста, що роблять хоч одну послугу категорії (блок «Фахівці» на сторінці розділу, напр. «УЗД-діагностика»).
+     *
+     * @return ServiceTeamMember[]
+     */
+    public function findActiveByCategoryAndCity(ServiceCategory $category, ServiceCity $city): array
+    {
+        return $this->activeInCity($city)
+            ->innerJoin('m.items', 'ci')
+            ->andWhere('ci.category = :cat')->setParameter('cat', $category)
+            ->distinct()
             ->getQuery()->getResult();
     }
 
