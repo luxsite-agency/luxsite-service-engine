@@ -4,7 +4,7 @@
 
 ## Невипущене
 
-- **Корінь сайту з паку: `public/`** → `public/` релізу (`/assets/*`, `robots.txt`, `llms.txt`, іконки); validate відкидає
+- **Корінь сайту з паку: `public/`** → `public/` релізу (`/assets/*`, `llms.txt`, іконки); validate відкидає `robots.txt` і `sitemap*.xml` (їх віддає рушій),
   не-статику, приховані файли, файли й теки рушія. **nginx** (`traefik.conf`, `edge.conf`): файл з `?v=` — `Cache-Control:
   public, max-age=31536000, immutable` (і статика теми). **`app.hsts`** — Strict-Transport-Security з відповідей рушія
   (порожньо — нема). `theme.asset('assets/x.js')` — URL файлу кореня з `?v=`. Дія: нема; FastPanel-прод — правило кешу

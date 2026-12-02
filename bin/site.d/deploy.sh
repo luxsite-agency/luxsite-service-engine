@@ -84,7 +84,7 @@ fi
 if ls "$pack"/translations/*.yaml >/dev/null 2>&1; then cp -a "$pack"/translations/*.yaml "$ctx/translations/site/"; fi
 # свій дизайн: templates/ паку → templates/site/ рушія (Twig шукає там першим; на сервері lint:twig перед smoke)
 if [ -d "$pack/templates" ]; then cp -a "$pack/templates/." "$ctx/templates/site/"; fi
-# корінь сайту: public/ паку → public/ релізу (/assets/*, robots.txt, llms.txt, іконки); validate уже відкинув файли рушія й не-статику
+# корінь сайту: public/ паку → public/ релізу (/assets/*, llms.txt, іконки); validate уже відкинув файли рушія й не-статику
 if [ -d "$pack/public" ]; then
     cp -a "$pack/public/." "$ctx/public/"
     log "корінь сайту з паку: $(find "$pack/public" -type f | wc -l | tr -d ' ') файл. → public/"

@@ -317,8 +317,7 @@ def check_pack(engine_dir, pack_dir, reg_path, key=None):
                 if any(x.startswith(".") for x in parts):
                     err(f"{where}: public/{rel} — прихований файл чи тека в корені сайту заборонені")
                 elif rel == "robots.txt" or re.fullmatch(r"sitemap[^/]*\.xml", rel):
-                    err(f"{where}: public/{rel} — robots.txt і карту сайту віддає рушій (noindex міста → Disallow, адреси з БД); "
-                        "свій robots — шаблоном templates/services/robots.txt.twig")
+                    err(f"{where}: public/{rel} — robots.txt і карту сайту віддає рушій (noindex міста → Disallow, адреси з БД)")
                 elif parts[0] in PUBLIC_RESERVED and len(parts) > 1:
                     err(f"{where}: public/{rel} — тека /{parts[0]}/ належить рушію чи deploy (тема — themes/<key>/ паку)")
                 elif os.path.splitext(f)[1].lower() not in PUBLIC_EXT:

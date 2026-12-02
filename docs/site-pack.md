@@ -20,7 +20,7 @@ site-<key>/
 ├── themes/<key>/                   # → public/themes/<key>/ рушія: лого, фавікони, хіро, og, theme.css
 ├── translations/servicesite.*.yaml # → translations/site/ рушія: бренд-тексти, що перекривають дефолти
 ├── templates/                      # → templates/site/ рушія: свій дизайн (шаблони замість однойменних у рушії), необов'язково
-├── public/                         # → public/ рушія: корінь сайту (/assets/*, robots.txt, llms.txt, іконки), необов'язково
+├── public/                         # → public/ рушія: корінь сайту (/assets/*, llms.txt, іконки), необов'язково
 ├── content/                        # початкові тексти (для нового сайту; на проді живуть у БД)
 ├── seo/                            # семантика, meta, технічні зауваження
 ├── studio/                         # промпти content-studio (без токенів)
@@ -31,7 +31,7 @@ site-<key>/
 є: Twig-шаблони в `templates/` паку (розділ «Свій дизайн»), без PHP.
 
 **Корінь сайту `public/` (з 02.12.2026).** Файли віддає nginx раніше за PHP рушія за тим самим шляхом: `public/assets/style.css`
-→ `/assets/style.css`, `public/robots.txt` → `/robots.txt` (замість згенерованого рушієм), `public/llms.txt`, `public/favicon.ico`.
+→ `/assets/style.css`, `public/llms.txt`, `public/favicon.ico`. `robots.txt` і `sitemap*.xml` у `public/` — відмова: їх віддає рушій (noindex міста → `Disallow: /`, адреси з БД).
 Для сайту, що переїжджає зі статики з адресами файлів 1:1. `bin/site validate` відмовляє:
 - не-статиці (лише `.css .js .txt .xml .json .webmanifest`, картинки, шрифти, `.pdf`; не `.php` і не `.html` — сторінки рендерить рушій);
 - прихованим файлам;
