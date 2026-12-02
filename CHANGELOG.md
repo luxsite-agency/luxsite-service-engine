@@ -17,7 +17,6 @@
   FAQPage — з `<details><summary>` тексту. Сторінки `app.pages` і головна. Дія: нема (див. `docs/site-pack.md`).
 - **Свій шаблон окремої сторінки: `template: view:<ключ>`.** Сторінку `app.pages` рендерить `services/page/view/<ключ>.html.twig`
   паку (калькулятор, свій JS) з тими самими змінними; нема файлу — звичайна сторінка. Seed, адмінка й REST приймають `view:`. Дія: нема.
-- **Корінь сайту з паку: `public/`** → `public/` релізу (`/assets/*`, `robots.txt`, `llms.txt`, іконки); validate відкидає
 - **Корінь сайту з паку: `public/`** → `public/` релізу (`/assets/*`, `llms.txt`, іконки); validate відкидає `robots.txt` і `sitemap*.xml` (їх віддає рушій),
   не-статику, приховані файли, файли й теки рушія. **nginx** (`traefik.conf`, `edge.conf`): файл з `?v=` — `Cache-Control:
   public, max-age=31536000, immutable` (і статика теми). **`app.hsts`** — Strict-Transport-Security з відповідей рушія
