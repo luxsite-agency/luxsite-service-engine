@@ -640,7 +640,7 @@
             </div>
         </div>
         {% endblock %}
-        <main>
+        <main{% block main_attributes %}{% endblock %}>
             <div class="container">
                 {% block body %}{% endblock %}
             </div>
