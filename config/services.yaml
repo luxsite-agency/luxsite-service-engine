@@ -45,7 +45,8 @@ parameters:
     # Карта на кожну мову (сайт з кількома мовами, де так було до переїзду): /sitemap.xml — індекс /sitemap-<мова>.xml, у карті мови —
     # лише її адреси з xhtml:link усіх мов; robots.txt називає всі карти. false — одна карта на всі мови, /sitemap-<мова>.xml — 404.
     app.sitemap_split_locales: false
-    app.fixed_pages: { faq: true, contacts: true, reviews: true, privacy: true, terms: true }
+    # services, districts — індекси /services/ і /districts/: false (404) для сайту без каталогу чи районів
+    app.fixed_pages: { faq: true, contacts: true, reviews: true, privacy: true, terms: true, services: true, districts: true }
     app.pages: false
     # Приймач POST /__lead (форми) і /__visit (звіти visit.js) сайту, що переїхав з воркера (SiteReceiverController):
     # false — вимкнено (404); { default_next: '/consultation/?sent=1' } — увімкнено, 303 на _next свого домену чи default_next.

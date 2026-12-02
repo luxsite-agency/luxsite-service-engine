@@ -48,6 +48,8 @@
   сайти, `utm_source`, AI-асистенти, що читають сторінку) у новій таблиці `service_source_day` (міграція
   `Version20261202120000`). Перегляд і CSV — адмінка → SEO → «Джерела трафіку». Дія: міграція при викладці (`bin/site deploy`
   робить сама); сайтам, що ввімкнули облік, — cron `app:source-stats:prune` (`docs/site-ops.md`). Решта сайтів нічого не помічає.
+- **`app.fixed_pages.services` і `districts`.** Індекси `/services/` і `/districts/` вимикаються налаштуванням сайту, як
+  `faq` чи `reviews`: `false` → 404, шлях → 301, посилання в меню, на головній і в картах зникають. Дія: нема (типово `true`).
 - **gzip на стендах за traefik.** `docker/nginx/traefik.conf` стискає текстові відповіді (HTML, CSS, JS, JSON, SVG, XML)
   для запитів з `Accept-Encoding: gzip`; картинки й відповіді до 1 КБ — як були. Прод (FastPanel, docker за edge і
   Cloudflare) не зачеплено. Дія: нема — стенд підхопить конфіг з наступною викладкою рушія (nginx перестворюється з релізом).

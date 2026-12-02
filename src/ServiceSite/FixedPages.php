@@ -15,9 +15,11 @@ use Twig\TwigFunction;
 
 final class FixedPages extends AbstractExtension
 {
-    public const KEYS = ['faq', 'contacts', 'reviews', 'privacy', 'terms', 'about'];
+    // services, districts — індекси розділів /services/ і /districts/ (сайт без каталогу чи районів: перенесений довідник тощо)
+    public const KEYS = ['faq', 'contacts', 'reviews', 'privacy', 'terms', 'about', 'services', 'districts'];
 
-    /** Перший сегмент адреси розділу (маршрут sv_<ключ>): false звільняє його для сторінок app.pages (CatalogUrls::reservedSegments) */
+    /** Перший сегмент адреси розділу (маршрут sv_<ключ>): false звільняє його для сторінок app.pages (CatalogUrls::reservedSegments).
+     *  services і districts тут нема: під цими сегментами живуть сторінки послуг і районів, сегмент лишається зарезервованим. */
     public const SEGMENTS = ['faq' => 'faq', 'contacts' => 'contacts', 'reviews' => 'reviews', 'privacy' => 'privacy-policy', 'terms' => 'terms-of-service', 'about' => 'about'];
 
     /**
