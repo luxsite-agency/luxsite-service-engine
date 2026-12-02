@@ -17,6 +17,9 @@ parameters:
     env(MAIL_FROM): ''
     # Токен приймача статей content-studio (satellit); порожньо = приймач вимкнений. Прод: .env.local
     env(STUDIO_API_TOKEN): ''
+    # Хости content-studio (StudioInlineImages): картинки з них у тексті статті приймач качає до себе, а адреса, що лишилась
+    # у тексті, — 422. «*.host» — будь-який піддомен; хост самого сайту (стенд у тій самій зоні) студією не вважається.
+    app.studio_hosts: ['lingualcloud.com', '*.lingualcloud.com', '*.luxsite.agency']
     # Pipedrive (CRM клієнта/партнера): порожній токен = інтеграція вимкнена,
     # щоб dev, локальний стек і сайти без CRM не створювали лідів у чужому акаунті
     env(PIPEDRIVE_API_TOKEN): ''
@@ -270,6 +273,9 @@ services:
         alias: http_client
     # Фото через admin API за URL (ImageFetcher): окремий клієнт, щоб у тестах підмінити MockHttpClient-ом
     app.image_http_client:
+        alias: http_client
+    # Картинки в тексті статей content-studio (StudioInlineImages): окремий клієнт, щоб у тестах підмінити MockHttpClient-ом
+    app.studio_http_client:
         alias: http_client
     app.theme_lock_store:
         class: Symfony\Component\Lock\Store\FlockStore

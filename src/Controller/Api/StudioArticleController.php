@@ -13,6 +13,7 @@ use App\Entity\ServicePost;
 use App\Entity\ServiceSite;
 use App\EventSubscriber\ServiceHostSubscriber;
 use App\ServiceSite\SiteLocales;
+use App\ServiceSite\Studio\StudioInlineImages;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -57,6 +58,7 @@ final class StudioArticleController extends AbstractController
         #[Autowire(param: 'kernel.project_dir')]
         private readonly string $projectDir,
         private readonly SiteLocales $locales,
+        private readonly StudioInlineImages $inlineImages,
     ) {
     }
 
@@ -134,20 +136,43 @@ final class StudioArticleController extends AbstractController
             return $this->json(['error' => sprintf('Слаг "%s" уже зайнятий постом #%d.', $slug, $clash->getId())], Response::HTTP_CONFLICT);
         }
 
+        // картинки панелі в тексті — до себе (не скачалось — картинка зникає): на сайті клієнта не може бути хотлінків
+        // на content-studio (рішення 02.12.2026); обкладинка — окремо, downloadCover
+        $ownHosts = array_values(array_filter([$request->getHost(), $site->getApexDomain()]));
+        $body = $this->inlineImages->localize($body, $ownHosts);
+        // зовнішні посилання — nofollow noopener (панель теж це робить; тут страховка для інших відправників)
+        $body = $this->nofollowExternal($body, $request->getHost());
+        $credit = isset($data['cover_credit']) && \is_string($data['cover_credit']) && trim($data['cover_credit']) !== ''
+            ? "\n<p class=\"post-photo-credit\" style=\"font-size:.85em;color:#6b7280\">" . htmlspecialchars(trim($data['cover_credit']), ENT_QUOTES) . "</p>\n" : '';
+        $parts = [
+            'body_html' => $body,
+            'faq' => $this->faqHtml($data['faq'] ?? [], $lang),
+            'related' => $this->relatedHtml($data['related'] ?? [], $lang),
+            'sources' => $this->sourcesHtml($data['sources'] ?? [], $lang),
+            'cover_credit' => $credit,
+        ];
+        $html = implode('', $parts);
+        $lead = isset($data['lead']) ? trim((string) $data['lead']) : null;
+        $metaTitle = isset($data['meta_title']) ? mb_substr(trim((string) $data['meta_title']), 0, 255) : null;
+        $metaDesc = isset($data['meta_desc']) ? trim((string) $data['meta_desc']) : null;
+
+        // запобіжник: адреса студії, що лишилась у будь-якому полі (посилання теж), — 422, пост не чіпаємо
+        $leaks = [];
+        $coverAlt = \is_string($data['cover_alt'] ?? null) ? $data['cover_alt'] : null;
+        foreach (['title' => $title, 'lead' => $lead, 'meta_title' => $metaTitle, 'meta_desc' => $metaDesc, 'cover_alt' => $coverAlt] + $parts as $field => $text) {
+            if ($text !== null && ($hit = $this->inlineImages->studioUrlIn($text, $ownHosts)) !== null) {
+                $leaks[$field] = 'Адреса контент-студії на сайті заборонена: ' . mb_substr($hit, 0, 200);
+            }
+        }
+        if ($leaks !== []) {
+            return $this->json(['error' => 'У тексті лишилась адреса контент-студії.', 'fields' => $leaks], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
         $created = false;
         if ($post === null) {
             $post = (new ServicePost())->setSite($site)->setStudioGroupId($groupId);
             $created = true;
         }
-
-        // зовнішні посилання — nofollow noopener (панель теж це робить; тут страховка для інших відправників)
-        $body = $this->nofollowExternal($body, $request->getHost());
-        $credit = isset($data['cover_credit']) && \is_string($data['cover_credit']) && trim($data['cover_credit']) !== ''
-            ? "\n<p class=\"post-photo-credit\" style=\"font-size:.85em;color:#6b7280\">" . htmlspecialchars(trim($data['cover_credit']), ENT_QUOTES) . "</p>\n" : '';
-        $html = $body . $this->faqHtml($data['faq'] ?? [], $lang) . $this->relatedHtml($data['related'] ?? [], $lang) . $this->sourcesHtml($data['sources'] ?? [], $lang) . $credit;
-        $lead = isset($data['lead']) ? trim((string) $data['lead']) : null;
-        $metaTitle = isset($data['meta_title']) ? mb_substr(trim((string) $data['meta_title']), 0, 255) : null;
-        $metaDesc = isset($data['meta_desc']) ? trim((string) $data['meta_desc']) : null;
 
         if ($lang === 'en') {
             // англійська — без фолбеку й без дублювання в uk (slug_uk може бути NULL, 22.10.2026)
