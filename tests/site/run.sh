@@ -154,11 +154,12 @@ rm -rf "$lp"
 # Корінь сайту з паку (public/, 02.12.2026): /assets/*, robots.txt, llms.txt, іконки — у public/ релізу поруч з index.php.
 # Лише статика з білого списку розширень, без файлів рушія (index.php, assets/admin-*.js) і без тек, якими керує рушій чи deploy.
 lp="$bad/pack-public"; rm -rf "$lp"; cp -a tests/site/pack-demo "$lp"; mkdir -p "$lp/public/assets"
-echo 'body{}' > "$lp/public/assets/style.css"; echo 'User-agent: *' > "$lp/public/robots.txt"; echo '# Demo' > "$lp/public/llms.txt"
-t "validate: пак з public/ (assets, robots, llms)" 0 bin/site validate "$lp"
+echo 'body{}' > "$lp/public/assets/style.css"; echo 'demo' > "$lp/public/assets/visit.js"; echo '# Demo' > "$lp/public/llms.txt"
+t "validate: пак з public/ (assets, llms)" 0 bin/site validate "$lp"
 t "deploy demo з public/ паку" 0 bin/site deploy demo HEAD --pack "$lp"
 has "корінь сайту з паку: 3 файл."
-for rel in index.php assets/admin-tabs.js themes/demo/x.css media/x.jpg theme-live/x.css bundles/x.js x.php page.html .htaccess .well-known/x; do
+# robots.txt і sitemap*.xml віддає рушій: статика з паку обійшла б noindex міста (Disallow: /) і карту з БД
+for rel in index.php assets/admin-tabs.js themes/demo/x.css media/x.jpg theme-live/x.css bundles/x.js x.php page.html .htaccess .well-known/x robots.txt sitemap.xml sitemap-en.xml; do
     lb="$bad/pack-public-bad"; rm -rf "$lb"; cp -a "$lp" "$lb"; mkdir -p "$lb/public/$(dirname "$rel")"; echo x > "$lb/public/$rel"
     t "validate: public/$rel — відмова" '!0' bin/site validate "$lb"
     has "public/$rel"
