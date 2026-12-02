@@ -47,8 +47,10 @@ final class SiteReceiverController extends AbstractController
     private readonly bool $enabled;
     private readonly string $defaultNext;
     private readonly bool $email;
+    private readonly bool $store;
+    private readonly bool $toTelegram;
 
-    /** @param bool|array{default_next?: string, email?: bool} $config */
+    /** @param bool|array{default_next?: string, store?: bool, telegram?: bool, email?: bool} $config */
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly TelegramOutbox $telegram,
@@ -68,6 +70,9 @@ final class SiteReceiverController extends AbstractController
         $config = \is_array($config) ? $config : [];
         $next = (string) ($config['default_next'] ?? '/');
         $this->defaultNext = str_starts_with($next, '/') && !str_starts_with($next, '//') ? $next : '/';
+        // канали заявки вмикаються окремо: БД (типово так), Telegram (типово так, якщо є доступи), лист (типово ні)
+        $this->store = (bool) ($config['store'] ?? true);
+        $this->toTelegram = (bool) ($config['telegram'] ?? true);
         $this->email = (bool) ($config['email'] ?? false);
     }
 
@@ -101,11 +106,13 @@ final class SiteReceiverController extends AbstractController
         $page = (string) (parse_url($next, \PHP_URL_PATH) ?: '/consultation/');
         $lang = str_contains($next, '/ru/') ? 'ru' : (str_contains($next, '/es/') ? 'es' : 'en');
 
-        if ($fields !== []) {
+        if ($fields !== [] && ($this->store || $this->email)) {
             $this->store($request, $fields, $page, $lang);
         }
         $ua = (string) $request->headers->get('user-agent', '');
-        $this->telegram->queue(SiteReceiverMessages::hot(['event' => 'form', 'p' => [$page], 'lang' => $lang, 'fields' => $fields], $this->location($request), SiteReceiverMessages::device($ua)));
+        if ($this->toTelegram) {
+            $this->telegram->queue(SiteReceiverMessages::hot(['event' => 'form', 'p' => [$page], 'lang' => $lang, 'fields' => $fields], $this->location($request), SiteReceiverMessages::device($ua)));
+        }
 
         return $redirect;
     }
@@ -123,7 +130,7 @@ final class SiteReceiverController extends AbstractController
         }
         $content = $request->getContent();
         $b = \strlen($content) <= self::MAX_VISIT_BODY ? json_decode($content, true) : null;
-        if (!\is_array($b) || !\is_array($b['p'] ?? null) || $b['p'] === [] || !$this->telegram->isEnabled()) {
+        if (!\is_array($b) || !\is_array($b['p'] ?? null) || $b['p'] === [] || !$this->toTelegram || !$this->telegram->isEnabled()) {
             return $done;
         }
         $ua = (string) $request->headers->get('user-agent', '');
@@ -185,16 +192,18 @@ final class SiteReceiverController extends AbstractController
             ->setPageUrl(mb_substr($page, 0, 512))
             ->setLocale($lang);
         $this->attribution->apply($request, $lead);
-        try {
-            $this->em->persist($lead);
-            $this->em->flush();
-        } catch (\Throwable $e) {
-            // Telegram однаково отримає заявку: відвідувач не має побачити помилку через БД
-            $this->logger->error('site receiver: заявку не збережено: {error}', ['error' => $e->getMessage()]);
-
-            return;
+        if ($this->store) {
+            try {
+                $this->em->persist($lead);
+                $this->em->flush();
+            } catch (\Throwable $e) {
+                // Telegram і лист однаково отримають заявку: відвідувач не має побачити помилку через БД
+                $this->logger->error('site receiver: заявку не збережено: {error}', ['error' => $e->getMessage()]);
+            }
         }
-        if ($this->email) {
+        // лист — лише на явно задані адреси міста («Пересилка заявок», lead_emails), без запасного email міста:
+        // адресу на сайті може не обслуговувати пошта, а адресата задає власник, не рушій
+        if ($this->email && trim((string) $lead->getCity()?->getLeadEmails()) !== '') {
             $this->notifier->notify($lead, 'Заявка', $request->getHost());
         }
     }
