@@ -122,6 +122,21 @@ final class SiteTheme
         return $v === null ? $url : $url . '?v=' . $v;
     }
 
+    /**
+     * Будь-який файл з public/ (корінь сайту з паку: assets/calc.js, assets/style.css) як URL з ?v= за вмістом, як url() для
+     * ключів теми; файлу нема — адреса без версії. Шлях з «..» чи порожній — помилка (шаблон не читає файли поза public/).
+     */
+    public function asset(string $path): string
+    {
+        $url = '/' . ltrim($path, '/');
+        if ($url === '/' || str_contains($url, '\\') || preg_match('~(^|/)\.\.?(/|$)~', $url) === 1) {
+            throw new \InvalidArgumentException('theme.asset: шлях від кореня сайту без «..», напр. assets/calc.js');
+        }
+        $v = $this->version($url);
+
+        return $v === null ? $url : $url . '?v=' . $v;
+    }
+
     /** Живий CSS під токеном (ThemeService): public/theme-live/theme.css → <root>/shared/theme/public; null = нема. */
     public function liveCssUrl(): ?string
     {

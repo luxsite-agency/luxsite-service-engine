@@ -41,7 +41,7 @@ site-<key>/
 Кеш: у nginx рушія (`traefik.conf` стенда, `edge.conf` docker-проду) будь-який файл з `?v=<хеш>` іде з
 `Cache-Control: public, max-age=31536000, immutable`, без `?v=` — без нього. FastPanel-прод має свій nginx, там правило
 треба додати окремо. Коментарі з файлів кореня не прибираються (на відміну від `themes/`) — пак кладе їх уже чистими.
-HSTS для такого сайту — `app.hsts` (нижче), не в nginx.
+HSTS для такого сайту — `app.hsts` (нижче), не в nginx. У шаблонах паку адреса з версією — `{{ theme.asset('assets/calc.js') }}` → `/assets/calc.js?v=<md5:8>`.
 
 ## Як рушій підхоплює пак
 
