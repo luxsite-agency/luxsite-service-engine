@@ -95,6 +95,8 @@ if command -v docker >/dev/null; then
     for conf in traefik edge; do
         t "nginx $conf: статика з ?v= — immutable на рік, без ?v= — ні" 0 bash tests/site/nginx-static.sh "docker/nginx/$conf.conf"
         has "nginx-static: OK"
+        t "nginx $conf: static_immutable паку — /assets/* і без ?v=, крім admin-* рушія" 0 bash tests/site/nginx-static.sh "docker/nginx/$conf.conf" pack
+        has "nginx-static: OK"
     done
     t "compose config: стенд за traefik" 0 env SITE=demo SITE_ROOT=/tmp/site-demo docker compose -f docker-compose.traefik.yml config --services
     has nginx; has mysql; has mailpit
@@ -165,6 +167,16 @@ for rel in index.php assets/admin-tabs.js themes/demo/x.css media/x.jpg theme-li
     has "public/$rel"
 done
 t "deploy demo з public/index.php у паку — не починається" '!0' bin/site deploy demo HEAD --pack "$lb"
+# site.yaml static_immutable (02.12.2026): префікси, де статика паку кешується на рік і без ?v= (перенесений сайт: /assets/* воркера)
+printf 'static_immutable: [/assets/]\n' >> "$lp/site.yaml"
+t "validate: static_immutable [/assets/]" 0 bin/site validate "$lp"
+t "deploy demo зі static_immutable — префікс у nginx релізу" 0 bin/site deploy demo HEAD --pack "$lp"
+has "статика без ?v=, immutable (site.yaml static_immutable): /assets/"
+for v in "[assets/]" "[/assets]" "[/]" "[/media/]" "[/themes/x/]" "[/a b/]" "[/../]" "[]" "/assets/"; do
+    lb="$bad/pack-immut-bad"; rm -rf "$lb"; cp -a "$lp" "$lb"; sed -i '/^static_immutable:/d' "$lb/site.yaml"; printf 'static_immutable: %s\n' "$v" >> "$lb/site.yaml"
+    t "validate: static_immutable $v — відмова" '!0' bin/site validate "$lb"
+    has "static_immutable"
+done
 rm -rf "$lp" "$lb"
 t "backup edgedemo (ssh, docker + proxy edge)" 0 bin/site backup edgedemo
 has "[dry-run] ssh edge.example.com backup"
