@@ -20,6 +20,9 @@ final class HstsSubscriber implements EventSubscriberInterface
 {
     public function __construct(#[Autowire('%app.hsts%')] private readonly string $hsts = '')
     {
+        if (preg_match('/^[\x20-\x7e]*$/', $hsts) !== 1) {
+            throw new \InvalidArgumentException('app.hsts: лише друковані ASCII-символи одним рядком, напр. «max-age=31536000; includeSubDomains».');
+        }
     }
 
     public static function getSubscribedEvents(): array
