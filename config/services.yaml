@@ -47,6 +47,10 @@ parameters:
     app.sitemap_split_locales: false
     app.fixed_pages: { faq: true, contacts: true, reviews: true, privacy: true, terms: true }
     app.pages: false
+    # Приймач POST /__lead (форми) і /__visit (звіти visit.js) сайту, що переїхав з воркера (SiteReceiverController):
+    # false — вимкнено (404); { default_next: '/consultation/?sent=1', email: false } — увімкнено: заявка в ServiceLead і Telegram
+    # (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID у .env.local), 303 на _next свого домену чи default_next; email: true — ще й лист, як /lead.
+    app.site_receiver: false
     # Російська версія сайту (/ru/…): full — як є (типово); noindex — ru ще без перекладу (тексти записів падають на uk):
     # кожна /ru/-сторінка «noindex, follow» (meta і X-Robots-Tag), без hreflang на обох мовах, sitemap лише з uk-адресами;
     # off — ru вимкнено: /ru/… → 404, перемикач мов і hreflang зникають, sitemap лише uk. App\EventSubscriber\RuModeSubscriber.
@@ -271,6 +275,12 @@ services:
 
     # HTTP-клієнт конекторів CRM без логера: у URL Pipedrive - api_token, у URL Bitrix24 - токен вебхука, а
     # fingers_crossed на проді при першій же помилці скидає в журнал буфер з «Request: POST <url>».
+    # приймач POST /__lead і /__visit (SiteReceiverController): HTTP-клієнт без логера — токен бота в URL
+    app.site_receiver_http_client:
+        class: Symfony\Contracts\HttpClient\HttpClientInterface
+        factory: ['Symfony\Component\HttpClient\HttpClient', 'create']
+        autoconfigure: false
+
     app.crm_http_client:
         class: Symfony\Contracts\HttpClient\HttpClientInterface
         factory: ['Symfony\Component\HttpClient\HttpClient', 'create']
@@ -327,3 +337,9 @@ when@test:
         app.theme_http_client:
             class: Symfony\Component\HttpClient\MockHttpClient
             arguments: ['@App\Tests\Support\ThemeSmokeMock']
+        # фейковий Telegram для приймача /__lead і /__visit (tests/Support/TelegramFake.php)
+        App\Tests\Support\TelegramFake:
+            public: true
+        app.site_receiver_http_client:
+            class: Symfony\Component\HttpClient\MockHttpClient
+            arguments: ['@App\Tests\Support\TelegramFake']
