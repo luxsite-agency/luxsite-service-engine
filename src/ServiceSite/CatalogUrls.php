@@ -44,6 +44,8 @@ final class CatalogUrls
         private readonly mixed $calculatorPath = [],
         #[Autowire('%app.locales%')]
         private readonly array $locales = LocalizedRoutes::DECLARED,
+        #[Autowire('%app.fixed_pages%')]
+        private readonly array $fixedPages = [],
     ) {
     }
 
@@ -61,7 +63,10 @@ final class CatalogUrls
      */
     public function reservedSegments(): array
     {
-        return array_values(array_unique(array_filter([...self::RESERVED_SEGMENTS, ...$this->locales, $this->blogPrefix, CalculatorRoutes::firstSegment($this->calculatorPath)])));
+        // вимкнений фіксований розділ (app.fixed_pages: false) адресу не тримає — там може жити сторінка app.pages
+        $reserved = array_diff(self::RESERVED_SEGMENTS, FixedPages::freedSegments($this->fixedPages));
+
+        return array_values(array_unique(array_filter([...$reserved, ...$this->locales, $this->blogPrefix, CalculatorRoutes::firstSegment($this->calculatorPath)])));
     }
 
     /**

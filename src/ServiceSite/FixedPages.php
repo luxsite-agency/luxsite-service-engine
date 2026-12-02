@@ -15,7 +15,21 @@ use Twig\TwigFunction;
 
 final class FixedPages extends AbstractExtension
 {
-    public const KEYS = ['faq', 'contacts', 'reviews', 'privacy', 'terms'];
+    public const KEYS = ['faq', 'contacts', 'reviews', 'privacy', 'terms', 'about'];
+
+    /** Перший сегмент адреси розділу (маршрут sv_<ключ>): false звільняє його для сторінок app.pages (CatalogUrls::reservedSegments) */
+    public const SEGMENTS = ['faq' => 'faq', 'contacts' => 'contacts', 'reviews' => 'reviews', 'privacy' => 'privacy-policy', 'terms' => 'terms-of-service', 'about' => 'about'];
+
+    /**
+     * Сегменти вимкнених (false) розділів: маршрут розділу не збігається (Kernel::loadRoutes), адреса — вільна для сторінки.
+     *
+     * @param array<string, mixed> $pages app.fixed_pages
+     * @return list<string>
+     */
+    public static function freedSegments(array $pages): array
+    {
+        return array_values(array_map(static fn (string $k): string => self::SEGMENTS[$k], array_keys(array_filter($pages, static fn ($v, $k): bool => $v === false && isset(self::SEGMENTS[$k]), \ARRAY_FILTER_USE_BOTH))));
+    }
 
     public function __construct(
         private readonly SiteLocales $locales,

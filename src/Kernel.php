@@ -98,6 +98,19 @@ class Kernel extends BaseKernel
         /** @var list<string> $locales */
         $locales = $this->container->getParameter('app.locales');
 
-        return LocalizedRoutes::apply($this->loadRoutesDefaults($loader), $locales);
+        $routes = LocalizedRoutes::apply($this->loadRoutesDefaults($loader), $locales);
+        // app.fixed_pages.<ключ>: false — маршрут розділу не збігається (умова false), і роутер іде далі, до сторінки
+        // app.pages з тим самим слагом (перенесений сайт, де /faq/ — звичайна сторінка); її нема — 404, як і було.
+        // Генерація адреси (path('sv_faq')) лишається робочою.
+        /** @var array<string, mixed> $fixed */
+        $fixed = $this->container->getParameter('app.fixed_pages');
+        $off = array_map(static fn (string $k): string => 'sv_' . $k, array_keys(array_filter($fixed, static fn ($v): bool => $v === false)));
+        foreach ($routes->all() as $name => $route) {
+            if (\in_array($route->getDefault('_canonical_route') ?? $name, $off, true)) {
+                $route->setCondition('false');
+            }
+        }
+
+        return $routes;
     }
 }
