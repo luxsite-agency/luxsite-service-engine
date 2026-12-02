@@ -309,9 +309,14 @@ when@test:
     services:
         App\Tests\Support\ThemeSmokeMock: ~
         App\Tests\Support\ImageFetchMock: ~
+        App\Tests\Support\StudioImageMock: ~
         app.image_http_client:
             class: Symfony\Component\HttpClient\MockHttpClient
             arguments: ['@App\Tests\Support\ImageFetchMock']
         app.theme_http_client:
             class: Symfony\Component\HttpClient\MockHttpClient
             arguments: ['@App\Tests\Support\ThemeSmokeMock']
+        # картинки в тексті статей content-studio (StudioInlineImages): мережа — tests/Support/StudioImageMock.php
+        app.studio_http_client:
+            class: Symfony\Component\HttpClient\MockHttpClient
+            arguments: ['@App\Tests\Support\StudioImageMock']
