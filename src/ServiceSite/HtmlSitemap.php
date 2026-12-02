@@ -98,8 +98,9 @@ final class HtmlSitemap
             }
         }
 
-        $fixed = [['title' => $this->t('nav.services', $locale), 'url' => $this->path('sv_services', [], $locale)]];
-        if ($this->districts->findActiveByCity($city) !== []) {
+        // вимкнений (app.fixed_pages.services|districts: false) чи перенаправлений розділ у карту не йде — як faq, reviews
+        $fixed = ($this->fixedPages?->enabled('services') ?? true) ? [['title' => $this->t('nav.services', $locale), 'url' => $this->path('sv_services', [], $locale)]] : [];
+        if (($this->fixedPages?->enabled('districts') ?? true) && $this->districts->findActiveByCity($city) !== []) {
             $fixed[] = ['title' => $this->t('nav.districts', $locale), 'url' => $this->path('sv_districts', [], $locale)];
         }
         if ($this->calculator->isAvailable($site, $city)) {
