@@ -33,6 +33,17 @@ final class FixedPages extends AbstractExtension
         return array_values(array_map(static fn (string $k): string => self::SEGMENTS[$k], array_keys(array_filter($pages, static fn ($v, $k): bool => $v === false && isset(self::SEGMENTS[$k]), \ARRAY_FILTER_USE_BOTH))));
     }
 
+    /**
+     * Адреса — індекс розділу (/services/, /districts/, з мовним префіксом чи без), який пак вимкнув (app.fixed_pages: false):
+     * 404 на ній — так і задумано (bin/smoke.php не вважає це провалом релізу).
+     *
+     * @param array<string, mixed> $pages app.fixed_pages
+     */
+    public static function isOffSection(string $path, array $pages): bool
+    {
+        return preg_match('~^(?:/[a-z]{2})?/(services|districts)/$~', $path, $m) === 1 && ($pages[$m[1]] ?? true) === false;
+    }
+
     public function __construct(
         private readonly SiteLocales $locales,
         private readonly UrlGeneratorInterface $urls,
