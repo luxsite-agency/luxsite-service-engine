@@ -5,7 +5,7 @@
 ## Невипущене
 
 - **Розмітка сторінок з паку: `app.page_schema`** (за замовчуванням порожній — розмітка як була). Пак задає вузли бренду,
-  поля WebPage (автор, рецензент, speakable), дати з `extra` сторінки, крихти з логічним батьком, вузли окремих сторінок;
+  поля WebPage (автор, рецензент, speakable), дати й інші поля WebPage з `extra` сторінки (`fields`), крихти з логічним батьком, вузли окремих сторінок;
   FAQPage — з `<details><summary>` тексту. Сторінки `app.pages` і головна. Дія: нема (див. `docs/site-pack.md`).
 - **gzip на стендах за traefik.** `docker/nginx/traefik.conf` стискає текстові відповіді (HTML, CSS, JS, JSON, SVG, XML)
   для запитів з `Accept-Encoding: gzip`; картинки й відповіді до 1 КБ — як були. Прод (FastPanel, docker за edge і

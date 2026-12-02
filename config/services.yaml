@@ -118,7 +118,7 @@ parameters:
     # порожньо = поле в розмітку не йде
     app.schema: { legal_name: '', founder: '', opening_hours: '', price_range: '$$', address: {}, area_served: '', name_with_city: true }
     # Граф JSON-LD сторінок app.pages і головної з паку (docs/site-pack.md «Розмітка сторінок з паку»); порожньо — розмітка рушія як була.
-    #   { locales: [en], nodes: [{…Organization…}], website: {…}, webpage: {author: …}, dates: {datePublished: published},
+    #   { locales: [en], nodes: [{…Organization…}], website: {…}, webpage: {author: …}, fields: {datePublished: published, name: ld_name},
     #     home: {datePublished: '…'}, crumbs_after_home: [{name: {en: …}, url: /}], crumb_parent: crumb_parent, faq_locales: [en],
     #     pages: {<слаг>: [{…}]} }; «{base}» у рядках — https://хост
     app.page_schema: {}
