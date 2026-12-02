@@ -37,7 +37,8 @@ final class PageSchemaTest extends SeoTestCase
             ->setDescEn('<p class="lede">Intro.</p><div class="faq"><details><summary>When does it start?</summary><p>On the <b>14th</b> day &amp; later.</p></details>'
                 . "\n<details open><summary>Weekly or biweekly?</summary>\n  <p>Biweekly.</p>\n  <p>Two weeks at a time.</p></details></div>")
             ->setTitleRu('Когда платят')->setDescRu('<details><summary>Вопрос?</summary><p>Ответ.</p></details>')
-            ->setExtra(['published' => ['en' => '2026-07-31'], 'modified' => ['en' => '2026-12-02'], 'reviewed' => ['en' => '2026-10-07'], 'crumb_parent' => ['en' => 'injured-workers']]));
+            ->setExtra(['published' => ['en' => '2026-07-31'], 'modified' => ['en' => '2026-12-02'], 'reviewed' => ['en' => '2026-10-07'], 'crumb_parent' => ['en' => 'injured-workers'],
+                'ld_name' => ['en' => 'When Does Comp Start Paying? | Guide Org | Brand'], 'ld_description' => ['en' => 'Older WebPage description.']]));
         $em->persist((new ServicePage())->setSite($this->site())->setSlugUk('benefit-calculator')
             ->setTitleEn('Benefit calculator')->setDescEn('<p>Calc.</p>'));
         $em->flush();
@@ -89,8 +90,8 @@ final class PageSchemaTest extends SeoTestCase
         self::assertSame('+15550000000', $this->node($ld, 'Attorney+LegalService')['telephone']);
 
         $wp = $this->node($ld, 'WebPage');
-        self::assertSame('When Does Comp Start Paying? | Guide Org', $wp['name'], 'name = <title> сторінки');
-        self::assertSame('Paid after a 7-day waiting period.', $wp['description']);
+        self::assertSame('When Does Comp Start Paying? | Guide Org | Brand', $wp['name'], 'поле з extra (fields.name) перекриває <title>');
+        self::assertSame('Older WebPage description.', $wp['description'], 'і description — з extra');
         self::assertSame($base . '/payment-schedule/', $wp['url']);
         self::assertSame('2026-07-31', $wp['datePublished']);
         self::assertSame('2026-12-02', $wp['dateModified']);
@@ -113,6 +114,7 @@ final class PageSchemaTest extends SeoTestCase
         self::assertSame($this->node($a, 'Attorney+LegalService'), $this->node($b, 'Attorney+LegalService'));
         self::assertSame('https://' . $this->apex . '/benefit-calculator/', $this->node($b, 'WebApplication')['url']);
         self::assertArrayNotHasKey('datePublished', $this->node($b, 'WebPage'), 'нема дати в extra — нема й поля');
+        self::assertSame('Benefit calculator - CI SEO Site', $this->node($b, 'WebPage')['name'], 'без extra — name = <title> сторінки');
         self::assertCount(3, $this->node($b, 'BreadcrumbList')['itemListElement']);
     }
 

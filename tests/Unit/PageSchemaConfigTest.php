@@ -27,7 +27,8 @@ final class PageSchemaConfigTest extends TestCase
         yield 'locales не список' => [['locales' => 'en']];
         yield 'nodes не список мап' => [['nodes' => ['x']]];
         yield 'вузол без @type' => [['nodes' => [['name' => 'x']]]];
-        yield 'dates не рядки' => [['dates' => ['datePublished' => ['x']]]];
+        yield 'fields не рядки' => [['fields' => ['datePublished' => ['x']]]];
+        yield 'старий ключ dates' => [['dates' => ['datePublished' => 'published']]];
         yield 'крихта без url' => [['crumbs_after_home' => [['name' => ['en' => 'x']]]]];
         yield 'pages не мапа списків' => [['pages' => ['calc' => ['@type' => 'X']]]];
     }

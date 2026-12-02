@@ -31,7 +31,7 @@ final class PageSchemaKernel extends Kernel
                 'author' => ['@type' => 'Person', 'name' => 'Jane Lawyer', 'url' => '{base}/attorney/'],
                 'speakable' => ['@type' => 'SpeakableSpecification', 'cssSelector' => ['.lede', '.keyfacts']],
             ],
-            'dates' => ['datePublished' => 'published', 'dateModified' => 'modified', 'lastReviewed' => 'reviewed'],
+            'fields' => ['datePublished' => 'published', 'dateModified' => 'modified', 'lastReviewed' => 'reviewed', 'name' => 'ld_name', 'description' => 'ld_description'],
             'home' => ['datePublished' => '2026-07-31', 'dateModified' => '2026-10-31'],
             'crumbs_after_home' => [['name' => ['en' => 'New York Guide', 'ru' => 'Справочник'], 'url' => '/']],
             'crumb_parent' => 'crumb_parent',
