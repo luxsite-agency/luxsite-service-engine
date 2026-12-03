@@ -53,10 +53,13 @@
        тож [MedicalProcedure, Service] з постачальником і цінами, без Product і aggregateRating. -#}
     {% set _itemType = schema_business.item_type|default('auto') %}
     {% set isProduct = _itemType == 'auto' and offers is not empty %}
+    {# назва з містом; якщо заголовок послуги вже містить місто («… у Кривому Розі»), не подвоюємо -#}
+    {% set _svcT = ov(override|default(null), item, 'title', locale) %}
+    {% set _svcC = city.loc('nameLoc', locale) ?? city.name(locale) %}
     {% set svc = {
         '@context': 'https://schema.org',
         '@type': isProduct ? 'Product' : (_itemType == 'MedicalProcedure' ? ['MedicalProcedure', 'Service'] : 'Service'),
-        'name': ov(override|default(null), item, 'title', locale) ~ ' ' ~ city_in(city, locale) ~ ' ' ~ (city.loc('nameLoc', locale) ?? city.name(locale)),
+        'name': _svcT ~ (_svcC in _svcT ? '' : ' ' ~ city_in(city, locale) ~ ' ' ~ _svcC),
         'url': altUrls[locale],
     } %}
     {% if isProduct %}
