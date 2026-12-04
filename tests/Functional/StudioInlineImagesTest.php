@@ -16,14 +16,17 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Приймач content-studio (PUT /api/studio/articles/{id}): картинки в тексті статті з адресою панелі (lingualcloud.com,
- * *.luxsite.agency) качаються в public/media/service_post сайту, src переписується на свою адресу; не скачалось —
- * картинка зникає разом із <figure> і підписом. Адреса студії, що лишилась у тексті (посилання теж), — 422 без запису.
- * Чужі хости (фотостоки) і власний хост сайту не чіпаються. Мережа — StudioImageMock.
+ * Приймач content-studio (PUT /api/studio/articles/{id}): картинки в тексті статті з адресою панелі (lingualcloud.com
+ * типово; хост панелі сайту — STUDIO_HOSTS) качаються в public/media/service_post сайту, src переписується на свою
+ * адресу; не скачалось — картинка зникає разом із <figure> і підписом. Адреса студії, що лишилась у тексті (посилання
+ * теж), — 422 без запису. Чужі хости (фотостоки), не задані хости зони агенції й власний хост сайту не чіпаються.
+ * Мережа — StudioImageMock.
  */
 final class StudioInlineImagesTest extends HttpKernelTestCase
 {
     private const TOKEN = 'ci-studio-token-inline';
+    /** хост панелі, який сайт задає сам (STUDIO_HOSTS); у рушії типово його нема */
+    private const PANEL = 'panel.luxsite.agency';
 
     private string $slug;
     private string $mediaDir;
@@ -37,6 +40,7 @@ final class StudioInlineImagesTest extends HttpKernelTestCase
         $this->slug = 'ci-sti-' . bin2hex(random_bytes(3));
         $_SERVER['STUDIO_API_TOKEN'] = $_ENV['STUDIO_API_TOKEN'] = self::TOKEN;
         putenv('STUDIO_API_TOKEN=' . self::TOKEN);
+        self::studioHosts(self::PANEL);
         self::bootKernel();
         $this->mediaDir = static::getContainer()->getParameter('kernel.project_dir') . '/public/media/service_post';
         StudioImageMock::$calls = [];
@@ -63,8 +67,27 @@ final class StudioInlineImagesTest extends HttpKernelTestCase
         $em->flush();
         unset($_SERVER['STUDIO_API_TOKEN'], $_ENV['STUDIO_API_TOKEN']);
         putenv('STUDIO_API_TOKEN');
+        self::studioHosts(null);
         parent::tearDown();
         $this->siteIds = [];
+    }
+
+    public function testAgencyZoneHostWithoutSettingIsNotStudio(): void
+    {
+        // сайт не задав хост панелі: адреси зони агенції (стенди, сайт агенції) — звичайні зовнішні, не студія
+        self::ensureKernelShutdown();
+        self::studioHosts(null);
+        self::bootKernel();
+        $host = $this->site($this->slug . '.example');
+        $img = '<figure><img src="https://' . self::PANEL . '/uploads/inline/' . $this->slug . '/a.webp" alt="x"><figcaption>Підпис</figcaption></figure>';
+
+        $r = $this->put($host, 'ext-9', $this->payload('<p>Текст.</p>' . $img, 'Стаття', ['meta_desc' => 'Приклад на https://demo.luxsite.agency/blog/']));
+        self::assertSame(Response::HTTP_CREATED, $r->getStatusCode(), 'не 422: ' . $r->getContent());
+
+        $post = $this->post($host);
+        self::assertStringContainsString($img, (string) $post->getDescUk(), 'картинка не чіпається');
+        self::assertSame('Приклад на https://demo.luxsite.agency/blog/', $post->getMetaDescUk());
+        self::assertSame([], StudioImageMock::$calls, 'за нею не ходили');
     }
 
     public function testStudioFigureImageIsDownloadedAndSrcRewritten(): void
@@ -90,11 +113,12 @@ final class StudioInlineImagesTest extends HttpKernelTestCase
         self::assertCount(1, StudioImageMock::callsTo($url));
     }
 
-    public function testAgencySubdomainImageAndSrcsetVariantsAreDownloaded(): void
+    public function testConfiguredPanelHostImageAndSrcsetVariantsAreDownloaded(): void
     {
+        // хост панелі заданий сайтом (STUDIO_HOSTS у setUp) — студія, як і lingualcloud.com
         $host = $this->site($this->slug . '.example');
-        $a = 'https://panel.luxsite.agency/uploads/inline/' . $this->slug . '/w1.webp';
-        $b = 'https://panel.luxsite.agency/uploads/inline/' . $this->slug . '/p2.jpg';
+        $a = 'https://' . self::PANEL . '/uploads/inline/' . $this->slug . '/w1.webp';
+        $b = 'https://' . self::PANEL . '/uploads/inline/' . $this->slug . '/p2.jpg';
         $body = '<p>Текст.</p><figure><img src="' . $a . '" srcset="' . $a . ' 1x, ' . $b . ' 2x" alt="x"><figcaption>Підпис</figcaption></figure>';
 
         $r = $this->put($host, 'ext-2', $this->payload($body));
@@ -176,8 +200,8 @@ final class StudioInlineImagesTest extends HttpKernelTestCase
         self::assertSame('Початковий заголовок', $post->getTitleUk(), 'пост не змінився');
         self::assertSame('<p>Початковий текст.</p>', $post->getDescUk());
 
-        // інші поля теж стережені; нова стаття з адресою студії не створюється
-        $r = $this->put($host, 'ext-6', $this->payload('<p>Чистий текст.</p>', 'Інша', ['meta_desc' => 'Деталі на https://panel.luxsite.agency/a/1', 'slug' => 'other-' . $this->slug]));
+        // інші поля теж стережені (тут — хост панелі, заданий STUDIO_HOSTS); нова стаття з адресою студії не створюється
+        $r = $this->put($host, 'ext-6', $this->payload('<p>Чистий текст.</p>', 'Інша', ['meta_desc' => 'Деталі на https://' . self::PANEL . '/a/1', 'slug' => 'other-' . $this->slug]));
         self::assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $r->getStatusCode(), (string) $r->getContent());
         self::assertArrayHasKey('meta_desc', json_decode((string) $r->getContent(), true)['fields'] ?? []);
         self::assertCount(1, $this->em()->getRepository(ServicePost::class)->findBy(['site' => $this->siteIds[0]]), 'другий пост не створено');
@@ -260,6 +284,19 @@ final class StudioInlineImagesTest extends HttpKernelTestCase
         $kernel->terminate($request, $response);
 
         return $response;
+    }
+
+    /** STUDIO_HOSTS — хости панелі, які сайт задає сам (null — не задано) */
+    private static function studioHosts(?string $hosts): void
+    {
+        if ($hosts === null) {
+            unset($_SERVER['STUDIO_HOSTS'], $_ENV['STUDIO_HOSTS']);
+            putenv('STUDIO_HOSTS');
+
+            return;
+        }
+        $_SERVER['STUDIO_HOSTS'] = $_ENV['STUDIO_HOSTS'] = $hosts;
+        putenv('STUDIO_HOSTS=' . $hosts);
     }
 
     /** Файли, які прибрати в tearDown */
