@@ -18,8 +18,9 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * зникає: разом із <figure> (і підписом) чи <picture>, інакше сам <img> і абзац, що лишився порожнім; невдалий варіант
  * srcset просто випадає. studioUrlIn() — запобіжник: адреса студії, що лишилась у тексті (посилання теж).
  *
- * Хости студії — параметр app.studio_hosts: «host» — точний збіг, «*.host» — будь-який піддомен. Хост самого сайту
- * (і його піддомени) студією не вважається: стенди живуть на піддоменах тієї ж зони, що й панель.
+ * Хости студії — параметр app.studio_hosts (типово лише публічна адреса студії) плюс STUDIO_HOSTS сайту (хости панелі,
+ * через кому): «host» — точний збіг, «*.host» — будь-який піддомен. Хост самого сайту (і його піддомени) студією не
+ * вважається, навіть якщо підпадає під шаблон: стенди можуть жити в тій самій зоні, що й панель.
  */
 final class StudioInlineImages
 {
@@ -33,7 +34,13 @@ final class StudioInlineImages
     /** @var array<string, ?string> url → локальна адреса (null — не скачалось) у межах одного запиту */
     private array $done = [];
 
-    /** @param list<string> $studioHosts */
+    /** @var list<string>|null */
+    private ?array $hosts = null;
+
+    /**
+     * @param list<string> $studioHosts параметр app.studio_hosts (рушій: lingualcloud.com; пак може перекрити)
+     * @param string       $siteHosts   STUDIO_HOSTS: хости панелі сайту через кому (.env.local сайту)
+     */
     public function __construct(
         #[Autowire(service: 'app.studio_http_client')]
         private readonly HttpClientInterface $http,
@@ -41,7 +48,20 @@ final class StudioInlineImages
         private readonly string $projectDir,
         #[Autowire(param: 'app.studio_hosts')]
         private readonly array $studioHosts,
+        #[Autowire(env: 'STUDIO_HOSTS')]
+        private readonly string $siteHosts = '',
     ) {
+    }
+
+    /** @return list<string> шаблони хостів студії; порожні й «*.» без зони відкидаються (інакше студією став би будь-який хост) */
+    private function hosts(): array
+    {
+        if ($this->hosts === null) {
+            $all = array_map(static fn ($h): string => rtrim(strtolower(trim((string) $h)), '.'), [...$this->studioHosts, ...explode(',', $this->siteHosts)]);
+            $this->hosts = array_values(array_unique(array_filter($all, static fn (string $h): bool => preg_match('/^(?:\*\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+$/', $h) === 1)));
+        }
+
+        return $this->hosts;
     }
 
     /**
@@ -99,8 +119,7 @@ final class StudioInlineImages
                 return false;
             }
         }
-        foreach ($this->studioHosts as $pattern) {
-            $pattern = strtolower(trim($pattern));
+        foreach ($this->hosts() as $pattern) {
             if (str_starts_with($pattern, '*.') ? str_ends_with($host, substr($pattern, 1)) : $host === $pattern) {
                 return true;
             }

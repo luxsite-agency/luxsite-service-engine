@@ -18,8 +18,10 @@ parameters:
     # Токен приймача статей content-studio (satellit); порожньо = приймач вимкнений. Прод: .env.local
     env(STUDIO_API_TOKEN): ''
     # Хости content-studio (StudioInlineImages): картинки з них у тексті статті приймач качає до себе, а адреса, що лишилась
-    # у тексті, — 422. «*.host» — будь-який піддомен; хост самого сайту (стенд у тій самій зоні) студією не вважається.
-    app.studio_hosts: ['lingualcloud.com', '*.lingualcloud.com', '*.luxsite.agency']
+    # у тексті, — 422. «*.host» — будь-який піддомен; хост самого сайту студією не вважається. Хост панелі, з якої
+    # публікує сайт, — STUDIO_HOSTS у .env.local сайту (через кому) або app.studio_hosts у паку.
+    app.studio_hosts: ['lingualcloud.com', '*.lingualcloud.com']
+    env(STUDIO_HOSTS): ''
     # Pipedrive (CRM клієнта/партнера): порожній токен = інтеграція вимкнена,
     # щоб dev, локальний стек і сайти без CRM не створювали лідів у чужому акаунті
     env(PIPEDRIVE_API_TOKEN): ''
