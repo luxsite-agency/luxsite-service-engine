@@ -35,13 +35,15 @@ final class LeadNotifier
     /**
      * @param string $subjectPrefix «Заявка» або «Заявка з калькулятора»
      * @param string $fallbackHost хост запиту, коли в бренду нема апекс-домену
+     *
+     * @return bool лист прийняв поштовий сервер (false — нема адресата або збій, причина в лозі)
      */
-    public function notify(ServiceLead $lead, string $subjectPrefix, string $fallbackHost): void
+    public function notify(ServiceLead $lead, string $subjectPrefix, string $fallbackHost): bool
     {
         $city = $lead->getCity();
         $leadTo = $city?->getLeadEmails() ?? $city?->getEmail();
         if ($city === null || $leadTo === null) {
-            return;
+            return false;
         }
 
         // у subject не пускаємо CR/LF і хвости (Mime кодує, але вхід чистимо самі)
@@ -51,7 +53,7 @@ final class LeadNotifier
         if ($recipients === []) {
             $this->logger->warning('Заявка без адресатів: у міста порожні lead_emails і email.');
 
-            return;
+            return false;
         }
 
         try {
@@ -77,9 +79,13 @@ final class LeadNotifier
                 $mail->replyTo($lead->getEmail());
             }
             $this->mailer->send($mail);
+
+            return true;
         } catch (\Throwable $e) {
             // заявка вже в БД (черга в адмінці) - мейл лише дублює
             $this->logger->error('Не вдалося надіслати мейл заявки: ' . $e->getMessage(), ['lead_id' => $lead->getId()]);
+
+            return false;
         }
     }
 
