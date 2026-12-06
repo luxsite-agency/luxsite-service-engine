@@ -41,6 +41,11 @@ final class SiteReceiverController extends AbstractController
 
     private const MAX_VISIT_BODY = 65536;
 
+    /** Межі довжини для БД і листа, у символах: повідомлення — з великим запасом (у textarea форм паку нема maxlength),
+     *  решта полів. Коротший ліміт Telegram — у SiteReceiverMessages::hot */
+    private const int MESSAGE_MAX = 10000;
+    private const int VALUE_MAX = 3000;
+
     /** Поля форми, що лягають у колонки заявки; решта — у extra */
     private const COLUMNS = ['name', 'phone', 'email', 'phone_or_email', 'message'];
 
@@ -100,7 +105,7 @@ final class SiteReceiverController extends AbstractController
         foreach ($request->request->all() as $k => $v) {
             $v = $this->scalar($v);
             if (\is_string($k) && $k !== '' && $k[0] !== '_' && $v !== '') {
-                $fields[$k] = mb_substr($v, 0, 400);
+                $fields[$k] = mb_substr($v, 0, $k === 'message' ? self::MESSAGE_MAX : self::VALUE_MAX);
             }
         }
         $page = (string) (parse_url($next, \PHP_URL_PATH) ?: '/consultation/');

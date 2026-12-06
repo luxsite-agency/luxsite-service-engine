@@ -185,6 +185,7 @@ live (токен) > пак > рушій.
   - поля без `_` на початку → заявка `ServiceLead` і повідомлення в Telegram. `name`, `phone`, `email`, `message` ідуть
     у свої колонки; `phone_or_email` — у телефон чи email, на що схоже; решта — у `extra`. Мова — з `_next`
     (`/es/…`, `/ru/…`, інакше en);
+  - у БД і листі `message` — до 10 000 символів, решта полів — до 3000; у Telegram кожне поле — до 400;
   - 303 на `_next`, якщо це шлях від кореня або адреса свого домену, інакше на `default_next`;
   - CSRF-токена нема: захист — `Origin` і ліміт.
 - `POST /__visit` (JSON `{p: [шляхи], lang, dur, r}` або гаряча подія `{event: call|form, p, lang, fields}`) → Telegram,

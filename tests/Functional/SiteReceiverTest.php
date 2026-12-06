@@ -80,6 +80,16 @@ final class SiteReceiverTest extends SeoTestCase
         self::assertSame('Typo on a page', $lead->getMessage());
     }
 
+    /** Р93-1: ліміт 400 символів — лише для тексту Telegram; у БД повідомлення повністю (у textarea форм нема maxlength) */
+    public function testLongMessageIsStoredWholeAndShortenedOnlyInTelegram(): void
+    {
+        $message = str_repeat('I was injured at work and my claim was denied. ', 60) . 'CALL ME AFTER 5 PM';
+        self::assertSame(303, $this->lead(['name' => 'Ann', 'phone_or_email' => 'ann@example.test', 'message' => $message])->getStatusCode());
+
+        self::assertSame($message, $this->lastLead()->getMessage());
+        self::assertStringEndsWith('• Message: ' . mb_substr($message, 0, 400), $this->telegram()->texts()[0]);
+    }
+
     /** Бриф, тест 4 */
     public function testHoneypotRedirectsAndSendsNothing(): void
     {
