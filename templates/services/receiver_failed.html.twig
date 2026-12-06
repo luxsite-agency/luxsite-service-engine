@@ -11,12 +11,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>{{ t.title }}</title>
+<title>{{ t['title'] }}</title>
 <style>body{font:17px/1.5 system-ui,sans-serif;max-width:34em;margin:12vh auto;padding:0 20px;color:#1c1c1c;background:#fff}h1{font-size:1.5em;line-height:1.25}</style>
 </head>
 <body>
-<h1>{{ t.title }}</h1>
-<p>{{ t.text }}</p>
-{% if phone %}<p>{{ t.call }} <a href="tel:{{ phone|replace({' ': '', '(': '', ')': '', '-': ''}) }}">{{ phone }}</a></p>{% endif %}
+<h1>{{ t['title'] }}</h1>
+<p>{{ t['text'] }}</p>
+{% if phone %}<p>{{ t['call'] }} <a href="tel:{{ phone|replace({' ': '', '(': '', ')': '', '-': ''}) }}">{{ phone }}</a></p>{% endif %}
 </body>
 </html>
