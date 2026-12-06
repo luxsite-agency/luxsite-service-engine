@@ -46,6 +46,9 @@ final class SiteReceiverController extends AbstractController
     private const int MESSAGE_MAX = 10000;
     private const int VALUE_MAX = 3000;
 
+    /** Скільки довільних полів (extra) приймається з однієї форми */
+    private const int EXTRA_MAX = 30;
+
     /** Довжина колонок ServiceLead::$phone і $name */
     private const int PHONE_COLUMN = 32;
     private const int NAME_COLUMN = 128;
@@ -105,13 +108,7 @@ final class SiteReceiverController extends AbstractController
             return $redirect;
         }
 
-        $fields = [];
-        foreach ($request->request->all() as $k => $v) {
-            $v = $this->scalar($v);
-            if (\is_string($k) && $k !== '' && $k[0] !== '_' && $v !== '') {
-                $fields[$k] = mb_substr($v, 0, $k === 'message' ? self::MESSAGE_MAX : self::VALUE_MAX);
-            }
-        }
+        $fields = $this->fields($request->request->all());
         $page = (string) (parse_url($next, \PHP_URL_PATH) ?: '/consultation/');
         $lang = str_contains($next, '/ru/') ? 'ru' : (str_contains($next, '/es/') ? 'es' : 'en');
 
@@ -165,6 +162,31 @@ final class SiteReceiverController extends AbstractController
         $this->telegram->queue(($b['event'] ?? null) ? SiteReceiverMessages::hot($b, $loc, $dev) : SiteReceiverMessages::visit($b, $loc, $dev, SiteReceiverMessages::inApp($ua)));
 
         return $done;
+    }
+
+    /**
+     * Поля форми без службових `_…`: поля колонок — завжди, довільних — не більше EXTRA_MAX, щоб один запит не роздув заявку.
+     *
+     * @param array<array-key, mixed> $post
+     *
+     * @return array<string, string>
+     */
+    private function fields(array $post): array
+    {
+        $fields = [];
+        $extra = 0;
+        foreach ($post as $k => $v) {
+            $v = $this->scalar($v);
+            if ($v === '' || !\is_string($k) || preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/D', $k) !== 1) {
+                continue;
+            }
+            if (!\in_array($k, self::COLUMNS, true) && ++$extra > self::EXTRA_MAX) {
+                continue;
+            }
+            $fields[$k] = mb_substr($v, 0, $k === 'message' ? self::MESSAGE_MAX : self::VALUE_MAX);
+        }
+
+        return $fields;
     }
 
     /** Вимкнений приймач — 404 (адреси на сайті нема); не POST — 405 */

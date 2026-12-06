@@ -108,6 +108,24 @@ final class SiteReceiverTest extends SeoTestCase
         self::assertNull($this->lastLead()->getExtra(), 'що вмістилось у колонку, в extra не дублюється');
     }
 
+    /** Р93-4: довільні поля — не більше 30, ключ до 40 символів; поля колонок приймаються завжди */
+    public function testExtraFieldsAreBounded(): void
+    {
+        $fields = ['bad key!' => 'x', 'Date-of-Injury' => '2026-11-30', 'k' . str_repeat('x', 5000) => 'y'];
+        for ($i = 0; $i < 200; ++$i) {
+            $fields['field_' . $i] = str_repeat('y', 400);
+        }
+        $this->lead($fields + ['name' => 'Ann', 'phone' => '+1 212 555 0100']);
+
+        $lead = $this->lastLead();
+        self::assertSame('Ann', $lead->getName());
+        self::assertSame('+1 212 555 0100', $lead->getPhone());
+        $extra = (array) $lead->getExtra();
+        self::assertCount(30, $extra);
+        self::assertSame('2026-11-30', $extra['Date-of-Injury'] ?? null);
+        self::assertSame([], array_filter(array_keys($extra), static fn (string $k): bool => \strlen($k) > 40 || $k === 'bad key!'));
+    }
+
     /** Бриф, тест 4 */
     public function testHoneypotRedirectsAndSendsNothing(): void
     {
