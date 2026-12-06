@@ -108,10 +108,10 @@ final class SiteReceiverTest extends SeoTestCase
         self::assertNull($this->lastLead()->getExtra(), 'що вмістилось у колонку, в extra не дублюється');
     }
 
-    /** Р93-4: довільні поля — не більше 30, ключ до 40 символів; поля колонок приймаються завжди */
+    /** Р93-4: довільні поля — не більше 30, ім'я обрізається до 40 символів, будь-яке ім'я приймається; поля колонок — завжди */
     public function testExtraFieldsAreBounded(): void
     {
-        $fields = ['bad key!' => 'x', 'Date-of-Injury' => '2026-11-30', 'k' . str_repeat('x', 5000) => 'y'];
+        $fields = ['Дата_травми' => 'вчора', 'Date-of-Injury' => '2026-11-30', 'k' . str_repeat('x', 5000) => 'y'];
         for ($i = 0; $i < 200; ++$i) {
             $fields['field_' . $i] = str_repeat('y', 400);
         }
@@ -123,7 +123,9 @@ final class SiteReceiverTest extends SeoTestCase
         $extra = (array) $lead->getExtra();
         self::assertCount(30, $extra);
         self::assertSame('2026-11-30', $extra['Date-of-Injury'] ?? null);
-        self::assertSame([], array_filter(array_keys($extra), static fn (string $k): bool => \strlen($k) > 40 || $k === 'bad key!'));
+        self::assertSame('вчора', $extra['Дата_травми'] ?? null, 'назва поля не латиницею — значення не губиться');
+        self::assertSame('y', $extra['k' . str_repeat('x', 39)] ?? null);
+        self::assertSame([], array_filter(array_keys($extra), static fn (string $k): bool => mb_strlen($k) > 40));
     }
 
     /** Бриф, тест 4 */

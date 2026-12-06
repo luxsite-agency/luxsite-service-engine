@@ -46,8 +46,9 @@ final class SiteReceiverController extends AbstractController
     private const int MESSAGE_MAX = 10000;
     private const int VALUE_MAX = 3000;
 
-    /** Скільки довільних полів (extra) приймається з однієї форми */
+    /** Скільки довільних полів (extra) приймається з однієї форми і до скількох символів обрізається їхнє ім'я */
     private const int EXTRA_MAX = 30;
+    private const int KEY_MAX = 40;
 
     /** Довжина колонок ServiceLead::$phone і $name */
     private const int PHONE_COLUMN = 32;
@@ -183,9 +184,10 @@ final class SiteReceiverController extends AbstractController
         $extra = 0;
         foreach ($post as $k => $v) {
             $v = $this->scalar($v);
-            if ($v === '' || !\is_string($k) || preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/D', $k) !== 1) {
+            if ($v === '' || !\is_string($k) || $k === '' || $k[0] === '_') {
                 continue;
             }
+            $k = mb_substr($k, 0, self::KEY_MAX);
             if (!\in_array($k, self::COLUMNS, true) && ++$extra > self::EXTRA_MAX) {
                 continue;
             }
