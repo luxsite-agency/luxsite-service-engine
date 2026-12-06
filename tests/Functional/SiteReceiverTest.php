@@ -90,6 +90,24 @@ final class SiteReceiverTest extends SeoTestCase
         self::assertStringEndsWith('• Message: ' . mb_substr($message, 0, 400), $this->telegram()->texts()[0]);
     }
 
+    /** Р93-2: значення, довше за колонку, не губиться — повністю лягає в extra (лист, адмінка) */
+    public function testContactLongerThanColumnIsKeptWhole(): void
+    {
+        $contact = '917-555-0142 or maria.gonzalez@example.test';
+        $this->lead(['name' => 'Maria', 'phone_or_email' => $contact]);
+        $lead = $this->lastLead();
+        self::assertSame(mb_substr($contact, 0, 32), $lead->getPhone());
+        self::assertSame(['phone_or_email' => $contact], $lead->getExtra());
+
+        $phone = '+1 212 555 0100 ext. 4521, after 5 PM only';
+        $name = str_repeat('Maria del Carmen ', 10) . 'Gonzalez';
+        $this->lead(['name' => $name, 'phone' => $phone]);
+        self::assertEquals(['name' => $name, 'phone' => $phone], $this->lastLead()->getExtra());
+
+        $this->lead(['name' => 'Ann', 'phone_or_email' => '+1 212 555 0100']);
+        self::assertNull($this->lastLead()->getExtra(), 'що вмістилось у колонку, в extra не дублюється');
+    }
+
     /** Бриф, тест 4 */
     public function testHoneypotRedirectsAndSendsNothing(): void
     {

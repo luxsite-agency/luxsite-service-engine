@@ -46,6 +46,10 @@ final class SiteReceiverController extends AbstractController
     private const int MESSAGE_MAX = 10000;
     private const int VALUE_MAX = 3000;
 
+    /** Довжина колонок ServiceLead::$phone і $name */
+    private const int PHONE_COLUMN = 32;
+    private const int NAME_COLUMN = 128;
+
     /** Поля форми, що лягають у колонки заявки; решта — у extra */
     private const COLUMNS = ['name', 'phone', 'email', 'phone_or_email', 'message'];
 
@@ -176,21 +180,31 @@ final class SiteReceiverController extends AbstractController
             $email = null;
         }
         $phone = $fields['phone'] ?? '';
+        $phoneKey = 'phone';
         if (isset($fields['phone_or_email'])) {
             $poe = $fields['phone_or_email'];
             if ($isEmail($poe) && $email === null) {
                 $email = $poe;
             } elseif (!$isEmail($poe) && $phone === '') {
                 $phone = $poe;
+                $phoneKey = 'phone_or_email';
             } else {
                 $extra['phone_or_email'] = $poe;
             }
         }
 
+        // довше за колонку («917-555-0142 or ann@example.com») — у колонці початок, повне значення в extra
+        if (mb_strlen($phone) > self::PHONE_COLUMN) {
+            $extra[$phoneKey] = $phone;
+        }
+        if (mb_strlen($fields['name'] ?? '') > self::NAME_COLUMN) {
+            $extra['name'] = $fields['name'];
+        }
+
         $lead = (new ServiceLead())
             ->setCity($this->serviceCity($request))
-            ->setPhone(mb_substr($phone, 0, 32))
-            ->setName(isset($fields['name']) ? mb_substr($fields['name'], 0, 128) : null)
+            ->setPhone(mb_substr($phone, 0, self::PHONE_COLUMN))
+            ->setName(isset($fields['name']) ? mb_substr($fields['name'], 0, self::NAME_COLUMN) : null)
             ->setEmail($email)
             ->setMessage($fields['message'] ?? null)
             ->setExtra($extra !== [] ? $extra : null)
