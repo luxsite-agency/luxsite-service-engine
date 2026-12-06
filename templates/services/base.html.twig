@@ -55,7 +55,10 @@
         {% set _ogImage %}{% block ogImage %}{{ theme.url('og_image') ?? theme.url('hero_image') ?? site.heroImagePath ?? '' }}{% endblock %}{% endset %}
         {% set _ogImage = _ogImage|trim ~%}
         <meta property="og:type" content="{% block ogType %}website{% endblock %}">
-        <meta property="og:title" content="{{ (_pmTitle ?: block('title'))|striptags|trim }}">
+        {#- og:title — той самий уже екранований текст, що в <title>: |striptags знімає позначку «безпечно», тож без |raw апостроф
+            ставав «&amp;#039;»; лапки на випадок raw-виводу в блоці title паку -#}
+        {% set _ogTitle %}{% if _pmTitle %}{{ _pmTitle }}{% else %}{{ block('title') }}{% endif %}{% endset ~%}
+        <meta property="og:title" content="{{ _ogTitle|striptags|trim|replace({'"': '&quot;'})|raw }}">
         {% if _desc %}<meta property="og:description" content="{{ _desc }}">{% endif ~%}
         <meta property="og:url" content="{{ _canon[locale]|default(app.request.uri) }}">
         <meta property="og:site_name" content="{{ site.name }}">
