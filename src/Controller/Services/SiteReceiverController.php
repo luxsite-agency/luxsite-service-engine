@@ -95,7 +95,8 @@ final class SiteReceiverController extends AbstractController
             return $early;
         }
         $origin = (string) ($request->headers->get('origin') ?: $request->headers->get('referer') ?: '');
-        if ($origin !== '' && !$this->sameSite($origin, $request)) {
+        // браузер на POST шле Origin (старий — Referer); без обох — скрипт
+        if (!$this->sameSite($origin, $request)) {
             return new Response(null, Response::HTTP_FORBIDDEN);
         }
         if (!$this->accepted($this->leadLimiter, $request)) {

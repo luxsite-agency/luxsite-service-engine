@@ -145,14 +145,21 @@ final class SiteReceiverTest extends SeoTestCase
         self::assertSame(403, $r->getStatusCode());
         $r = $this->lead(['name' => 'X', 'phone' => '1'], ['HTTP_ORIGIN' => '', 'HTTP_REFERER' => 'https://' . $this->apex . '.evil.example/consultation/']);
         self::assertSame(403, $r->getStatusCode(), 'Referer чужого хоста з нашим іменем у префіксі');
+        $before = $this->leadCount();
+        $r = $this->lead(['name' => 'X', 'phone' => '1'], ['HTTP_ORIGIN' => '']);
+        self::assertSame(403, $r->getStatusCode(), 'Р93-5: без Origin і без Referer');
+        self::assertSame($before, $this->leadCount());
         self::assertSame([], $this->telegram()->sent);
+        $r = $this->lead(['name' => 'X', 'phone' => '1'], ['HTTP_ORIGIN' => '', 'HTTP_REFERER' => 'https://' . $this->apex . '/consultation/']);
+        self::assertSame(303, $r->getStatusCode(), 'старий браузер без Origin, але зі своїм Referer');
+        $sent = \count($this->telegram()->sent);
 
         $ip = '10.77.' . random_int(0, 255) . '.' . random_int(1, 254);
         for ($i = 1; $i <= 6; ++$i) {
             self::assertSame(303, $this->lead(['name' => 'N' . $i, 'phone' => '+1 212 555 01' . $i], ['REMOTE_ADDR' => $ip])->getStatusCode(), 'запит ' . $i);
         }
         self::assertSame(429, $this->lead(['name' => 'N7', 'phone' => '+1 212 555 0177'], ['REMOTE_ADDR' => $ip])->getStatusCode());
-        self::assertCount(6, $this->telegram()->sent);
+        self::assertCount($sent + 6, $this->telegram()->sent);
     }
 
     /** Бриф, тест 6: _next лише свій домен (з www чи без), інакше адреса подяки за замовчуванням */
