@@ -209,6 +209,19 @@ final class SiteReceiverTest extends SeoTestCase
         self::assertCount(2, $this->telegram()->sent, 'чужий Origin, порожній маршрут і не JSON — нічого');
     }
 
+    /** Р93-6: через /__visit не підробити повідомлення про форму — вона йде лише через /__lead */
+    public function testVisitAcceptsOnlyCallEvent(): void
+    {
+        foreach (['form', 'whatsapp', ['call'], 1] as $event) {
+            $r = $this->visit(['event' => $event, 'p' => ['/consultation/'], 'fields' => ['name' => 'Fake', 'phone' => '+1 900 000 0000']], self::UA_DESKTOP);
+            self::assertSame(204, $r->getStatusCode());
+        }
+        self::assertSame([], $this->telegram()->texts());
+
+        $this->visit(['event' => 'call', 'p' => ['/consultation/']], self::UA_DESKTOP);
+        self::assertCount(1, $this->telegram()->sent);
+    }
+
     public function testWithoutTelegramSettingsLeadIsStillStored(): void
     {
         $_SERVER['TELEGRAM_CHAT_ID'] = $_ENV['TELEGRAM_CHAT_ID'] = '';

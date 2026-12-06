@@ -31,7 +31,7 @@ use Symfony\Component\Routing\Attribute\Route;
  * POST /__lead — форма (`<form action="/__lead">`): Origin/Referer лише свого домену (інакше 403), ліміт на IP (429),
  *   honeypot `_honey`; поля без `_` → ServiceLead і повідомлення в Telegram; 303 на `_next` свого домену
  *   (інакше — default_next), а коли заявку не прийняв жоден канал — 503 з телефоном сайту. CSRF-токена нема: розмітку форм пак переносить як є, захист — Origin і ліміт.
- * POST /__visit — JSON від visit.js: звіт про візит або гаряча подія (event: call|form) → Telegram; боти, чужий Origin,
+ * POST /__visit — JSON від visit.js: звіт про візит або гаряча подія (event: call) → Telegram; інші події, боти, чужий Origin,
  *   порожній маршрут — мовчки 204.
  * Місто відвідувача — із заголовків Cloudflare (cf-ipcity, cf-region, cf-ipcountry), коли сайт за ним; без них — «Unknown location».
  */
@@ -150,6 +150,11 @@ final class SiteReceiverController extends AbstractController
         if (!\is_array($b) || !\is_array($b['p'] ?? null) || $b['p'] === [] || !$this->toTelegram || !$this->telegram->isEnabled()) {
             return $done;
         }
+        // гаряча подія звідси — лише дзвінок: форма йде через /__lead, інакше повідомлення про неї міг би підробити будь-хто
+        $event = $b['event'] ?? null;
+        if ($event && $event !== 'call') {
+            return $done;
+        }
         $ua = (string) $request->headers->get('user-agent', '');
         if (SiteReceiverMessages::isBot($ua, (string) $request->headers->get('cf-ipcity', ''), (string) $request->headers->get('cf-region', ''))) {
             return $done;
@@ -160,7 +165,7 @@ final class SiteReceiverController extends AbstractController
         }
         $loc = $this->location($request);
         $dev = SiteReceiverMessages::device($ua);
-        $this->telegram->queue(($b['event'] ?? null) ? SiteReceiverMessages::hot($b, $loc, $dev) : SiteReceiverMessages::visit($b, $loc, $dev, SiteReceiverMessages::inApp($ua)));
+        $this->telegram->queue($event ? SiteReceiverMessages::hot($b, $loc, $dev) : SiteReceiverMessages::visit($b, $loc, $dev, SiteReceiverMessages::inApp($ua)));
 
         return $done;
     }
