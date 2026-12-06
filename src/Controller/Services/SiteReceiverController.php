@@ -225,7 +225,8 @@ final class SiteReceiverController extends AbstractController
             ->setMessage($fields['message'] ?? null)
             ->setExtra($extra !== [] ? $extra : null)
             ->setPageUrl(mb_substr($page, 0, 512))
-            ->setLocale($lang);
+            ->setLocale($lang)
+            ->setCrmSystem(ServiceLead::CRM_SITE_RECEIVER);
         $this->attribution->apply($request, $lead);
         $accepted = false;
         if ($this->store) {

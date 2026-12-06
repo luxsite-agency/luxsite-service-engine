@@ -16,7 +16,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
  * Добирає заявки, які не доїхали в CRM сайту (CRM лежала, токен протух, мережа моргнула). Черга - це самі
- * заявки в БД: у кого порожній crm_external_id, той ще не відправлений. CRM - активний конектор (app.crm.system).
+ * заявки в БД: у кого порожній crm_external_id, той ще не відправлений (крім заявок приймача app.site_receiver —
+ * вони в CRM не йдуть). CRM - активний конектор (app.crm.system).
  * Ставити в cron раз на 10 хвилин.
  *
  * Стара назва app:pipedrive:sync лишена аліасом: її можуть викликати наявні crontab-и на серверах.
@@ -58,6 +59,9 @@ class CrmSyncCommand
             ->where('l.crmExternalId IS NULL')
             // оброблені вручну назад у CRM не тягнемо
             ->andWhere('l.processed = false')
+            // заявку приймача сайту (app.site_receiver) власник уже отримав від нього самого
+            ->andWhere('l.crmSystem IS NULL OR l.crmSystem <> :receiver')
+            ->setParameter('receiver', ServiceLead::CRM_SITE_RECEIVER)
             ->andWhere('l.createdAt >= :since')
             // щойно створені відправляє сам запит форми; крон бере їх лише за 2 хв, щоб не поїхали двічі
             ->andWhere('l.createdAt <= :fresh')
