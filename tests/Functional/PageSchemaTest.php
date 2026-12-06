@@ -118,6 +118,20 @@ final class PageSchemaTest extends SeoTestCase
         self::assertCount(3, $this->node($b, 'BreadcrumbList')['itemListElement']);
     }
 
+    /** Р87-1: екранована розмітка у відповіді FAQ лишається текстом JSON-LD, а не закриває <script> */
+    public function testEscapedMarkupInFaqDoesNotCloseScript(): void
+    {
+        $this->em()->persist((new ServicePage())->setSite($this->site())->setSlugUk('faq-markup')->setTitleEn('FAQ')
+            ->setDescEn('<details><summary>Q &lt;!-- ?</summary><p>Use &lt;/script&gt;&lt;img src=x onerror=alert(1)&gt; &amp; go</p></details>'));
+        $this->em()->flush();
+
+        $html = (string) $this->http('GET', 'https://' . $this->apex . '/faq-markup/')->getContent();
+        self::assertStringNotContainsString('</script><img', $html);
+        $faq = $this->node($this->ld('/faq-markup/'), 'FAQPage');
+        self::assertSame('Q <!-- ?', $faq['mainEntity'][0]['name']);
+        self::assertSame('Use </script><img src=x onerror=alert(1)> & go', $faq['mainEntity'][0]['acceptedAnswer']['text'], 'для пошуковика текст той самий');
+    }
+
     public function testHomeGraph(): void
     {
         $base = 'https://' . $this->apex;
