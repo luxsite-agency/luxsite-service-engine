@@ -30,8 +30,8 @@ use Symfony\Component\Routing\Attribute\Route;
  *
  * POST /__lead — форма (`<form action="/__lead">`): Origin/Referer лише свого домену (інакше 403), ліміт на IP (429),
  *   honeypot `_honey`; поля без `_` → ServiceLead і повідомлення в Telegram; 303 на `_next` свого домену
- *   (інакше — default_next). CSRF-токена нема: розмітку форм пак переносить як є, захист — Origin і ліміт.
- * POST /__visit — JSON від visit.js: звіт про візит або гаряча подія (event: call|form) → Telegram; боти, чужий Origin,
+ *   (інакше — default_next), а коли заявку не прийняв жоден канал — 503 з телефоном сайту. CSRF-токена нема: розмітку форм пак переносить як є, захист — Origin і ліміт.
+ * POST /__visit — JSON від visit.js: звіт про візит або гаряча подія (event: call) → Telegram; інші події, боти, чужий Origin,
  *   порожній маршрут — мовчки 204.
  * Місто відвідувача — із заголовків Cloudflare (cf-ipcity, cf-region, cf-ipcountry), коли сайт за ним; без них — «Unknown location».
  */
@@ -40,6 +40,19 @@ final class SiteReceiverController extends AbstractController
     use ServiceCityAware;
 
     private const MAX_VISIT_BODY = 65536;
+
+    /** Межі довжини для БД і листа, у символах: повідомлення — з великим запасом (у textarea форм паку нема maxlength),
+     *  решта полів. Коротший ліміт Telegram — у SiteReceiverMessages::hot */
+    private const int MESSAGE_MAX = 10000;
+    private const int VALUE_MAX = 3000;
+
+    /** Скільки довільних полів (extra) приймається з однієї форми і до скількох символів обрізається їхнє ім'я */
+    private const int EXTRA_MAX = 30;
+    private const int KEY_MAX = 40;
+
+    /** Довжина колонок ServiceLead::$phone і $name */
+    private const int PHONE_COLUMN = 32;
+    private const int NAME_COLUMN = 128;
 
     /** Поля форми, що лягають у колонки заявки; решта — у extra */
     private const COLUMNS = ['name', 'phone', 'email', 'phone_or_email', 'message'];
@@ -83,7 +96,8 @@ final class SiteReceiverController extends AbstractController
             return $early;
         }
         $origin = (string) ($request->headers->get('origin') ?: $request->headers->get('referer') ?: '');
-        if ($origin !== '' && !$this->sameSite($origin, $request)) {
+        // браузер на POST шле Origin (старий — Referer); без обох — скрипт
+        if (!$this->sameSite($origin, $request)) {
             return new Response(null, Response::HTTP_FORBIDDEN);
         }
         if (!$this->accepted($this->leadLimiter, $request)) {
@@ -96,25 +110,29 @@ final class SiteReceiverController extends AbstractController
             return $redirect;
         }
 
-        $fields = [];
-        foreach ($request->request->all() as $k => $v) {
-            $v = $this->scalar($v);
-            if (\is_string($k) && $k !== '' && $k[0] !== '_' && $v !== '') {
-                $fields[$k] = mb_substr($v, 0, 400);
-            }
-        }
+        $fields = $this->fields($request->request->all());
         $page = (string) (parse_url($next, \PHP_URL_PATH) ?: '/consultation/');
         $lang = str_contains($next, '/ru/') ? 'ru' : (str_contains($next, '/es/') ? 'es' : 'en');
 
-        if ($fields !== [] && ($this->store || $this->email)) {
-            $this->store($request, $fields, $page, $lang);
-        }
-        $ua = (string) $request->headers->get('user-agent', '');
+        // «надіслано» — лише коли заявку прийняв хоча б один канал (у порожній формі губити нічого)
+        $accepted = $fields === [] || (($this->store || $this->email) && $this->store($request, $fields, $page, $lang));
         if ($this->toTelegram) {
-            $this->telegram->queue(SiteReceiverMessages::hot(['event' => 'form', 'p' => [$page], 'lang' => $lang, 'fields' => $fields], $this->location($request), SiteReceiverMessages::device($ua)));
+            $event = ['event' => 'form', 'p' => [$page], 'lang' => $lang, 'fields' => $fields];
+            $loc = $this->location($request);
+            $dev = SiteReceiverMessages::device((string) $request->headers->get('user-agent', ''));
+            if ($accepted) {
+                $this->telegram->queue(SiteReceiverMessages::hot($event, $loc, $dev));
+            } else {
+                // Telegram — єдиний канал: повідомлення повністю і до відповіді, щоб знати, чи його прийнято
+                $accepted = $this->telegram->send(SiteReceiverMessages::hot($event, $loc, $dev, self::MESSAGE_MAX));
+            }
         }
+        if ($accepted) {
+            return $redirect;
+        }
+        $this->logger->critical('site receiver: заявку не прийняв жоден канал (БД, лист, Telegram), відвідувачу показано 503');
 
-        return $redirect;
+        return $this->render('services/receiver_failed.html.twig', ['lang' => $lang, 'phone' => $this->serviceCity($request)->getPhone()], new Response(null, Response::HTTP_SERVICE_UNAVAILABLE, ['Cache-Control' => 'no-store']));
     }
 
     #[Route(path: '/__visit', name: 'sv_site_visit', priority: 10, condition: "request.attributes.has('service_city')")]
@@ -133,6 +151,11 @@ final class SiteReceiverController extends AbstractController
         if (!\is_array($b) || !\is_array($b['p'] ?? null) || $b['p'] === [] || !$this->toTelegram || !$this->telegram->isEnabled()) {
             return $done;
         }
+        // гаряча подія звідси — лише дзвінок: форма йде через /__lead, інакше повідомлення про неї міг би підробити будь-хто
+        $event = $b['event'] ?? null;
+        if ($event && $event !== 'call') {
+            return $done;
+        }
         $ua = (string) $request->headers->get('user-agent', '');
         if (SiteReceiverMessages::isBot($ua, (string) $request->headers->get('cf-ipcity', ''), (string) $request->headers->get('cf-region', ''))) {
             return $done;
@@ -143,9 +166,35 @@ final class SiteReceiverController extends AbstractController
         }
         $loc = $this->location($request);
         $dev = SiteReceiverMessages::device($ua);
-        $this->telegram->queue(($b['event'] ?? null) ? SiteReceiverMessages::hot($b, $loc, $dev) : SiteReceiverMessages::visit($b, $loc, $dev, SiteReceiverMessages::inApp($ua)));
+        $this->telegram->queue($event ? SiteReceiverMessages::hot($b, $loc, $dev) : SiteReceiverMessages::visit($b, $loc, $dev, SiteReceiverMessages::inApp($ua)));
 
         return $done;
+    }
+
+    /**
+     * Поля форми без службових `_…`: поля колонок — завжди, довільних — не більше EXTRA_MAX, щоб один запит не роздув заявку.
+     *
+     * @param array<array-key, mixed> $post
+     *
+     * @return array<string, string>
+     */
+    private function fields(array $post): array
+    {
+        $fields = [];
+        $extra = 0;
+        foreach ($post as $k => $v) {
+            $v = $this->scalar($v);
+            if ($v === '' || !\is_string($k) || $k === '' || $k[0] === '_') {
+                continue;
+            }
+            $k = mb_substr($k, 0, self::KEY_MAX);
+            if (!\in_array($k, self::COLUMNS, true) && ++$extra > self::EXTRA_MAX) {
+                continue;
+            }
+            $fields[$k] = mb_substr($v, 0, $k === 'message' ? self::MESSAGE_MAX : self::VALUE_MAX);
+        }
+
+        return $fields;
     }
 
     /** Вимкнений приймач — 404 (адреси на сайті нема); не POST — 405 */
@@ -158,8 +207,14 @@ final class SiteReceiverController extends AbstractController
         return $request->isMethod('POST') ? null : new Response(null, Response::HTTP_METHOD_NOT_ALLOWED, ['Allow' => 'POST']);
     }
 
-    /** @param array<string, string> $fields */
-    private function store(Request $request, array $fields, string $page, string $lang): void
+    /**
+     * Запис у БД і лист (які ввімкнено).
+     *
+     * @param array<string, string> $fields
+     *
+     * @return bool заявка є в БД або її прийняв поштовий сервер
+     */
+    private function store(Request $request, array $fields, string $page, string $lang): bool
     {
         // колонки заявки: телефон, email, ім'я, повідомлення; phone_or_email — у ту колонку, на яку схоже; решта (і те,
         // що в колонку не лягло) — у extra, щоб нічого з форми не загубилось
@@ -171,41 +226,56 @@ final class SiteReceiverController extends AbstractController
             $email = null;
         }
         $phone = $fields['phone'] ?? '';
+        $phoneKey = 'phone';
         if (isset($fields['phone_or_email'])) {
             $poe = $fields['phone_or_email'];
             if ($isEmail($poe) && $email === null) {
                 $email = $poe;
             } elseif (!$isEmail($poe) && $phone === '') {
                 $phone = $poe;
+                $phoneKey = 'phone_or_email';
             } else {
                 $extra['phone_or_email'] = $poe;
             }
         }
 
+        // довше за колонку («917-555-0142 or ann@example.com») — у колонці початок, повне значення в extra
+        if (mb_strlen($phone) > self::PHONE_COLUMN) {
+            $extra[$phoneKey] = $phone;
+        }
+        if (mb_strlen($fields['name'] ?? '') > self::NAME_COLUMN) {
+            $extra['name'] = $fields['name'];
+        }
+
         $lead = (new ServiceLead())
             ->setCity($this->serviceCity($request))
-            ->setPhone(mb_substr($phone, 0, 32))
-            ->setName(isset($fields['name']) ? mb_substr($fields['name'], 0, 128) : null)
+            ->setPhone(mb_substr($phone, 0, self::PHONE_COLUMN))
+            ->setName(isset($fields['name']) ? mb_substr($fields['name'], 0, self::NAME_COLUMN) : null)
             ->setEmail($email)
             ->setMessage($fields['message'] ?? null)
             ->setExtra($extra !== [] ? $extra : null)
             ->setPageUrl(mb_substr($page, 0, 512))
-            ->setLocale($lang);
+            ->setLocale($lang)
+            ->setCrmSystem(ServiceLead::CRM_SITE_RECEIVER);
         $this->attribution->apply($request, $lead);
+        $accepted = false;
         if ($this->store) {
             try {
                 $this->em->persist($lead);
                 $this->em->flush();
+                $accepted = true;
             } catch (\Throwable $e) {
-                // Telegram і лист однаково отримають заявку: відвідувач не має побачити помилку через БД
+                // далі — лист і Telegram; не прийме ніхто — відвідувач побачить помилку, а не «надіслано»
                 $this->logger->error('site receiver: заявку не збережено: {error}', ['error' => $e->getMessage()]);
             }
         }
         // лист — лише на явно задані адреси міста («Пересилка заявок», lead_emails), без запасного email міста:
         // адресу на сайті може не обслуговувати пошта, а адресата задає власник, не рушій
         if ($this->email && trim((string) $lead->getCity()?->getLeadEmails()) !== '') {
-            $this->notifier->notify($lead, 'Заявка', $request->getHost());
+            $accepted = $this->notifier->notify($lead, 'Заявка', $request->getHost()) || $accepted;
         }
+
+        return $accepted;
     }
 
     /** _next: шлях від кореня або адреса свого домену (з www чи без); інакше — default_next */

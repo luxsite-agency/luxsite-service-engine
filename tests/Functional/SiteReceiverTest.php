@@ -80,6 +80,54 @@ final class SiteReceiverTest extends SeoTestCase
         self::assertSame('Typo on a page', $lead->getMessage());
     }
 
+    /** Р93-1: ліміт 400 символів — лише для тексту Telegram; у БД повідомлення повністю (у textarea форм нема maxlength) */
+    public function testLongMessageIsStoredWholeAndShortenedOnlyInTelegram(): void
+    {
+        $message = str_repeat('I was injured at work and my claim was denied. ', 60) . 'CALL ME AFTER 5 PM';
+        self::assertSame(303, $this->lead(['name' => 'Ann', 'phone_or_email' => 'ann@example.test', 'message' => $message])->getStatusCode());
+
+        self::assertSame($message, $this->lastLead()->getMessage());
+        self::assertStringEndsWith('• Message: ' . mb_substr($message, 0, 400), $this->telegram()->texts()[0]);
+    }
+
+    /** Р93-2: значення, довше за колонку, не губиться — повністю лягає в extra (лист, адмінка) */
+    public function testContactLongerThanColumnIsKeptWhole(): void
+    {
+        $contact = '917-555-0142 or maria.gonzalez@example.test';
+        $this->lead(['name' => 'Maria', 'phone_or_email' => $contact]);
+        $lead = $this->lastLead();
+        self::assertSame(mb_substr($contact, 0, 32), $lead->getPhone());
+        self::assertSame(['phone_or_email' => $contact], $lead->getExtra());
+
+        $phone = '+1 212 555 0100 ext. 4521, after 5 PM only';
+        $name = str_repeat('Maria del Carmen ', 10) . 'Gonzalez';
+        $this->lead(['name' => $name, 'phone' => $phone]);
+        self::assertEquals(['name' => $name, 'phone' => $phone], $this->lastLead()->getExtra());
+
+        $this->lead(['name' => 'Ann', 'phone_or_email' => '+1 212 555 0100']);
+        self::assertNull($this->lastLead()->getExtra(), 'що вмістилось у колонку, в extra не дублюється');
+    }
+
+    /** Р93-4: довільні поля — не більше 30, ім'я обрізається до 40 символів, будь-яке ім'я приймається; поля колонок — завжди */
+    public function testExtraFieldsAreBounded(): void
+    {
+        $fields = ['Дата_травми' => 'вчора', 'Date-of-Injury' => '2026-11-30', 'k' . str_repeat('x', 5000) => 'y'];
+        for ($i = 0; $i < 200; ++$i) {
+            $fields['field_' . $i] = str_repeat('y', 400);
+        }
+        $this->lead($fields + ['name' => 'Ann', 'phone' => '+1 212 555 0100']);
+
+        $lead = $this->lastLead();
+        self::assertSame('Ann', $lead->getName());
+        self::assertSame('+1 212 555 0100', $lead->getPhone());
+        $extra = (array) $lead->getExtra();
+        self::assertCount(30, $extra);
+        self::assertSame('2026-11-30', $extra['Date-of-Injury'] ?? null);
+        self::assertSame('вчора', $extra['Дата_травми'] ?? null, 'назва поля не латиницею — значення не губиться');
+        self::assertSame('y', $extra['k' . str_repeat('x', 39)] ?? null);
+        self::assertSame([], array_filter(array_keys($extra), static fn (string $k): bool => mb_strlen($k) > 40));
+    }
+
     /** Бриф, тест 4 */
     public function testHoneypotRedirectsAndSendsNothing(): void
     {
@@ -99,14 +147,21 @@ final class SiteReceiverTest extends SeoTestCase
         self::assertSame(403, $r->getStatusCode());
         $r = $this->lead(['name' => 'X', 'phone' => '1'], ['HTTP_ORIGIN' => '', 'HTTP_REFERER' => 'https://' . $this->apex . '.evil.example/consultation/']);
         self::assertSame(403, $r->getStatusCode(), 'Referer чужого хоста з нашим іменем у префіксі');
+        $before = $this->leadCount();
+        $r = $this->lead(['name' => 'X', 'phone' => '1'], ['HTTP_ORIGIN' => '']);
+        self::assertSame(403, $r->getStatusCode(), 'Р93-5: без Origin і без Referer');
+        self::assertSame($before, $this->leadCount());
         self::assertSame([], $this->telegram()->sent);
+        $r = $this->lead(['name' => 'X', 'phone' => '1'], ['HTTP_ORIGIN' => '', 'HTTP_REFERER' => 'https://' . $this->apex . '/consultation/']);
+        self::assertSame(303, $r->getStatusCode(), 'старий браузер без Origin, але зі своїм Referer');
+        $sent = \count($this->telegram()->sent);
 
         $ip = '10.77.' . random_int(0, 255) . '.' . random_int(1, 254);
         for ($i = 1; $i <= 6; ++$i) {
             self::assertSame(303, $this->lead(['name' => 'N' . $i, 'phone' => '+1 212 555 01' . $i], ['REMOTE_ADDR' => $ip])->getStatusCode(), 'запит ' . $i);
         }
         self::assertSame(429, $this->lead(['name' => 'N7', 'phone' => '+1 212 555 0177'], ['REMOTE_ADDR' => $ip])->getStatusCode());
-        self::assertCount(6, $this->telegram()->sent);
+        self::assertCount($sent + 6, $this->telegram()->sent);
     }
 
     /** Бриф, тест 6: _next лише свій домен (з www чи без), інакше адреса подяки за замовчуванням */
@@ -154,6 +209,19 @@ final class SiteReceiverTest extends SeoTestCase
         self::assertSame(204, $this->visit(['p' => []], self::UA_DESKTOP)->getStatusCode());
         $this->visitRaw('not json', self::UA_DESKTOP);
         self::assertCount(2, $this->telegram()->sent, 'чужий Origin, порожній маршрут і не JSON — нічого');
+    }
+
+    /** Р93-6: через /__visit не підробити повідомлення про форму — вона йде лише через /__lead */
+    public function testVisitAcceptsOnlyCallEvent(): void
+    {
+        foreach (['form', 'whatsapp', ['call'], 1] as $event) {
+            $r = $this->visit(['event' => $event, 'p' => ['/consultation/'], 'fields' => ['name' => 'Fake', 'phone' => '+1 900 000 0000']], self::UA_DESKTOP);
+            self::assertSame(204, $r->getStatusCode());
+        }
+        self::assertSame([], $this->telegram()->texts());
+
+        $this->visit(['event' => 'call', 'p' => ['/consultation/']], self::UA_DESKTOP);
+        self::assertCount(1, $this->telegram()->sent);
     }
 
     public function testWithoutTelegramSettingsLeadIsStillStored(): void

@@ -18,10 +18,17 @@ final class TelegramFake
     /** @var list<array{url: string, json: array<string, mixed>}> */
     public array $sent = [];
 
+    /** Telegram відмовляє: 403, ok: false */
+    public bool $fail = false;
+
     /** @param array<string, mixed> $options */
     public function __invoke(string $method, string $url, array $options): MockResponse
     {
         $this->sent[] = ['url' => $url, 'json' => json_decode((string) ($options['body'] ?? ''), true) ?: []];
+
+        if ($this->fail) {
+            return new MockResponse((string) json_encode(['ok' => false, 'description' => 'Forbidden: bot was blocked']), ['http_code' => 403]);
+        }
 
         return new MockResponse((string) json_encode(['ok' => true, 'result' => ['message_id' => \count($this->sent)]]));
     }

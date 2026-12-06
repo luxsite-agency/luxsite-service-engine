@@ -25,6 +25,9 @@ final class TelegramOutbox
 {
     private const API = 'https://api.telegram.org/bot';
 
+    /** Межа Telegram — 4096 символів на повідомлення */
+    private const int TEXT_MAX = 4000;
+
     /** @var list<string> */
     private array $queue = [];
 
@@ -47,8 +50,28 @@ final class TelegramOutbox
     public function queue(string $text): void
     {
         if ($this->isEnabled()) {
-            $this->queue[] = mb_substr($text, 0, 4000);
+            $this->queue[] = mb_substr($text, 0, self::TEXT_MAX);
         }
+    }
+
+    /**
+     * Відправити одразу, до відповіді відвідувачу: коли Telegram — єдиний канал, що може прийняти заявку. Довгий текст —
+     * кількома повідомленнями.
+     *
+     * @return bool Telegram прийняв текст повністю
+     */
+    public function send(string $text): bool
+    {
+        if (!$this->isEnabled()) {
+            return false;
+        }
+        foreach (mb_str_split($text, self::TEXT_MAX) as $part) {
+            if (!$this->post($part)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     #[AsEventListener(KernelEvents::TERMINATE)]
@@ -57,23 +80,31 @@ final class TelegramOutbox
         $queue = $this->queue;
         $this->queue = [];
         foreach ($queue as $text) {
-            try {
-                $response = $this->http->request('POST', self::API . trim($this->token) . '/sendMessage', [
-                    'json' => ['chat_id' => trim($this->chatId), 'text' => $text, 'disable_web_page_preview' => true],
-                    'timeout' => 10,
-                    'max_duration' => 15,
-                ]);
-                $body = $response->toArray(false);
-                if (($body['ok'] ?? false) !== true) {
-                    $this->logger->warning('site receiver: Telegram sendMessage HTTP {status} {description}', [
-                        'status' => $response->getStatusCode(),
-                        'description' => \is_scalar($body['description'] ?? null) ? (string) $body['description'] : '',
-                    ]);
-                }
-            } catch (\Throwable $e) {
-                $this->logger->warning('site receiver: Telegram sendMessage: {error}', ['error' => $this->redact($e->getMessage())]);
-            }
+            $this->post($text);
         }
+    }
+
+    private function post(string $text): bool
+    {
+        try {
+            $response = $this->http->request('POST', self::API . trim($this->token) . '/sendMessage', [
+                'json' => ['chat_id' => trim($this->chatId), 'text' => $text, 'disable_web_page_preview' => true],
+                'timeout' => 10,
+                'max_duration' => 15,
+            ]);
+            $body = $response->toArray(false);
+            if (($body['ok'] ?? false) === true) {
+                return true;
+            }
+            $this->logger->warning('site receiver: Telegram sendMessage HTTP {status} {description}', [
+                'status' => $response->getStatusCode(),
+                'description' => \is_scalar($body['description'] ?? null) ? (string) $body['description'] : '',
+            ]);
+        } catch (\Throwable $e) {
+            $this->logger->warning('site receiver: Telegram sendMessage: {error}', ['error' => $this->redact($e->getMessage())]);
+        }
+
+        return false;
     }
 
     /** Токен бота — у URL запиту, тож з тексту винятку його прибираємо */

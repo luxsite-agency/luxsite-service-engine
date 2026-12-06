@@ -65,9 +65,22 @@ final class SiteReceiverChannelsTest extends SeoTestCase
         self::assertSame([], $this->telegram()->sent, 'візити теж лише в Telegram — вимкнено');
     }
 
-    private function lead(): Response
+    /** Р93-1: у листі повідомлення теж повністю */
+    public function testLongMessageIsMailedWhole(): void
     {
-        return $this->http('POST', 'https://' . $this->apex . '/__lead', ['name' => 'Ann', 'phone' => '+1 212 555 0104', 'message' => 'Hi'], [
+        $this->db()->executeStatement('UPDATE service_city SET lead_emails = ? WHERE id = ?', ['office@example.test', $this->apexCityId]);
+        $message = str_repeat('My employer has no insurance and refuses to pay. ', 60) . 'CALL ME AFTER 5 PM';
+        self::assertSame(303, $this->lead(['message' => $message])->getStatusCode());
+
+        $mail = self::getMailerMessage();
+        self::assertInstanceOf(Email::class, $mail);
+        self::assertStringContainsString($message, (string) $mail->getTextBody());
+    }
+
+    /** @param array<string, string> $fields */
+    private function lead(array $fields = []): Response
+    {
+        return $this->http('POST', 'https://' . $this->apex . '/__lead', $fields + ['name' => 'Ann', 'phone' => '+1 212 555 0104', 'message' => 'Hi'], [
             'REMOTE_ADDR' => '10.' . random_int(11, 250) . '.' . random_int(0, 255) . '.' . random_int(1, 254),
             'HTTP_ORIGIN' => 'https://' . $this->apex,
             'HTTP_USER_AGENT' => 'Mozilla/5.0 (Windows NT 10.0) Chrome/131.0',

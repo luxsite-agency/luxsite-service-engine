@@ -27,6 +27,9 @@ class ServiceLead implements TimestampableInterface
 {
     use TimestampsTrait;
 
+    /** crm_system заявки приймача сайту (app.site_receiver): він сам повідомив власника, app:crm:sync її не бере */
+    public const string CRM_SITE_RECEIVER = 'site_receiver';
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
