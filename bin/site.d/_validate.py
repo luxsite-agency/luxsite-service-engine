@@ -25,7 +25,8 @@ TEXT_EXT = {".yaml", ".yml", ".md", ".json", ".txt", ".css", ".twig", ".html", "
 PUBLIC_EXT = {".css", ".js", ".mjs", ".map", ".txt", ".xml", ".json", ".webmanifest", ".png", ".jpg", ".jpeg", ".gif", ".webp",
               ".avif", ".svg", ".ico", ".woff", ".woff2", ".ttf", ".otf", ".pdf"}
 PUBLIC_RESERVED = ("themes", "media", "theme-live", "bundles", "build")
-MAX_PACK_MB = 30
+MAX_PACK_MB = 30  # типово; більше — site.yaml max_mb, не вище MAX_PACK_MB_CAP
+MAX_PACK_MB_CAP = 200
 MAX_FILE_MB = 5
 
 errors = []
@@ -366,8 +367,12 @@ def check_pack(engine_dir, pack_dir, reg_path, key=None):
                     continue
                 if SECRET_TEXT_RE.search(txt):
                     err(f"{where}: {rel} — схоже на секрет (DSN/токен)")
-    if total > MAX_PACK_MB * 1024 * 1024:
-        err(f"{where}: пак більше {MAX_PACK_MB} МБ ({total // 1024 // 1024} МБ)")
+    limit = meta.get("max_mb", MAX_PACK_MB)
+    if not isinstance(limit, int) or isinstance(limit, bool) or not MAX_PACK_MB <= limit <= MAX_PACK_MB_CAP:
+        err(f"{where}: site.yaml max_mb — ціле число від {MAX_PACK_MB} до {MAX_PACK_MB_CAP}")
+        limit = MAX_PACK_MB
+    if total > limit * 1024 * 1024:
+        err(f"{where}: пак більше {limit} МБ ({total // 1024 // 1024} МБ); сайту з великим обсягом своїх файлів — max_mb у site.yaml")
     if pkey and not os.path.isdir(os.path.join(pack_dir, "themes", pkey)):
         warn(f"{where}: нема themes/{pkey}/ — тема лише з параметрів")
 
