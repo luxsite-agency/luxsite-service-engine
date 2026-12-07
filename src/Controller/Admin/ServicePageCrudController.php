@@ -150,7 +150,7 @@ class ServicePageCrudController extends AbstractCrudController
         yield TextField::new('template', 'Шаблон')->setColumns(6)
             ->setHelp('page — текст; hub — текст і картки послуг, обраних нижче; sitemap — текст і автоматична карта сайту (каталог, '
                 . 'сторінки, блог, розділи; без noindex); form:<ключ> — текст і форма services/page/form/<ключ>.html.twig з паку чи рушія '
-                . '(form:lead — стандартна форма заявки).');
+                . '(form:lead — стандартна форма заявки); folder — розділ без власної сторінки: /<розділ>/<дочірня>/ працює, /<розділ>/ — 404.');
         yield AssociationField::new('items', 'Послуги хаба')->hideOnIndex()->setColumns(6)
             ->setFormTypeOption('by_reference', false)
             ->setHelp('Лише для шаблону hub: картки цих послуг (будь-яких категорій цього сайту) у порядку каталогу. '

@@ -15,7 +15,7 @@
 {% block schema %}
     {% import 'services/partials/_schema.html.twig' as schema %}
     {% set _crumbs = [{'name': 'common.breadcrumb_home'|trans({}, 'servicesite'), 'url': url('sv_home', {_locale: locale})}] %}
-    {% for up in page.ancestors %}
+    {% for up in page.ancestors|filter(u => u.templateKind != 'folder') %}
         {% set _crumbs = _crumbs|merge([{'name': up.loc('title', locale), 'url': url('sv_page', {path: up.path(locale), _locale: locale})}]) %}
     {% endfor %}
     {{ schema.crumbs(_crumbs|merge([{'name': page.loc('title', locale)}])) }}
@@ -35,7 +35,7 @@
 {% block body %}
     <nav class="breadcrumbs">
         <a href="{{ path('sv_home') }}">{{ 'common.breadcrumb_home'|trans({}, 'servicesite') }}</a> →
-        {% for up in page.ancestors %}<a href="{{ path('sv_page', {path: up.path(locale)}) }}">{{ up.loc('title', locale) }}</a> →{% endfor %}
+        {% for up in page.ancestors %}{% if up.templateKind == 'folder' %}{{ up.loc('title', locale) }}{% else %}<a href="{{ path('sv_page', {path: up.path(locale)}) }}">{{ up.loc('title', locale) }}</a>{% endif %} →{% endfor %}
         {{ page.loc('title', locale) }}
     </nav>
     <h1>{{ page.h1(locale) }}</h1>
