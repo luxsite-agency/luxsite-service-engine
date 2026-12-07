@@ -21,7 +21,8 @@ HOST_RE = re.compile(r"^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 SECRET_FILE_RE = re.compile(r"(^|/)(\.env(\..*)?|.*\.sql(\.gz)?|.*\.pem|id_rsa.*|id_ed25519.*|.*\.p12|\.secrets.*)$")
 SECRET_TEXT_RE = re.compile(r"mysql://[^:/\s]+:[^@/\s]{6,}@|(PIPEDRIVE_API_TOKEN|STUDIO_API_TOKEN|APP_SECRET|GOOGLE_CLIENT_SECRET|CLOUDFLARE_DNS_TOKEN)\s*[:=]\s*['\"]?[A-Za-z0-9_-]{12,}")
 TEXT_EXT = {".yaml", ".yml", ".md", ".json", ".txt", ".css", ".twig", ".html", ".svg", ".csv"}
-MAX_PACK_MB = 30
+MAX_PACK_MB = 30  # типово; більше — site.yaml max_mb, не вище MAX_PACK_MB_CAP
+MAX_PACK_MB_CAP = 200
 MAX_FILE_MB = 5
 
 errors = []
@@ -331,8 +332,12 @@ def check_pack(engine_dir, pack_dir, reg_path, key=None):
                     continue
                 if SECRET_TEXT_RE.search(txt):
                     err(f"{where}: {rel} — схоже на секрет (DSN/токен)")
-    if total > MAX_PACK_MB * 1024 * 1024:
-        err(f"{where}: пак більше {MAX_PACK_MB} МБ ({total // 1024 // 1024} МБ)")
+    limit = meta.get("max_mb", MAX_PACK_MB)
+    if not isinstance(limit, int) or isinstance(limit, bool) or not MAX_PACK_MB <= limit <= MAX_PACK_MB_CAP:
+        err(f"{where}: site.yaml max_mb — ціле число від {MAX_PACK_MB} до {MAX_PACK_MB_CAP}")
+        limit = MAX_PACK_MB
+    if total > limit * 1024 * 1024:
+        err(f"{where}: пак більше {limit} МБ ({total // 1024 // 1024} МБ); сайту з великим обсягом своїх файлів — max_mb у site.yaml")
     if pkey and not os.path.isdir(os.path.join(pack_dir, "themes", pkey)):
         warn(f"{where}: нема themes/{pkey}/ — тема лише з параметрів")
 
