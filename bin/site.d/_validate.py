@@ -23,7 +23,7 @@ SECRET_TEXT_RE = re.compile(r"mysql://[^:/\s]+:[^@/\s]{6,}@|(PIPEDRIVE_API_TOKEN
 TEXT_EXT = {".yaml", ".yml", ".md", ".json", ".txt", ".css", ".twig", ".html", ".svg", ".csv"}
 # корінь сайту з паку (public/ → public/ релізу): лише статика; теки, якими керує рушій чи deploy, не перекриваються
 PUBLIC_EXT = {".css", ".js", ".mjs", ".map", ".txt", ".xml", ".json", ".webmanifest", ".png", ".jpg", ".jpeg", ".gif", ".webp",
-              ".avif", ".svg", ".ico", ".woff", ".woff2", ".ttf", ".otf", ".pdf"}
+              ".avif", ".svg", ".ico", ".woff", ".woff2", ".ttf", ".otf", ".pdf", ".csv"}
 PUBLIC_RESERVED = ("themes", "media", "theme-live", "bundles", "build")
 MAX_PACK_MB = 30
 MAX_FILE_MB = 5

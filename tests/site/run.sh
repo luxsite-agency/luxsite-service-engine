@@ -154,7 +154,7 @@ rm -rf "$lp"
 # Корінь сайту з паку (public/, 02.12.2026): /assets/*, robots.txt, llms.txt, іконки — у public/ релізу поруч з index.php.
 # Лише статика з білого списку розширень, без файлів рушія (index.php, assets/admin-*.js) і без тек, якими керує рушій чи deploy.
 lp="$bad/pack-public"; rm -rf "$lp"; cp -a tests/site/pack-demo "$lp"; mkdir -p "$lp/public/assets"
-echo 'body{}' > "$lp/public/assets/style.css"; echo 'demo' > "$lp/public/assets/visit.js"; echo '# Demo' > "$lp/public/llms.txt"
+echo 'body{}' > "$lp/public/assets/style.css"; echo 'demo' > "$lp/public/assets/visit.js"; echo '# Demo' > "$lp/public/llms.txt"; mkdir -p "$lp/public/data"; echo 'a,b' > "$lp/public/data/fees.csv"
 t "validate: пак з public/ (assets, llms)" 0 bin/site validate "$lp"
 t "deploy demo з public/ паку" 0 bin/site deploy demo HEAD --pack "$lp"
 has "корінь сайту з паку: 3 файл."
