@@ -70,6 +70,30 @@ final class PageDepthTest extends HttpKernelTestCase
         self::assertStringContainsString('href="/goods/models/"', $html);
     }
 
+    /**
+     * InnoDB бере для ключа site_id будь-який індекс, що починається з site_id (який саме — може змінитися після рестарту
+     * MySQL). Якщо в ньому є parent_id, каскад «сайт → сторінки → parent_id = NULL» падає з 1452 і сайт не видаляється.
+     */
+    public function testNoSiteIndexContainsParent(): void
+    {
+        $columns = [];
+        foreach ($this->em()->getConnection()->fetchAllAssociative('SELECT INDEX_NAME AS i, COLUMN_NAME AS c FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY INDEX_NAME, SEQ_IN_INDEX', ['service_page']) as $r) {
+            $columns[$r['i']][] = $r['c'];
+        }
+        self::assertSame(['parent_id', 'site_id', 'slug_uk'], $columns['uniq_svc_page_parent_slug_uk']);
+        self::assertSame([], array_keys(array_filter($columns, static fn (array $c): bool => $c[0] === 'site_id' && \in_array('parent_id', $c, true))));
+    }
+
+    public function testDeletingSiteRemovesPageTree(): void
+    {
+        $this->seedTree();
+        $db = $this->em()->getConnection();
+        $id = (int) $db->fetchOne('SELECT id FROM service_site WHERE slug = ?', ["depth-{$this->s}"]);
+        self::assertSame(7, (int) $db->fetchOne('SELECT COUNT(*) FROM service_page WHERE site_id = ?', [$id]));
+        $db->executeStatement('DELETE FROM service_site WHERE id = ?', [$id]);
+        self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM service_page WHERE site_id = ?', [$id]));
+    }
+
     public function testIndexHtmlRedirectsToPage(): void
     {
         $this->seedTree();
