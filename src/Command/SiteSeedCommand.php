@@ -50,7 +50,7 @@ use Vich\UploaderBundle\Storage\StorageInterface;
  *   posts: [{slug, title_uk, lead_uk?, desc_uk?, meta_title_uk?, meta_desc_uk?, published?: YYYY-MM-DD}]
  *   pages: [{slug, slug_ru?, slug_en?, parent?: slug, title_uk, title_ru?, title_en?, h1_uk?, lead_uk?, desc_uk? (або body_uk?), meta_title_uk?,
  *            meta_desc_uk?, template?: page|hub|sitemap|form:<ключ>, items?: [slug послуги] (hub), noindex?, in_sitemap?,
- *            position?, footer?: bool, active?: bool, hidden_cities?: [slug],
+ *            updated?: YYYY-MM-DD (lastmod нової сторінки), position?, footer?: bool, active?: bool, hidden_cities?: [slug],
  *            extra?: {<ключ app.custom_fields.page>: значення | {uk?, ru?, en?}},
  *            cover?: файл | {file, alt?}, gallery?: [{file, caption? (= caption_uk), caption_ru?, caption_en?, position?}]}]
  *     — сторінки app.pages (/slug/, /parent/slug/, /a/b/slug/); parent — шлях (a/b) або слаг, якщо сторінка з ним одна.
@@ -645,6 +645,10 @@ final class SiteSeedCommand
         }
         if (isset($d['in_sitemap'])) {
             $page->setInSitemap((bool) $d['in_sitemap']);
+        }
+        // дата зі старого сайту (lastmod у карті) — лише новій сторінці: далі її веде сам рушій за змінами
+        if ($new && !empty($d['updated'])) {
+            $page->setUpdatedAt(\is_int($d['updated']) ? new \DateTime('@' . $d['updated']) : new \DateTime((string) $d['updated']));
         }
         $page->setPosition((int) ($d['position'] ?? ($i + 1) * 10));
         $page->setInFooter((bool) ($d['footer'] ?? $page->isInFooter()));
