@@ -159,7 +159,7 @@ lp="$bad/pack-public"; rm -rf "$lp"; cp -a tests/site/pack-demo "$lp"; mkdir -p 
 echo 'body{}' > "$lp/public/assets/style.css"; echo 'demo' > "$lp/public/assets/visit.js"; echo '# Demo' > "$lp/public/llms.txt"; mkdir -p "$lp/public/data"; echo 'a,b' > "$lp/public/data/fees.csv"
 t "validate: пак з public/ (assets, llms)" 0 bin/site validate "$lp"
 t "deploy demo з public/ паку" 0 bin/site deploy demo HEAD --pack "$lp"
-has "корінь сайту з паку: 3 файл."
+has "корінь сайту з паку: 4 файл."
 tag_plain="$(grep -o '→ тег [^,]*' <<<"$LAST")"
 # robots.txt і sitemap*.xml віддає рушій: статика з паку обійшла б noindex міста (Disallow: /) і карту з БД
 for rel in index.php assets/admin-tabs.js themes/demo/x.css media/x.jpg theme-live/x.css bundles/x.js x.php page.html .htaccess .well-known/x robots.txt sitemap.xml sitemap-en.xml; do
