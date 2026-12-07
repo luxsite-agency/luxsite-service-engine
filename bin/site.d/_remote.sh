@@ -98,7 +98,9 @@ wait_mysql() {
 # php_in <реліз> <аргументи php…>
 php_in() {
     local rel="$1"; shift
-    if [ "$RUNTIME" = docker ]; then COMPOSE_REL="$rel" run compose exec -T php php "$@"; else as_user "${SITE_PHP:-php}" "$@"; fi
+    # umask 022: smoke і консоль створюють кеш Liip (media/cache) — з маскою root 077 файли й теки виходили 600/700,
+    # nginx їх не читав, і фото з адмінки віддавались 404 (INVICTA, 07.12.2026)
+    if [ "$RUNTIME" = docker ]; then COMPOSE_REL="$rel" run compose exec -T php php "$@"; else ( umask 022; as_user "${SITE_PHP:-php}" "$@" ); fi
 }
 console() { # console <реліз> <команда…>
     local rel="$1"; shift
