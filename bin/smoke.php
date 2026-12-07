@@ -118,7 +118,7 @@ while (($url = array_shift($queue)) !== null) {
     $fail += $ok ? 0 : 1;
     $lines[] = sprintf('%s %s %d%s', $ok ? 'ok ' : 'BAD', $url, $code, isset($auto[$url]) ? ' (авто: '.$auto[$url].')' : '');
     // автовідкриття: з карти сайту — по одній сторінці кожного шаблону; зі сторінки послуги — перша картинка Liip
-    if ($ok && str_ends_with($url, '/sitemap.xml') && preg_match_all('~<loc>([^<]+)</loc>~', $body, $m)) {
+    if ($ok && preg_match('~/sitemap(?:-[a-z0-9-]+)?\.xml$~', $url) && preg_match_all('~<loc>([^<]+)</loc>~', $body, $m)) {
         $pick = static function (string $re) use ($m): ?string {
             foreach ($m[1] as $loc) {
                 if (preg_match($re, $loc)) {
@@ -128,6 +128,13 @@ while (($url = array_shift($queue)) !== null) {
 
             return null;
         };
+        // індекс карт: карти розділів і мов теж відкриваються, сторінки — з них
+        if (str_contains($body, '<sitemapindex')) {
+            foreach (array_map('html_entity_decode', $m[1]) as $map) {
+                $auto[$map] = 'sitemap';
+                $queue[] = $map;
+            }
+        }
         foreach ($patterns as $kind => $re) {
             $extra = $re !== null ? $pick($re) : null;
             if ($extra !== null && !isset($seen[$extra]) && !isset($auto[$extra])) {

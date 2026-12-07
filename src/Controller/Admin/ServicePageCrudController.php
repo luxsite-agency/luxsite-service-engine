@@ -74,7 +74,7 @@ class ServicePageCrudController extends AbstractCrudController
     {
         return $filters
             ->add(EntityFilter::new('site', 'Сайт'))
-            ->add(EntityFilter::new('parent', 'Батьківська'))
+            ->add(EntityFilter::new('parent', 'Батьківська')->autocomplete())
             ->add(BooleanFilter::new('active', 'Активна'));
     }
 
@@ -114,9 +114,10 @@ class ServicePageCrudController extends AbstractCrudController
         yield AssociationField::new('site', 'Сайт')->hideOnIndex()->setColumns(6)
             ->setHelp('Бренд (сайт), якому належить сторінка.');
         yield AssociationField::new('parent', 'Батьківська сторінка')->setColumns(6)
-            ->setQueryBuilder(static fn (QueryBuilder $qb): QueryBuilder => $qb->andWhere('entity.parent IS NULL'))
+            ->autocomplete()
+            ->setQueryBuilder(static fn (QueryBuilder $qb): QueryBuilder => $qb->leftJoin('entity.parent', 'up')->andWhere('up.parent IS NULL'))
             ->setHelp('Порожньо = адреса /<слаг>/. Обрано «Вакансії» = /vakansii/<слаг>/, і сторінка з’явиться в списку на «Вакансіях». '
-                . 'Лише один рівень: батьком може бути тільки сторінка без батька.');
+                . 'Адреса — до трьох сегментів: батьком може бути сторінка першого або другого рівня. Пошук — за назвою чи слагом.');
         yield FormField::addFieldset('Заголовок і адреса');
         yield TextField::new('titleUk', 'Заголовок uk')->setRequired(!array_intersect(['en', 'es'], $this->locales) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')->setColumns(6)
             ->setHelp('H1 сторінки і назва в списках, футері, хлібних крихтах.');

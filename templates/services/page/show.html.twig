@@ -1,5 +1,5 @@
 {# SPDX-License-Identifier: Apache-2.0. Copyright 2026 LuxSite (https://luxsite.agency). See LICENSE and NOTICE. -#}
-{# Сторінка app.pages (ServicePage, ServicePageController): /<slug>/ або /<батько>/<slug>/. Пак перекриває шаблон цілком
+{# Сторінка app.pages (ServicePage, ServicePageController): /<slug>/, /<батько>/<slug>/, /<дід>/<батько>/<slug>/. Пак перекриває шаблон цілком
    (templates/services/page/show.html.twig) або блоками через {% extends '@engine/services/page/show.html.twig' %}
    (title, metaDescription, page_body — текст, page_extra — частина за шаблоном); різні сторінки — розгалуження за
    page.slugUk або page.template. Частини за шаблоном: hub — services/page/_hub.html.twig (hubItems), sitemap —
@@ -18,9 +18,9 @@
     {% for _node in page_schema(page, locale, altUrls[locale], page.loc('metaTitle', locale) ?? (page.loc('title', locale) ~ ' - ' ~ site.name), page.loc('metaDesc', locale) ?? page.loc('lead', locale), app.request.schemeAndHttpHost) %}{{ schema.ld(_node) }}{% endfor %}
     {% else %}
     {% set _crumbs = [{'name': 'common.breadcrumb_home'|trans({}, 'servicesite'), 'url': url('sv_home', {_locale: locale})}] %}
-    {% if page.parentPage %}
-        {% set _crumbs = _crumbs|merge([{'name': page.parentPage.loc('title', locale), 'url': url('sv_page', {path: page.parentPage.path(locale), _locale: locale})}]) %}
-    {% endif %}
+    {% for up in page.ancestors %}
+        {% set _crumbs = _crumbs|merge([{'name': up.loc('title', locale), 'url': url('sv_page', {path: up.path(locale), _locale: locale})}]) %}
+    {% endfor %}
     {{ schema.crumbs(_crumbs|merge([{'name': page.loc('title', locale)}])) }}
     {% set _ld = {
         '@context': 'https://schema.org',
@@ -39,7 +39,7 @@
 {% block body %}
     <nav class="breadcrumbs">
         <a href="{{ path('sv_home') }}">{{ 'common.breadcrumb_home'|trans({}, 'servicesite') }}</a> →
-        {% if page.parentPage %}<a href="{{ path('sv_page', {path: page.parentPage.path(locale)}) }}">{{ page.parentPage.loc('title', locale) }}</a> →{% endif %}
+        {% for up in page.ancestors %}<a href="{{ path('sv_page', {path: up.path(locale)}) }}">{{ up.loc('title', locale) }}</a> →{% endfor %}
         {{ page.loc('title', locale) }}
     </nav>
     <h1>{{ page.h1(locale) }}</h1>

@@ -197,10 +197,7 @@ final class ServiceSiteExtension extends AbstractExtension
 
         $locale = $this->locales()->current();
 
-        return $this->footerPages[(int) $city->getId() . ':' . $locale] ??= $this->locales()->only(array_filter(
-            $this->pages->findLiveBySite($site, $city),
-            static fn (\App\Entity\ServicePage $p): bool => $p->isInFooter(),
-        ), $locale);
+        return $this->footerPages[(int) $city->getId() . ':' . $locale] ??= $this->locales()->only($this->pages->findLiveInFooter($site, $city), $locale);
     }
 
     /** @var array<int, array<int, \App\Entity\ServiceItemCity>> кеш перевизначень на запит: id міста → (id послуги → тексти) */
@@ -357,7 +354,7 @@ final class ServiceSiteExtension extends AbstractExtension
         return $this->urls->generate('sv_service', $this->catalogUrls->itemParams($item, $locale) + ['_locale' => $locale]);
     }
 
-    /** @var array<string, array<string, \App\Entity\ServicePage>> memo: id міста → uk-шлях → сторінка */
+    /** @var array<string, \App\Entity\ServicePage|null> memo: id міста:uk-шлях → сторінка */
     private array $pagesByUkPath = [];
 
     /**
@@ -371,14 +368,12 @@ final class ServiceSiteExtension extends AbstractExtension
         if (!$this->pagesEnabled || $this->pages === null || !$city instanceof ServiceCity) {
             return null;
         }
-        $key = (string) $city->getId();
-        if (!isset($this->pagesByUkPath[$key])) {
-            $this->pagesByUkPath[$key] = [];
-            foreach ($this->pages->findLiveBySite($city->getSite(), $city) as $p) {
-                $this->pagesByUkPath[$key][$p->path('uk')] = $p;
-            }
+        $key = $city->getId() . ':' . trim($ukPath, '/');
+        if (!\array_key_exists($key, $this->pagesByUkPath)) {
+            $found = $this->pages->findOneActiveByPath($city->getSite(), $ukPath, 'uk');
+            $this->pagesByUkPath[$key] = $found?->isAvailableIn($city) ? $found : null;
         }
-        $page = $this->pagesByUkPath[$key][trim($ukPath, '/')] ?? null;
+        $page = $this->pagesByUkPath[$key];
         $locale ??= $this->locales()->current();
         if ($page === null || !$this->locales()->has($page, $locale)) {
             return null;

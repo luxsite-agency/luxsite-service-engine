@@ -161,7 +161,7 @@ final class RootSlugs implements ResetInterface
         if (\in_array($candidate['address'], $this->reservedSegments(), true)) {
             $out[] = sprintf('Адреса %s зайнята фіксованим розділом сайту (%s).', $this->url($locale, $candidate['address']), implode(', ', $this->reservedSegments()));
         }
-        foreach ($this->entries($site, $locale) as $e) {
+        foreach ($this->entries($site, $locale, basename($candidate['address'])) as $e) {
             if ($e['address'] === $candidate['address'] && !($e['kind'] === $candidate['kind'] && $e['id'] === $candidate['id'])) {
                 $out[] = sprintf('Адреса %s уже зайнята: %s.', $this->url($locale, $e['address']), self::label($e));
             }
@@ -202,19 +202,21 @@ final class RootSlugs implements ResetInterface
         if ($slug === '') {
             return null;
         }
-        $address = $record instanceof ServicePage && $record->getParent() !== null
-            ? self::effectiveSlug($record->getParent()->getSlugUk(), $record->getParent()->getSlugRu(), $locale, $record->getParent()->getSlugEn(), $record->getParent()->getSlugEs()) . '/' . $slug
-            : $slug;
+        $address = $slug;
+        foreach ($record instanceof ServicePage ? array_reverse($record->getAncestors()) : [] as $up) {
+            $address = self::effectiveSlug($up->getSlugUk(), $up->getSlugRu(), $locale, $up->getSlugEn(), $up->getSlugEs()) . '/' . $address;
+        }
 
         return ['kind' => $kind, 'id' => $record->getId(), 'title' => $record->getTitleUk(), 'locale' => $locale, 'address' => $address];
     }
 
     /**
-     * Усі записи сайту, що живуть у корені за поточної схеми, з адресами в кожній мові.
+     * Усі записи сайту, що живуть у корені за поточної схеми, з адресами в кожній мові. $onlySlug — лише записи з таким
+     * слагом (остання частина адреси): перевірка одного запису не читає всі сторінки сайту.
      *
      * @return list<array{kind: string, id: ?int, title: string, locale: string, address: string}>
      */
-    private function entries(ServiceSite $site, ?string $onlyLocale = null): array
+    private function entries(ServiceSite $site, ?string $onlyLocale = null, ?string $onlySlug = null): array
     {
         $sources = [];
         if ($this->pagesEnabled) {
@@ -234,7 +236,11 @@ final class RootSlugs implements ResetInterface
                 ->where('e.site = :site')->setParameter('site', $site)
                 ->orderBy('e.id', 'ASC');
             if ($kind === 'page') {
-                $qb->addSelect('parent.slugUk AS parentUk, parent.slugRu AS parentRu, parent.slugEn AS parentEn, parent.slugEs AS parentEs')->leftJoin('e.parent', 'parent');
+                $qb->addSelect('parent.slugUk AS parentUk, parent.slugRu AS parentRu, parent.slugEn AS parentEn, parent.slugEs AS parentEs')->leftJoin('e.parent', 'parent')
+                    ->addSelect('grand.slugUk AS grandUk, grand.slugRu AS grandRu, grand.slugEn AS grandEn, grand.slugEs AS grandEs')->leftJoin('parent.parent', 'grand');
+            }
+            if ($onlySlug !== null) {
+                $qb->andWhere('e.slugUk = :slug OR e.slugRu = :slug OR e.slugEn = :slug OR e.slugEs = :slug')->setParameter('slug', $onlySlug);
             }
             foreach ($qb->getQuery()->getArrayResult() as $row) {
                 foreach ($onlyLocale !== null ? [$onlyLocale] : ($this->siteLocales?->enabled($site) ?? LocalizedRoutes::DECLARED) as $locale) {
@@ -242,8 +248,10 @@ final class RootSlugs implements ResetInterface
                     if ($slug === '') {
                         continue;
                     }
-                    if (($row['parentUk'] ?? null) !== null) {
-                        $slug = self::effectiveSlug((string) $row['parentUk'], $row['parentRu'], $locale, $row['parentEn'], $row['parentEs']) . '/' . $slug;
+                    foreach (['parent', 'grand'] as $up) {
+                        if (($row[$up . 'Uk'] ?? null) !== null) {
+                            $slug = self::effectiveSlug((string) $row[$up . 'Uk'], $row[$up . 'Ru'], $locale, $row[$up . 'En'], $row[$up . 'Es']) . '/' . $slug;
+                        }
                     }
                     $out[] = ['kind' => $kind, 'id' => (int) $row['id'], 'title' => (string) $row['titleUk'], 'locale' => $locale, 'address' => $slug];
                 }

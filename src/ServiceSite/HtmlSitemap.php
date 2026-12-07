@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace App\ServiceSite;
 
 use App\Entity\ServiceCity;
+use App\Entity\ServicePage;
 use App\Entity\ServiceSite;
 use App\Repository\ServiceCategoryRepository;
 use App\Repository\ServiceCityRepository;
@@ -45,7 +46,7 @@ final class HtmlSitemap
     /**
      * @return array{
      *     catalog: list<array{title: string, url: ?string, items: list<array{title: string, url: string}>}>,
-     *     pages: list<array{title: string, url: string, children: list<array{title: string, url: string}>}>,
+     *     pages: list<array{title: string, url: string, children: list<array<string, mixed>>}>,
      *     posts: list<array{title: string, url: string}>,
      *     fixed: list<array{title: string, url: string}>
      * }
@@ -76,18 +77,21 @@ final class HtmlSitemap
 
         $pages = [];
         if ($this->pagesEnabled) {
-            $live = $this->pages->findLiveBySite($site, $city);
-            foreach ($live as $page) {
-                if ($page->getParent() === null && $page->isMapped()) {
-                    $pages[(int) $page->getId()] = ['title' => (string) $page->loc('title', $locale), 'url' => $this->path('sv_page', ['path' => $page->path($locale)], $locale), 'children' => []];
+            // діти під батьком, онуки під дітьми; предок поза картою забирає з неї й гілку
+            $byParent = [];
+            foreach ($this->pages->findLiveBySite($site, $city) as $page) {
+                if ($page->isMapped()) {
+                    $byParent[(int) $page->getParent()?->getId()][] = $page;
                 }
             }
-            foreach ($live as $page) {
-                $parentId = $page->getParent()?->getId();
-                if ($parentId !== null && isset($pages[$parentId]) && $page->isMapped()) {
-                    $pages[$parentId]['children'][] = ['title' => (string) $page->loc('title', $locale), 'url' => $this->path('sv_page', ['path' => $page->path($locale)], $locale)];
-                }
-            }
+            $branch = function (int $parent) use (&$branch, $byParent, $locale): array {
+                return array_map(fn (ServicePage $p): array => [
+                    'title' => (string) $p->loc('title', $locale),
+                    'url' => $this->path('sv_page', ['path' => $p->path($locale)], $locale),
+                    'children' => $branch((int) $p->getId()),
+                ], $byParent[$parent] ?? []);
+            };
+            $pages = $branch(0);
         }
 
         $posts = [];
@@ -116,7 +120,7 @@ final class HtmlSitemap
             $fixed[] = ['title' => $this->t($key, $locale), 'url' => $this->path($route, [], $locale)];
         }
 
-        return ['catalog' => array_values($catalog), 'pages' => array_values($pages), 'posts' => $posts, 'fixed' => $fixed];
+        return ['catalog' => array_values($catalog), 'pages' => $pages, 'posts' => $posts, 'fixed' => $fixed];
     }
 
     /** @param array<string, string> $params */

@@ -90,7 +90,7 @@ final class LegacyUrlSubscriber implements EventSubscriberInterface
 
             return;
         }
-        $slashed = $this->legacy->trailingSlashTarget($path);
+        $slashed = $this->legacy->indexHtmlTarget($path) ?? $this->legacy->trailingSlashTarget($path);
         if ($slashed !== null) {
             // одразу й чистий query для нового шляху, щоб не було ланцюжка 301 → 301
             $clean = $this->legacy->cleanQueryTarget($request, $slashed);

@@ -15,7 +15,7 @@
     <ul>
         {% for p in htmlSitemap.pages %}
         <li><a href="{{ p.url }}">{{ p.title }}</a>{% if p.children is not empty %}
-            <ul>{% for c in p.children %}<li><a href="{{ c.url }}">{{ c.title }}</a></li>{% endfor %}</ul>{% endif %}</li>
+            <ul>{% for c in p.children %}<li><a href="{{ c.url }}">{{ c.title }}</a>{% if c.children is not empty %}<ul>{% for g in c.children %}<li><a href="{{ g.url }}">{{ g.title }}</a></li>{% endfor %}</ul>{% endif %}</li>{% endfor %}</ul>{% endif %}</li>
         {% endfor %}
     </ul>
     {% endif %}

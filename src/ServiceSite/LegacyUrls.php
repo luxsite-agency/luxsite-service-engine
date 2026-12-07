@@ -37,6 +37,8 @@ final class LegacyUrls
         // strip_query_paths типово будується під схему URL і префікс блогу — див. defaultStripQueryPaths()
         'keep_query' => ['utm_*', 'gclid', 'fbclid', 'yclid', 'msclkid', 'dclid', 'wbraid', 'gbraid', 'ttclid', 'x', 'src'],
         'prefix_redirects' => [],
+        // true: /x/index.html → 301 /x/ (сайт переїхав зі статичних файлів); false — 404, як і будь-який файл
+        'index_html' => false,
     ];
 
     /** @var array<string, array<string, mixed>|string> */
@@ -273,6 +275,12 @@ final class LegacyUrls
         $targetHost = $target->getId() === $current->getId() ? $host : $request->getScheme() . '://' . $target->getHost();
 
         return $targetHost . $targetPath;
+    }
+
+    /** /x/index.html → /x/ (app.clean_urls.index_html), інакше null */
+    public function indexHtmlTarget(string $path): ?string
+    {
+        return $this->clean['index_html'] && str_ends_with($path, '/index.html') ? substr($path, 0, -\strlen('index.html')) : null;
     }
 
     /** Шлях, якому бракує замикаючого слеша (сторінки без розширення поза службовими префіксами). */
