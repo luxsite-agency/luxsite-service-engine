@@ -70,6 +70,34 @@ final class PageDepthTest extends HttpKernelTestCase
         self::assertStringContainsString('href="/goods/models/"', $html);
     }
 
+    /** template: folder — сегмент адреси без сторінки: сам 404 і поза картами, дочірні живуть */
+    public function testFolderGivesPathButNoPage(): void
+    {
+        self::assertSame(0, $this->seed(<<<'YAML'
+            pages:
+              - {slug: goods, title_en: Goods}
+              - {slug: models, parent: goods, title_en: Models, template: folder, footer: true}
+              - {slug: k-134, parent: goods/models, title_en: Model K-134}
+              - {slug: map, title_en: Site map, template: sitemap}
+            YAML, $out), $out);
+
+        self::assertSame(404, $this->get('/goods/models/')->getStatusCode());
+        $r = $this->get('/goods/models/k-134/');
+        self::assertSame(200, $r->getStatusCode());
+        $html = (string) $r->getContent();
+        self::assertStringContainsString('href="/goods/"', $html);
+        self::assertStringNotContainsString('/goods/models/"', $html, 'ні крихти, ні футер, ні JSON-LD не ведуть на розділ без сторінки');
+        self::assertStringNotContainsString('/goods/models/"', (string) $this->get('/goods/')->getContent(), 'список дочірніх');
+
+        $xml = (string) $this->get('/sitemap.xml')->getContent();
+        self::assertStringContainsString('/goods/models/k-134/</loc>', $xml);
+        self::assertStringNotContainsString('/goods/models/</loc>', $xml);
+
+        $map = (string) $this->get('/map/')->getContent();
+        self::assertStringContainsString('href="/goods/models/k-134/"', $map, 'гілка розділу лишається в HTML-карті');
+        self::assertStringNotContainsString('href="/goods/models/"', $map);
+    }
+
     public function testIndexHtmlRedirectsToPage(): void
     {
         $this->seedTree();
