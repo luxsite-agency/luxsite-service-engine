@@ -61,3 +61,15 @@ liip_imagine:
             format: webp
             filters:
                 thumbnail: { size: [1600, 1600], mode: inset, allow_upscale: false }
+        # те саме фото з адмінки для дрібних плиток (галереї, картки): 800 px по довшій стороні — у 2–4 рази легше за page_photo
+        page_photo_md:
+            quality: 80
+            format: webp
+            filters:
+                thumbnail: { size: [800, 800], mode: inset, allow_upscale: false }
+        # фото фахівця з адмінки у картках і профілі (4:5): будь-який завантажений файл стискається до 600×750 webp
+        team_card:
+            quality: 80
+            format: webp
+            filters:
+                thumbnail: { size: [600, 750], mode: outbound }
