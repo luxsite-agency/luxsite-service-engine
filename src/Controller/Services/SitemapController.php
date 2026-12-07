@@ -163,7 +163,7 @@ final class SitemapController extends AbstractController
         }
         $apex = $this->cities->findActiveApex($site);
         $blogBelongsHere = $apex === null || $apex->getId() === $city->getId();
-        if ($posts !== [] && $blogBelongsHere) {
+        if ($posts !== [] && $blogBelongsHere && $this->fixedPages->enabled('blog')) {
             $published = array_reduce($posts, static fn ($date, $post) => $newest($date, $post->getPublishedAt()), null);
             $add('sv_blog', static fn (string $l): ?array => isset($blogLocales[$l]) ? [] : null, $published);
             foreach ($posts as $post) {

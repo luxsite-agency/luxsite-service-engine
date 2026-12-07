@@ -88,6 +88,10 @@ final class PageController extends AbstractController
     )]
     public function thanks(Request $request): Response
     {
+        if (!$this->fixedPages->enabled('thanks')) {
+            $target = $this->fixedPages->path('thanks');
+            return $target === null ? throw $this->createNotFoundException() : $this->redirect(\App\ServiceSite\Redirect\RedirectPath::encode($target), 301);
+        }
         // послуга й контекст заявки (LeadController, флеш lead_meta) — у dataLayer; нема — подія як була
         $meta = $request->hasSession() ? ($request->getSession()->getFlashBag()->get('lead_meta')[0] ?? []) : [];
         $meta = \is_array($meta) ? array_intersect_key($meta, ['service' => 1, 'context' => 1]) : [];
