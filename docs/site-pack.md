@@ -33,7 +33,7 @@ site-<key>/
 **Корінь сайту `public/` (з 02.12.2026).** Файли віддає nginx раніше за PHP рушія за тим самим шляхом: `public/assets/style.css`
 → `/assets/style.css`, `public/llms.txt`, `public/favicon.ico`. `robots.txt` і `sitemap*.xml` у `public/` — відмова: їх віддає рушій (noindex міста → `Disallow: /`, адреси з БД).
 Для сайту, що переїжджає зі статики з адресами файлів 1:1. `bin/site validate` відмовляє:
-- не-статиці (лише `.css .js .txt .xml .json .webmanifest`, картинки, шрифти, `.pdf`; не `.php` і не `.html` — сторінки рендерить рушій);
+- не-статиці (лише `.css .js .txt .xml .json .webmanifest`, картинки, шрифти, `.pdf`, `.csv`; не `.php` і не `.html` — сторінки рендерить рушій);
 - прихованим файлам;
 - файлам рушія (`index.php`, `assets/admin-*.js`);
 - текам `themes/ media/ theme-live/ bundles/ build/`.
