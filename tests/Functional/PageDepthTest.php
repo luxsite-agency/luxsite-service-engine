@@ -57,11 +57,13 @@ final class PageDepthTest extends HttpKernelTestCase
             self::assertStringContainsString($h1, (string) $r->getContent(), $path);
             self::assertStringContainsString('<link rel="canonical" href="https://' . $this->host . $path . '">', (string) $r->getContent(), $path);
         }
-        foreach (['/rules/ak/', '/RULES/', '/goods/dealers/ak/', '/dealers/AK/', '/models/k-134/', '/goods/k-134/', '/goods/models/none/', '/goods/models/k-134/more/', '/AK/'] as $path) {
+        foreach (['/rules/ak/', '/goods/dealers/ak/', '/dealers/AK/', '/models/k-134/', '/goods/k-134/', '/goods/models/none/', '/goods/models/k-134/more/', '/AK/'] as $path) {
             self::assertSame(404, $this->get($path)->getStatusCode(), $path);
         }
         $r = $this->get('/goods/models/k-134');
         self::assertSame([301, 'https://' . $this->host . '/goods/models/k-134/'], [$r->getStatusCode(), $r->headers->get('Location')]);
+        // сторінка в нижньому регістрі, запит у верхньому — 301, як і в решти адрес рушія
+        self::assertSame('https://' . $this->host . '/rules/', $this->get('/RULES/')->headers->get('Location'));
         // крихти: усі предки
         $html = (string) $this->get('/goods/models/k-134/')->getContent();
         self::assertStringContainsString('href="/goods/"', $html);
@@ -134,11 +136,10 @@ final class PageDepthTest extends HttpKernelTestCase
     {
         $this->seedTree();
         $pages = [];
-        foreach ($this->em()->getRepository(ServicePage::class)->findAll() as $p) {
-            if ($p->getSite()?->getSlug() === "depth-{$this->s}") {
-                $pages[$p->path('en')] = $p;
-            }
+        foreach ($this->em()->createQuery('SELECT p FROM ' . ServicePage::class . ' p JOIN p.site s WHERE s.slug = :s')->setParameter('s', "depth-{$this->s}")->getResult() as $p) {
+            $pages[$p->path('en')] = $p;
         }
+        self::assertSame('Goods → Models → Model K-134', (string) $pages['goods/models/k-134'], 'підпис в адмінці сайту без української');
         $validator = static::getContainer()->get(ValidatorInterface::class);
         $new = fn (string $slug, ?ServicePage $parent): ServicePage => (new ServicePage())->setSite($pages['goods']->getSite())->setSlugUk($slug)->setTitleUk('T')->setTitleEn('T')->setParent($parent);
         $errors = static fn (ServicePage $p): array => array_map(static fn ($v): string => $v->getPropertyPath(), iterator_to_array($validator->validate($p)));

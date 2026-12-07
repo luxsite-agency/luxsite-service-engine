@@ -39,7 +39,7 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 #[AsDoctrineListener(event: Events::postFlush)]
 final class AutoRedirects
 {
-    /** @var array<int, array{0: object, 1: array{uk: string, ru: string, en: string}|null, 2: list<array{0: ServiceItem|ServicePage, 1: array{uk: string, ru: string, en: string}}>}> null — вставка */
+    /** @var array<int, array{0: object, 1: array{uk: string, ru: string, en: string}|null, 2: list<array{0: ServiceItem, 1: array{uk: string, ru: string, en: string}}>, 3: array<int, list<array<string, ?string>>>}> null — вставка */
     private array $changed = [];
 
     public function __construct(
@@ -57,7 +57,7 @@ final class AutoRedirects
         $uow = $em->getUnitOfWork();
         foreach ($uow->getScheduledEntityInsertions() as $entity) {
             if (self::supports($entity)) {
-                $this->changed[spl_object_id($entity)] ??= [$entity, null, []];
+                $this->changed[spl_object_id($entity)] ??= [$entity, null, [], []];
             }
         }
         foreach ($uow->getScheduledEntityUpdates() as $entity) {
@@ -74,6 +74,7 @@ final class AutoRedirects
             $old = ['uk' => $oldUk, 'ru' => \is_string($oldRu) && $oldRu !== '' ? $oldRu : $oldUk,
                 'en' => $entity instanceof ServicePost ? (string) $oldEn : (\is_string($oldEn) && $oldEn !== '' ? $oldEn : $oldUk)];
             $items = [];
+            $tails = [];
             if ($entity instanceof ServiceCategory && $this->catalogUrls->isNested()) {
                 // послуги категорії переїжджають разом з нею; їхні slug беремо як є (якщо змінюються в тому ж flush — своїм записом)
                 foreach ($em->getRepository(ServiceItem::class)->findBy(['category' => $entity]) as $item) {
@@ -81,12 +82,10 @@ final class AutoRedirects
                 }
             }
             if ($entity instanceof ServicePage) {
-                // дочірні сторінки переїжджають разом з батьком; їхні slug — як є
-                foreach ($entity->getChildren() as $child) {
-                    $items[] = [$child, ['uk' => $child->slug('uk'), 'ru' => $child->slug('ru'), 'en' => $child->slug('en')]];
-                }
+                // дочірні й онуки переїжджають разом з предком: тут — їхні слаги до flush, нові — у postFlush
+                $tails = $em->getRepository(ServicePage::class)->descendantSlugs($entity);
             }
-            $this->changed[spl_object_id($entity)] ??= [$entity, $old, $items];
+            $this->changed[spl_object_id($entity)] ??= [$entity, $old, $items, $tails];
         }
     }
 
@@ -99,7 +98,7 @@ final class AutoRedirects
         $this->changed = [];
         /** @var array<string, array{0: ServiceSite, 1: ServiceCity|null, 2: list<array{0: string, 1: string}>, 3: list<string>}> $batches */
         $batches = [];
-        foreach ($changed as [$entity, $old, $items]) {
+        foreach ($changed as [$entity, $old, $items, $tails]) {
             $site = self::siteOf($entity);
             $city = $entity instanceof ServiceDistrict ? $entity->getCity() : null;
             if ($site === null || ($entity instanceof ServiceDistrict && $city === null)) {
@@ -118,11 +117,16 @@ final class AutoRedirects
                     $batches[$key][2][] = [$oldPath, $new];
                 }
             }
-            if ($old !== null && $entity instanceof ServicePage) {
-                foreach ($items as [$child, $childSlugs]) {
-                    foreach ($this->siteLocales?->enabled($site) ?? ['uk', 'ru'] as $locale) {
-                        $new = $this->generate('sv_page', ['path' => $entity->slug($locale) . '/' . $child->slug($locale), '_locale' => $locale]);
-                        $oldPath = $this->generate('sv_page', ['path' => $old[$locale] . '/' . $childSlugs[$locale], '_locale' => $locale]);
+            if ($old !== null && $entity instanceof ServicePage && $tails !== []) {
+                $now = $args->getObjectManager()->getRepository(ServicePage::class)->descendantSlugs($entity);
+                foreach ($this->siteLocales?->enabled($site) ?? ['uk', 'ru'] as $locale) {
+                    $up = implode('', array_map(static fn (ServicePage $p): string => $p->slug($locale) . '/', $entity->getAncestors()));
+                    foreach ($tails as $id => $slugs) {
+                        if (!isset($now[$id])) {
+                            continue;
+                        }
+                        $new = $this->generate('sv_page', ['path' => $up . $entity->slug($locale) . '/' . self::tail($now[$id], $locale), '_locale' => $locale]);
+                        $oldPath = $this->generate('sv_page', ['path' => $up . $old[$locale] . '/' . self::tail($slugs, $locale), '_locale' => $locale]);
                         if ($new !== null && $oldPath !== null && $oldPath !== $new) {
                             $batches[$key][2][] = [$oldPath, $new];
                         }
@@ -171,6 +175,12 @@ final class AutoRedirects
         };
     }
 
+    /** @param list<array<string, ?string>> $slugs слаги нащадка від сторінки вниз; порожній ru/en = uk, як у ServicePage::slug() */
+    private static function tail(array $slugs, string $locale): string
+    {
+        return implode('/', array_map(static fn (array $s): string => ($s[$locale] ?? '') !== '' ? (string) $s[$locale] : (string) $s['uk'], $slugs));
+    }
+
     /** Шлях сторінки app.pages: /<слаг>/ або /<батько>/<слаг>/; без app.pages маршруту нема — правил теж. */
     private function pagePath(ServicePage $page, string $locale, string $slug): ?string
     {
@@ -179,7 +189,7 @@ final class AutoRedirects
         }
         $parent = $page->getParent();
 
-        return $this->generate('sv_page', ['path' => ($parent !== null ? $parent->slug($locale) . '/' : '') . $slug, '_locale' => $locale]);
+        return $this->generate('sv_page', ['path' => ($parent !== null ? $parent->path($locale) . '/' : '') . $slug, '_locale' => $locale]);
     }
 
     private function itemPath(ServiceItem $item, string $locale, string $categorySlug, string $slug): ?string

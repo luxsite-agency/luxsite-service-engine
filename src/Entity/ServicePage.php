@@ -13,6 +13,7 @@ use App\Repository\ServicePageRepository;
 use App\ServiceSite\ExtraFieldsTrait;
 use App\ServiceSite\LocalizedFieldsTrait;
 use App\Validator\CatalogNotBlank;
+use App\Validator\PageDepth;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
@@ -25,17 +26,23 @@ use Vich\UploaderBundle\Mapping\Attribute as Vich;
 
 /**
  * Довільна сторінка сайту (app.pages): вакансії, ліцензії, будь-який текст поза каталогом. Адреса — від кореня:
- * /<slug>/ або /<батько>/<slug>/ (один рівень вкладеності), ru — /ru/…, без префікса на кшталт /page/.
+ * /<slug>/, /<батько>/<slug>/ або /<дід>/<батько>/<slug>/ (MAX_DEPTH), ru — /ru/…, без префікса на кшталт /page/.
  * Спільна на всі міста бренду; «Не показувати в містах» — як у послуги, лише без 301 (там сторінка 404).
- * Слаги унікальні в межах сайту (як у послуг); збіг зі слагом категорії/послуги в корені й фіксованими розділами
+ * Слаг унікальний серед сторінок одного батька (у корені це тримають валідатор і app:site:slugs: NULL у ключі MySQL не
+ * порівнює); адреса чутлива до регістру (/zakon/AK/ — так, /zakon/ak/ — 404). Збіг зі слагом категорії/послуги в корені й фіксованими розділами
  * ловлять адмінка й app:site:slugs (App\ServiceSite\RootSlugs). Маршрут — App\Controller\Services\ServicePageController.
  */
 #[ORM\Entity(repositoryClass: ServicePageRepository::class)]
 #[ORM\Table(name: 'service_page')]
-#[ORM\UniqueConstraint(name: 'uniq_svc_page_site_slug_uk', columns: ['site_id', 'slug_uk'])]
-#[ORM\UniqueConstraint(name: 'uniq_svc_page_site_slug_en', columns: ['site_id', 'slug_en'])]
-#[UniqueEntity(fields: ['site', 'slugEn'], errorPath: 'slugEn', message: 'Слаг en уже використовується.')]
-#[ORM\UniqueConstraint(name: 'uniq_svc_page_site_slug_ru', columns: ['site_id', 'slug_ru'])]
+#[ORM\UniqueConstraint(name: 'uniq_svc_page_parent_slug_uk', columns: ['site_id', 'parent_id', 'slug_uk'])]
+#[ORM\Index(name: 'idx_svc_page_site_slug_uk', columns: ['site_id', 'slug_uk'])]
+#[ORM\UniqueConstraint(name: 'uniq_svc_page_parent_slug_en', columns: ['site_id', 'parent_id', 'slug_en'])]
+#[ORM\Index(name: 'idx_svc_page_site_slug_en', columns: ['site_id', 'slug_en'])]
+#[UniqueEntity(fields: ['site', 'parent', 'slugUk'], errorPath: 'slugUk', message: 'Під цим батьком уже є сторінка з таким слагом.', ignoreNull: false)]
+#[UniqueEntity(fields: ['site', 'parent', 'slugEn'], errorPath: 'slugEn', message: 'Слаг en уже використовується.', ignoreNull: 'slugEn')]
+#[PageDepth]
+#[ORM\UniqueConstraint(name: 'uniq_svc_page_parent_slug_ru', columns: ['site_id', 'parent_id', 'slug_ru'])]
+#[ORM\Index(name: 'idx_svc_page_site_slug_ru', columns: ['site_id', 'slug_ru'])]
 #[ORM\Index(columns: ['site_id', 'active', 'position'], name: 'idx_svc_page_site_active')]
 #[Vich\Uploadable]
 class ServicePage implements TimestampableInterface
@@ -44,8 +51,11 @@ class ServicePage implements TimestampableInterface
     use LocalizedFieldsTrait;
     use TimestampsTrait;
 
-    /** Слаг — сегмент адреси, як у маршруті (config/routes, sv_page) */
-    public const SLUG_PATTERN = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/';
+    /** Слаг — сегмент адреси, як у маршруті (config/routes, sv_page); великі літери — коди (штат, модель) зі старого сайту */
+    public const SLUG_PATTERN = '/^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/';
+
+    /** Найбільше сегментів в адресі сторінки */
+    public const MAX_DEPTH = 3;
 
     /**
      * Шаблон сторінки: page — текст; hub — текст і картки обраних послуг (items) з різних категорій; sitemap — текст і
@@ -63,7 +73,7 @@ class ServicePage implements TimestampableInterface
     private ?ServiceSite $site = null;
 
     /**
-     * Батьківська сторінка (/<батько>/<slug>/): лише сторінка верхнього рівня. Батька з дочірніми адмінка не видаляє
+     * Батьківська сторінка (/<батько>/<slug>/): не глибше MAX_DEPTH разом із дочірніми. Батька з дочірніми адмінка не видаляє
      * (інакше їхні адреси переїхали б у корінь). SET NULL у БД — для каскаду з сайту: InnoDB перевіряє RESTRICT
      * порядково, і видалення сайту зі сторінками падало б на порядку рядків.
      */
@@ -72,7 +82,7 @@ class ServicePage implements TimestampableInterface
     private ?ServicePage $parent = null;
 
     /** @var Collection<int, ServicePage> */
-    #[ORM\OneToMany(targetEntity: self::class, mappedBy: 'parent')]
+    #[ORM\OneToMany(targetEntity: self::class, mappedBy: 'parent', fetch: 'EXTRA_LAZY')]
     #[ORM\OrderBy(['position' => 'ASC', 'id' => 'ASC'])]
     private Collection $children;
 
@@ -92,16 +102,16 @@ class ServicePage implements TimestampableInterface
 
     #[ORM\Column(length: 160)]
     #[CatalogNotBlank(message: 'Слаг uk обовʼязковий.')]
-    #[Assert\Regex(pattern: self::SLUG_PATTERN, message: 'Слаг — лише латиниця в нижньому регістрі, цифри й дефіс (vakansii).')]
+    #[Assert\Regex(pattern: self::SLUG_PATTERN, message: 'Слаг — лише латиниця, цифри й дефіс (vakansii).')]
     private string $slugUk = '';
 
     #[ORM\Column(length: 160, nullable: true)]
-    #[Assert\Regex(pattern: '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', message: 'Слаг — лише латиниця в нижньому регістрі, цифри й дефіс.')]
+    #[Assert\Regex(pattern: self::SLUG_PATTERN, message: 'Слаг — лише латиниця, цифри й дефіс.')]
     #[Assert\Length(max: 160, maxMessage: 'Слаг — не довше {{ limit }} символів.')]
     private ?string $slugEn = null;
 
     #[ORM\Column(length: 160, nullable: true)]
-    #[Assert\Regex(pattern: self::SLUG_PATTERN, message: 'Слаг — лише латиниця в нижньому регістрі, цифри й дефіс (vakansii).')]
+    #[Assert\Regex(pattern: self::SLUG_PATTERN, message: 'Слаг — лише латиниця, цифри й дефіс (vakansii).')]
     private ?string $slugRu = null;
 
     #[ORM\Column(length: 255)]
@@ -226,7 +236,7 @@ class ServicePage implements TimestampableInterface
         }
     }
 
-    /** Один рівень вкладеності, батько — з того ж сайту і не сама сторінка */
+    /** Батько — з того ж сайту, не сама сторінка і не її нащадок; глибина — PageDepth */
     #[Assert\Callback]
     public function validateParent(ExecutionContextInterface $context): void
     {
@@ -241,13 +251,6 @@ class ServicePage implements TimestampableInterface
         }
         if ($this->site !== null && $parent->getSite() !== $this->site) {
             $context->buildViolation('Батьківська сторінка належить іншому сайту-бренду.')->atPath('parent')->addViolation();
-        }
-        if ($parent->getParent() !== null) {
-            $context->buildViolation('Батьком може бути лише сторінка верхнього рівня (адреса /<батько>/<слаг>/, глибше — ні).')
-                ->atPath('parent')->addViolation();
-        }
-        if (!$this->children->isEmpty()) {
-            $context->buildViolation('У цієї сторінки є дочірні — вона може бути лише верхнього рівня.')->atPath('parent')->addViolation();
         }
     }
 
@@ -343,10 +346,10 @@ class ServicePage implements TimestampableInterface
         return !$this->hiddenCities->contains($city) && ($this->parent === null || $this->parent->isAvailableIn($city));
     }
 
-    /** Активна сама і батько (дочірня сторінка вимкненого батька недосяжна) */
+    /** Активна сама й усі предки (дочірня сторінка вимкненого батька недосяжна) */
     public function isLive(): bool
     {
-        return $this->active && ($this->parent === null || $this->parent->isActive());
+        return $this->active && ($this->parent === null || $this->parent->isLive());
     }
 
     public function getSlugUk(): string
@@ -580,7 +583,7 @@ class ServicePage implements TimestampableInterface
     /** Чи йде сторінка в sitemap.xml і HTML-карту: сама і батько індексуються, позначка «у карті» */
     public function isIndexable(): bool
     {
-        return !$this->noindex && ($this->parent === null || !$this->parent->isNoindex());
+        return !$this->noindex && ($this->parent === null || $this->parent->isIndexable());
     }
 
     public function isMapped(): bool
@@ -692,15 +695,34 @@ class ServicePage implements TimestampableInterface
         return (string) $this->loc('slug', $locale);
     }
 
-    /** Шлях без слешів по краях для маршруту sv_page: «vakansii» або «vakansii/likar» */
+    /** Шлях без слешів по краях для маршруту sv_page: «vakansii», «vakansii/likar», «vakansii/kyiv/likar» */
     public function path(string $locale): string
     {
-        return $this->parent !== null ? $this->parent->slug($locale) . '/' . $this->slug($locale) : $this->slug($locale);
+        return $this->parent !== null ? $this->parent->path($locale) . '/' . $this->slug($locale) : $this->slug($locale);
+    }
+
+    /**
+     * Предки від кореня до батька (крихти).
+     *
+     * @return list<ServicePage>
+     */
+    public function getAncestors(): array
+    {
+        $out = [];
+        // межа — щоб зіпсовані дані (цикл у parent_id) не зациклили сторінку
+        for ($p = $this->parent; $p !== null && \count($out) < self::MAX_DEPTH; $p = $p->parent) {
+            array_unshift($out, $p);
+        }
+
+        return $out;
     }
 
     public function __toString(): string
     {
-        return $this->parent !== null ? $this->parent->getTitleUk() . ' → ' . $this->titleUk : $this->titleUk;
+        // сайт без української: заголовок en, щоб вибір батька в адмінці не був порожнім
+        $own = $this->titleUk !== '' ? $this->titleUk : ($this->titleEn ?? $this->slugUk);
+
+        return $this->parent !== null ? $this->parent . ' → ' . $own : $own;
     }
 
     public function getSlugEn(): ?string

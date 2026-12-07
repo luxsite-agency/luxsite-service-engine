@@ -268,20 +268,23 @@ final class RedirectManager
     public function recordMoves(ServiceSite $site, ?ServiceCity $city, iterable $moves): int
     {
         $pairs = [];
+        $live = [];
         foreach ($moves as [$old, $new]) {
             $old = RedirectPath::normalize($old);
-            $new = RedirectPath::normalize($new);
-            if ($old !== null && $new !== null && $old !== $new) {
-                $pairs[$old] = $new;
+            $source = RedirectPath::normalize($new);
+            // ціль — у регістрі адреси (сторінка /dylery/AK/), джерела — у нижньому
+            $target = RedirectPath::normalizeTarget($new);
+            if ($old !== null && $source !== null && $target !== null && $old !== $source) {
+                $pairs[$old] = $target;
+                $live[$source] = true;
             }
         }
         if ($pairs === []) {
             return 0;
         }
-        $live = array_flip(array_values($pairs));
 
         return $this->db->transactional(function () use ($site, $city, $pairs, $live): int {
-            $this->release($site, $city, array_keys($live));
+            $this->release($site, $city, array_map(strval(...), array_keys($live)));
             $written = 0;
             foreach ($pairs as $old => $new) {
                 if (isset($live[$old])) {

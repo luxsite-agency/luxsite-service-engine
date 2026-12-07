@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Services;
 
+use App\Entity\ServicePage;
 use App\Repository\ServiceItemRepository;
 use App\Repository\ServicePageRepository;
 use App\ServiceSite\HtmlSitemap;
@@ -19,8 +20,8 @@ use Symfony\Component\Routing\Attribute\Route;
 use Twig\Environment;
 
 /**
- * Сторінки app.pages (ServicePage) від кореня: /<slug>/ і /<батько>/<slug>/, ru — /ru/…, без префікса /page/.
- * Маршрут ловить будь-який шлях на один-два сегменти, але спрацьовує лише для наявної активної сторінки (умова
+ * Сторінки app.pages (ServicePage) від кореня: /<slug>/, /<батько>/<slug>/ і /<дід>/<батько>/<slug>/, ru — /ru/…, без префікса /page/.
+ * Маршрут ловить будь-який шлях на один-три сегменти, але спрацьовує лише для наявної активної сторінки (умова
  * root_slugs, App\ServiceSite\RootSlugs): інакше роутер іде далі — до каталогу (root/slug), legacy-301 чи 404.
  * Пріоритет 5: після фіксованих сторінок (10), перед каталогом (0). З app.pages: false умова завжди хибна.
  * Шаблон сторінки (ServicePage::template): page — текст; hub — ще й картки обраних послуг (hubItems, порядок каталогу,
@@ -43,7 +44,7 @@ final class ServicePageController extends AbstractController
     #[Route(
         path: ['uk' => '/{path}/', 'ru' => '/ru/{path}/'],
         name: 'sv_page',
-        requirements: ['path' => '(?!ru/)[a-z0-9-]+(?:/[a-z0-9-]+)?'],
+        requirements: ['path' => '(?!ru/)[A-Za-z0-9-]+(?:/[A-Za-z0-9-]+){0,2}'],
         priority: 5,
         condition: "request.attributes.has('service_city') and service('root_slugs').matches('page', request, params)",
     )]
@@ -82,7 +83,7 @@ final class ServicePageController extends AbstractController
             'city' => $city,
             'page' => $page,
             'pageForm' => $pageForm,
-            'children' => $page->getParent() === null ? $this->container->get(\App\ServiceSite\SiteLocales::class)->only($this->pages->findLiveChildren($page, $city), $locale) : [],
+            'children' => \count($page->getAncestors()) < ServicePage::MAX_DEPTH - 1 ? $this->container->get(\App\ServiceSite\SiteLocales::class)->only($this->pages->findLiveChildren($page, $city), $locale) : [],
             'hubItems' => $hubItems,
             'htmlSitemap' => $page->templateKind() === 'sitemap' ? $this->htmlSitemap->build($site, $city, $locale) : null,
             'pageNoindex' => $noindex,
