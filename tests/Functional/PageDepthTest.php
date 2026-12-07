@@ -70,6 +70,58 @@ final class PageDepthTest extends HttpKernelTestCase
         self::assertStringContainsString('href="/goods/models/"', $html);
     }
 
+    /** template: folder — сегмент адреси без сторінки: сам 404 і поза картами, дочірні живуть */
+    public function testFolderGivesPathButNoPage(): void
+    {
+        self::assertSame(0, $this->seed(<<<'YAML'
+            pages:
+              - {slug: goods, title_en: Goods}
+              - {slug: models, parent: goods, title_en: Models, template: folder, footer: true}
+              - {slug: k-134, parent: goods/models, title_en: Model K-134}
+              - {slug: map, title_en: Site map, template: sitemap}
+            YAML, $out), $out);
+
+        self::assertSame(404, $this->get('/goods/models/')->getStatusCode());
+        $r = $this->get('/goods/models/k-134/');
+        self::assertSame(200, $r->getStatusCode());
+        $html = (string) $r->getContent();
+        self::assertStringContainsString('href="/goods/"', $html);
+        self::assertStringNotContainsString('/goods/models/"', $html, 'ні крихти, ні футер, ні JSON-LD не ведуть на розділ без сторінки');
+        self::assertStringNotContainsString('/goods/models/"', (string) $this->get('/goods/')->getContent(), 'список дочірніх');
+
+        $xml = (string) $this->get('/sitemap.xml')->getContent();
+        self::assertStringContainsString('/goods/models/k-134/</loc>', $xml);
+        self::assertStringNotContainsString('/goods/models/</loc>', $xml);
+
+        $map = (string) $this->get('/map/')->getContent();
+        self::assertStringContainsString('href="/goods/models/k-134/"', $map, 'гілка розділу лишається в HTML-карті');
+        self::assertStringNotContainsString('href="/goods/models/"', $map);
+    }
+
+    /**
+     * InnoDB бере для ключа site_id будь-який індекс, що починається з site_id (який саме — може змінитися після рестарту
+     * MySQL). Якщо в ньому є parent_id, каскад «сайт → сторінки → parent_id = NULL» падає з 1452 і сайт не видаляється.
+     */
+    public function testNoSiteIndexContainsParent(): void
+    {
+        $columns = [];
+        foreach ($this->em()->getConnection()->fetchAllAssociative('SELECT INDEX_NAME AS i, COLUMN_NAME AS c FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY INDEX_NAME, SEQ_IN_INDEX', ['service_page']) as $r) {
+            $columns[$r['i']][] = $r['c'];
+        }
+        self::assertSame(['parent_id', 'site_id', 'slug_uk'], $columns['uniq_svc_page_parent_slug_uk']);
+        self::assertSame([], array_keys(array_filter($columns, static fn (array $c): bool => $c[0] === 'site_id' && \in_array('parent_id', $c, true))));
+    }
+
+    public function testDeletingSiteRemovesPageTree(): void
+    {
+        $this->seedTree();
+        $db = $this->em()->getConnection();
+        $id = (int) $db->fetchOne('SELECT id FROM service_site WHERE slug = ?', ["depth-{$this->s}"]);
+        self::assertSame(7, (int) $db->fetchOne('SELECT COUNT(*) FROM service_page WHERE site_id = ?', [$id]));
+        $db->executeStatement('DELETE FROM service_site WHERE id = ?', [$id]);
+        self::assertSame(0, (int) $db->fetchOne('SELECT COUNT(*) FROM service_page WHERE site_id = ?', [$id]));
+    }
+
     public function testIndexHtmlRedirectsToPage(): void
     {
         $this->seedTree();

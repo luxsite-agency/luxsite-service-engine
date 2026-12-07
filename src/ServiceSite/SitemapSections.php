@@ -141,7 +141,7 @@ final class SitemapSections
     private function query(string $name, ServiceSite $site, ServiceCity $city, string $select): array
     {
         $section = $this->sections[$name];
-        $where = ['p.site_id = :site', 'p.in_sitemap = 1'];
+        $where = ['p.site_id = :site', 'p.in_sitemap = 1', "p.template <> 'folder'"];
         $params = ['site' => $site->getId(), 'city' => $city->getId()];
         foreach (['p', 'p1', 'p2'] as $a) {
             $live = "$a.active = 1 AND $a.noindex = 0 AND NOT EXISTS (SELECT 1 FROM service_page_hidden_city h WHERE h.service_page_id = $a.id AND h.service_city_id = :city)";

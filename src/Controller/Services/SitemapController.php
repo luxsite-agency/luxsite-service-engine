@@ -193,8 +193,8 @@ final class SitemapController extends AbstractController
         // сторінки app.pages, видимі в цьому місті (своя карта на кожен хост, як у послуг)
         if ($this->getParameter('app.pages')) {
             foreach ($this->pages->findLiveBySite($site, $city) as $page) {
-                // noindex (своя чи батька) і «не в карті» — поза картою
-                if (!$page->isMapped()) {
+                // noindex (своя чи батька), «не в карті» і розділ без сторінки (folder) — поза картою
+                if (!$page->isMapped() || !$page->hasOwnPage()) {
                     continue;
                 }
                 $add('sv_page', static fn (string $l): array => ['path' => $page->path($l)], $page->getUpdatedAt(), $page);

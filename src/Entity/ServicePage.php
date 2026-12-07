@@ -34,17 +34,17 @@ use Vich\UploaderBundle\Mapping\Attribute as Vich;
  */
 #[ORM\Entity(repositoryClass: ServicePageRepository::class)]
 #[ORM\Table(name: 'service_page')]
-#[ORM\UniqueConstraint(name: 'uniq_svc_page_parent_slug_uk', columns: ['site_id', 'parent_id', 'slug_uk'])]
+#[ORM\UniqueConstraint(name: 'uniq_svc_page_parent_slug_uk', columns: ['parent_id', 'site_id', 'slug_uk'])]
 #[ORM\Index(name: 'idx_svc_page_site_slug_uk', columns: ['site_id', 'slug_uk'])]
-#[ORM\UniqueConstraint(name: 'uniq_svc_page_parent_slug_en', columns: ['site_id', 'parent_id', 'slug_en'])]
+#[ORM\UniqueConstraint(name: 'uniq_svc_page_parent_slug_en', columns: ['parent_id', 'site_id', 'slug_en'])]
 #[ORM\Index(name: 'idx_svc_page_site_slug_en', columns: ['site_id', 'slug_en'])]
 #[UniqueEntity(fields: ['site', 'parent', 'slugUk'], errorPath: 'slugUk', message: 'Під цим батьком уже є сторінка з таким слагом.', ignoreNull: false)]
 #[UniqueEntity(fields: ['site', 'parent', 'slugEn'], errorPath: 'slugEn', message: 'Слаг en уже використовується.', ignoreNull: 'slugEn')]
-#[ORM\UniqueConstraint(name: 'uniq_svc_page_parent_slug_es', columns: ['site_id', 'parent_id', 'slug_es'])]
+#[ORM\UniqueConstraint(name: 'uniq_svc_page_parent_slug_es', columns: ['parent_id', 'site_id', 'slug_es'])]
 #[ORM\Index(name: 'idx_svc_page_site_slug_es', columns: ['site_id', 'slug_es'])]
 #[UniqueEntity(fields: ['site', 'parent', 'slugEs'], errorPath: 'slugEs', message: 'Слаг es уже використовується.', ignoreNull: 'slugEs')]
 #[PageDepth]
-#[ORM\UniqueConstraint(name: 'uniq_svc_page_parent_slug_ru', columns: ['site_id', 'parent_id', 'slug_ru'])]
+#[ORM\UniqueConstraint(name: 'uniq_svc_page_parent_slug_ru', columns: ['parent_id', 'site_id', 'slug_ru'])]
 #[ORM\Index(name: 'idx_svc_page_site_slug_ru', columns: ['site_id', 'slug_ru'])]
 #[ORM\Index(columns: ['site_id', 'active', 'position'], name: 'idx_svc_page_site_active')]
 #[Vich\Uploadable]
@@ -63,9 +63,10 @@ class ServicePage implements TimestampableInterface
     /**
      * Шаблон сторінки: page — текст; hub — текст і картки обраних послуг (items) з різних категорій; sitemap — текст і
      * автоматична HTML-карта сайту; form:<ключ> — текст і форма services/page/form/<ключ>.html.twig (пак або рушій);
-     * view:<ключ> — уся сторінка за шаблоном паку services/page/view/<ключ>.html.twig (калькулятор, свій JS), нема файлу — page.
+     * view:<ключ> — уся сторінка за шаблоном паку services/page/view/<ключ>.html.twig (калькулятор, свій JS), нема файлу — page;
+     * folder — розділ без власної сторінки: сегмент адреси дочірніх, сам віддає 404 і не має посилань (hasOwnPage).
      */
-    public const TEMPLATE_PATTERN = '/^(?:page|hub|sitemap|form:[a-z0-9_-]+|view:[a-z0-9_-]+)$/';
+    public const TEMPLATE_PATTERN = '/^(?:page|hub|sitemap|folder|form:[a-z0-9_-]+|view:[a-z0-9_-]+)$/';
 
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -200,7 +201,7 @@ class ServicePage implements TimestampableInterface
 
     /** Ключ шаблону (TEMPLATE_PATTERN) */
     #[ORM\Column(length: 64, options: ['default' => 'page'])]
-    #[Assert\Regex(pattern: self::TEMPLATE_PATTERN, message: 'Шаблон: page, hub, sitemap, form:<ключ> або view:<ключ> (латиниця, цифри, - і _).')]
+    #[Assert\Regex(pattern: self::TEMPLATE_PATTERN, message: 'Шаблон: page, hub, sitemap, folder, form:<ключ> або view:<ключ> (латиниця, цифри, - і _).')]
     private string $template = 'page';
 
     /** Поза індексом: noindex, follow + X-Robots-Tag, без sitemap.xml і HTML-карти */
@@ -571,7 +572,7 @@ class ServicePage implements TimestampableInterface
         return $this;
     }
 
-    /** Вид шаблону без ключа: page|hub|sitemap|form|view */
+    /** Вид шаблону без ключа: page|hub|sitemap|folder|form|view */
     public function templateKind(): string
     {
         return preg_match('/^(form|view):/', $this->template, $m) === 1 ? $m[1] : $this->template;
@@ -582,6 +583,12 @@ class ServicePage implements TimestampableInterface
     {
         // лише за шаблоном ключа — навіть якщо значення потрапило в БД повз валідацію, шлях до шаблону не вийде за view/
         return preg_match('/^view:([a-z0-9_-]+)$/', $this->template, $m) === 1 ? $m[1] : null;
+    }
+
+    /** false — розділ без власної сторінки (template folder): дочірні є, своєї адреси нема */
+    public function hasOwnPage(): bool
+    {
+        return $this->template !== 'folder';
     }
 
     /** Ключ форми для form:<ключ>, інакше null */
