@@ -59,9 +59,10 @@ class ServicePage implements TimestampableInterface
 
     /**
      * Шаблон сторінки: page — текст; hub — текст і картки обраних послуг (items) з різних категорій; sitemap — текст і
-     * автоматична HTML-карта сайту; form:<ключ> — текст і форма services/page/form/<ключ>.html.twig (пак або рушій).
+     * автоматична HTML-карта сайту; form:<ключ> — текст і форма services/page/form/<ключ>.html.twig (пак або рушій);
+     * folder — розділ без власної сторінки: сегмент адреси дочірніх, сам віддає 404 і не має посилань (hasOwnPage).
      */
-    public const TEMPLATE_PATTERN = '/^(?:page|hub|sitemap|form:[a-z0-9_-]+)$/';
+    public const TEMPLATE_PATTERN = '/^(?:page|hub|sitemap|folder|form:[a-z0-9_-]+)$/';
 
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -173,7 +174,7 @@ class ServicePage implements TimestampableInterface
 
     /** Ключ шаблону (TEMPLATE_PATTERN) */
     #[ORM\Column(length: 64, options: ['default' => 'page'])]
-    #[Assert\Regex(pattern: self::TEMPLATE_PATTERN, message: 'Шаблон: page, hub, sitemap або form:<ключ> (латиниця, цифри, - і _).')]
+    #[Assert\Regex(pattern: self::TEMPLATE_PATTERN, message: 'Шаблон: page, hub, sitemap, folder або form:<ключ> (латиниця, цифри, - і _).')]
     private string $template = 'page';
 
     /** Поза індексом: noindex, follow + X-Robots-Tag, без sitemap.xml і HTML-карти */
@@ -544,10 +545,16 @@ class ServicePage implements TimestampableInterface
         return $this;
     }
 
-    /** Вид шаблону без ключа форми: page|hub|sitemap|form */
+    /** Вид шаблону без ключа форми: page|hub|sitemap|folder|form */
     public function templateKind(): string
     {
         return str_starts_with($this->template, 'form:') ? 'form' : $this->template;
+    }
+
+    /** false — розділ без власної сторінки (template folder): дочірні є, своєї адреси нема */
+    public function hasOwnPage(): bool
+    {
+        return $this->template !== 'folder';
     }
 
     /** Ключ форми для form:<ключ>, інакше null */

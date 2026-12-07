@@ -59,7 +59,7 @@ class ServicePageRepository extends ServiceEntityRepository
         /** @var list<ServicePage> $candidates */
         $candidates = $qb->getQuery()->getResult();
         foreach ($candidates as $page) {
-            if ($page->isLive() && $page->path($locale) === implode('/', $segments)) {
+            if ($page->hasOwnPage() && $page->isLive() && $page->path($locale) === implode('/', $segments)) {
                 return $page;
             }
         }
@@ -78,6 +78,7 @@ class ServicePageRepository extends ServiceEntityRepository
             ->select($this->partial('p'))
             ->where('p.parent = :parent')->setParameter('parent', $parent)
             ->andWhere('p.active = true')
+            ->andWhere("p.template <> 'folder'")
             ->andWhere(':city NOT MEMBER OF p.hiddenCities')->setParameter('city', $city)
             ->orderBy('p.position', 'ASC')
             ->addOrderBy('p.id', 'ASC')
@@ -104,7 +105,7 @@ class ServicePageRepository extends ServiceEntityRepository
      */
     public function findLiveInFooter(ServiceSite $site, ServiceCity $city): array
     {
-        return $this->liveQuery($site, $city)->andWhere('p.inFooter = true')->getQuery()->getResult();
+        return $this->liveQuery($site, $city)->andWhere("p.inFooter = true AND p.template <> 'folder'")->getQuery()->getResult();
     }
 
     /** Рівнів під сторінкою: 0 — дочірніх нема, 1 — є дочірні, 2 — є й онуки */

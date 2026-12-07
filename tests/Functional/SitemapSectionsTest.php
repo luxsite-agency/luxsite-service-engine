@@ -43,6 +43,7 @@ final class SitemapSectionsTest extends HttpKernelTestCase
               - {slug: off, title_en: 'Off', active: false}
               - {slug: goods, title_en: Goods, updated: 2026-03-01}
               - {slug: models, parent: goods, title_en: Models, updated: 2026-03-02}
+              - {slug: attic, parent: goods, title_en: Attic, template: folder}
               - slug: k-134
                 parent: goods/models
                 title_en: K-134

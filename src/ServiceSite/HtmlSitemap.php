@@ -87,7 +87,7 @@ final class HtmlSitemap
             $branch = function (int $parent) use (&$branch, $byParent, $locale): array {
                 return array_map(fn (ServicePage $p): array => [
                     'title' => (string) $p->loc('title', $locale),
-                    'url' => $this->path('sv_page', ['path' => $p->path($locale)], $locale),
+                    'url' => $p->hasOwnPage() ? $this->path('sv_page', ['path' => $p->path($locale)], $locale) : null,
                     'children' => $branch((int) $p->getId()),
                 ], $byParent[$parent] ?? []);
             };
