@@ -49,5 +49,45 @@ class ValidatePackSymlinks(unittest.TestCase):
                     shutil.copy(ROOT / "tests/site/pack-demo" / rel, p)
 
 
+class ValidatePackSize(ValidatePackSymlinks):
+    """Межа розміру паку: типово 30 МБ, site.yaml max_mb — інша (довідник на десятки тисяч сторінок зі своєю статикою)."""
+
+    test_clean_pack_passes = None
+    test_symlink_anywhere_is_refused_without_reading_target = None
+
+    def fill(self, mb):
+        for i in range(mb // 4):
+            p = self.pack / f"themes/demo/big-{i}.webp"
+            with open(p, "wb") as f:
+                f.truncate(4 * 1024 * 1024)
+
+    def set_limit(self, value):
+        with open(self.pack / "site.yaml", "a", encoding="utf-8") as f:
+            f.write(f"\nmax_mb: {value}\n")
+
+    def test_default_limit_refuses_and_names_the_key(self):
+        self.fill(36)
+        r = self.validate()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("пак більше 30 МБ", r.stdout + r.stderr)
+        self.assertIn("max_mb", r.stdout + r.stderr)
+
+    def test_own_limit_is_applied(self):
+        self.set_limit(40)
+        self.fill(36)
+        r = self.validate()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.fill(44)
+        r = self.validate()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("пак більше 40 МБ", r.stdout + r.stderr)
+
+    def test_bad_limit_is_refused(self):
+        self.set_limit(5000)
+        r = self.validate()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("max_mb", r.stdout + r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
