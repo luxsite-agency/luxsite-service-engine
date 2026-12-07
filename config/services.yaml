@@ -131,6 +131,10 @@ parameters:
     # прибирається сама (приблизно раз на 100 нових адрес) і командою app:seo:not-found:prune (cron).
     app.seo_not_found_limit: 10000
     app.seo_not_found_days: 90
+    # Карти розділів сайту-довідника на сторінках app.pages: /sitemap.xml — індекс, /sitemap-<розділ>.xml — сторінки розділу
+    # (App\ServiceSite\SitemapSections): { knowledge: {}, goods: { under: [goods] }, images: { image: img, caption: img_caption } }.
+    # {} — одна карта на все, як була.
+    app.sitemap_sections: {}
     # Гігієна URL на хостах сайту (App\ServiceSite\LegacyUrls; пак перекриває лише потрібні ключі):
     #   trailing_slash — 301 на адресу зі слешем (крім файлів із розширенням і skip_prefixes);
     #   strip_query — на сторінках за strip_query_paths зрізати зайві параметри (?task=no), лишивши трекінг keep_query.
