@@ -10,13 +10,13 @@ namespace App\Tests\Support;
 use App\Kernel;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
-/** app.fixed_pages: розділ /services/ вимкнено (404), /districts/ — 301 на адресу */
+/** app.fixed_pages: розділ /services/ вимкнено (404), /districts/ — 301 на адресу, блог і сторінку подяки вимкнено */
 final class SectionsOffKernel extends Kernel
 {
     protected function configureContainer(ContainerConfigurator $container): void
     {
         parent::configureContainer($container);
-        $container->parameters()->set('app.fixed_pages', ['services' => false, 'districts' => '/areas/']);
+        $container->parameters()->set('app.fixed_pages', ['services' => false, 'districts' => '/areas/', 'blog' => false, 'thanks' => false]);
     }
 
     public function getCacheDir(): string

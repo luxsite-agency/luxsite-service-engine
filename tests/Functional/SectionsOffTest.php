@@ -20,6 +20,24 @@ final class SectionsOffTest extends SeoTestCase
         return SectionsOffKernel::class;
     }
 
+    public function testBlogAndThanksAre404(): void
+    {
+        foreach (['/blog/', '/blog/page/2/', '/blog/page/1/', '/blog/anything/', '/thank-you/', '/ru/blog/', '/ru/thank-you/'] as $path) {
+            self::assertSame(404, $this->http('GET', 'https://' . $this->apex . $path)->getStatusCode(), $path);
+        }
+        self::assertStringNotContainsString('/blog/', (string) $this->http('GET', 'https://' . $this->apex . '/sitemap.xml')->getContent());
+        self::assertSame([], static::getContainer()->get(\App\ServiceSite\HtmlSitemap::class)->build($this->site(), $this->city($this->apexCityId), 'uk')['posts']);
+    }
+
+    /** Файл, якого нема, — одразу 404, а не 301 на «сторінку» зі слешем */
+    public function testMissingManifestIs404WithoutSlashRedirect(): void
+    {
+        foreach (['/site.webmanifest', '/nema.jpg'] as $path) {
+            self::assertSame(404, $this->http('GET', 'https://' . $this->apex . $path)->getStatusCode(), $path);
+        }
+        self::assertSame(301, $this->http('GET', 'https://' . $this->apex . '/contacts')->getStatusCode());
+    }
+
     public function testServicesIndexIs404AndDistrictsRedirectsWithoutLinks(): void
     {
         foreach (['', '/ru'] as $prefix) {

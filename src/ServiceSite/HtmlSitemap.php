@@ -96,7 +96,7 @@ final class HtmlSitemap
 
         $posts = [];
         $apex = $this->cities->findActiveApex($site);
-        if ($apex === null || $apex->getId() === $city->getId()) {
+        if (($this->fixedPages?->enabled('blog') ?? true) && ($apex === null || $apex->getId() === $city->getId())) {
             foreach ($this->posts->findPublishedBySite($site, 500, $locale) as $post) {
                 $posts[] = ['title' => (string) $post->loc('title', $locale), 'url' => $this->path('sv_blog_post', ['slug' => $post->slug($locale)], $locale)];
             }

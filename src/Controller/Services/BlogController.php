@@ -26,6 +26,7 @@ final class BlogController extends AbstractController
     public function __construct(
         private readonly ServicePostRepository $posts,
         private readonly ServiceCityRepository $cities,
+        private readonly \App\ServiceSite\FixedPages $fixedPages,
     ) {
     }
 
@@ -37,6 +38,10 @@ final class BlogController extends AbstractController
     )]
     public function index(Request $request): Response
     {
+        if (($off = $this->whenOff()) !== null) {
+            return $off;
+        }
+
         return $this->list($request, 1);
     }
 
@@ -53,11 +58,25 @@ final class BlogController extends AbstractController
     )]
     public function page(Request $request, int $page): Response
     {
+        if (($off = $this->whenOff()) !== null) {
+            return $off;
+        }
         if ($page === 1) {
             return $this->redirectToRoute('sv_blog', ['_locale' => $request->getLocale()], 301);
         }
 
         return $this->list($request, $page);
+    }
+
+    /** app.fixed_pages.blog: false — 404, адреса — 301; null — блог увімкнено */
+    private function whenOff(): ?Response
+    {
+        if ($this->fixedPages->enabled('blog')) {
+            return null;
+        }
+        $target = $this->fixedPages->path('blog') ?? throw $this->createNotFoundException();
+
+        return $this->redirect(\App\ServiceSite\Redirect\RedirectPath::encode($target), 301);
     }
 
     private function list(Request $request, int $page): Response
@@ -105,6 +124,9 @@ final class BlogController extends AbstractController
     public function show(Request $request, string $slug): Response
     {
         $site = $this->serviceSite($request);
+        if (($off = $this->whenOff()) !== null) {
+            return $off;
+        }
         $post = $this->posts->findOnePublishedBySlug($site, $slug, $request->getLocale())
             ?? throw $this->createNotFoundException('Пост не знайдено.');
 
