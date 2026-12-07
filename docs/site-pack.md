@@ -15,7 +15,7 @@
 
 ```
 site-<key>/
-├── site.yaml                       # format, key, name, locales, domains, engine — без сервера/статусу (це реєстр)
+├── site.yaml                       # format, key, name, locales, domains, engine — без сервера/статусу (це реєстр); max_mb — межа розміру паку, типово 30
 ├── config/parameters.yaml          # → config/site/parameters.local.yaml рушія (без секретів)
 ├── themes/<key>/                   # → public/themes/<key>/ рушія: лого, фавікони, хіро, og, theme.css
 ├── translations/servicesite.*.yaml # → translations/site/ рушія: бренд-тексти, що перекривають дефолти
