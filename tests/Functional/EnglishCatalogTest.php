@@ -174,7 +174,7 @@ final class EnglishCatalogTest extends SeoTestCase
         $url = 'https://' . $this->adminHost . '/admin/service-page/new';
         $html = (string) $this->http('GET', $url)->getContent();
         $fields = array_replace(self::formFields($html, 'ServicePage'), [
-            'ServicePage[site]' => (string) $this->siteId, 'ServicePage[parent]' => '',
+            'ServicePage[site]' => (string) $this->siteId, 'ServicePage[parent][autocomplete]' => '',
             'ServicePage[titleUk]' => '', 'ServicePage[slugUk]' => '',
             'ServicePage[titleEn]' => 'English only', 'ServicePage[slugEn]' => 'contacts',
         ]);

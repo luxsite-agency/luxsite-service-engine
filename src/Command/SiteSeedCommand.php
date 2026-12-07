@@ -53,7 +53,9 @@ use Vich\UploaderBundle\Storage\StorageInterface;
  *            position?, footer?: bool, active?: bool, hidden_cities?: [slug],
  *            extra?: {<ключ app.custom_fields.page>: значення | {uk?, ru?, en?}},
  *            cover?: файл | {file, alt?}, gallery?: [{file, caption? (= caption_uk), caption_ru?, caption_en?, position?}]}]
- *     — сторінки app.pages (/slug/, /parent/slug/).
+ *     — сторінки app.pages (/slug/, /parent/slug/, /a/b/slug/); parent — шлях (a/b) або слаг, якщо сторінка з ним одна.
+ *   pages_files: [файл.jsonl | файл.jsonl.gz] — ті самі сторінки по JSON-об'єкту на рядок (тисячі сторінок, порціями): parent —
+ *     повний шлях, батько раніше за дочірню; помилка в будь-якому рядку зупиняє seed до першого запису.
  *     extra: скаляр пишеться мовами розгортання (app.locales без ru: ru бере uk), мапа — як є; ключі, яких у файлі нема,
  *     лишаються (внесене в адмінці), null чи порожній рядок прибирає ключ.
  *     cover/gallery: файл — шлях відносно теки seed.yaml (або кореня паку, коли seed лежить у content/), не поза паком;
@@ -72,6 +74,9 @@ final class SiteSeedCommand
     /** JPG/PNG/WebP до 10 МБ — ті самі межі, що у формі адмінки (Assert\Image сутностей) */
     private const array IMAGE_TYPES = [\IMAGETYPE_JPEG, \IMAGETYPE_PNG, \IMAGETYPE_WEBP];
     private const int IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+
+    /** Сторінок за один flush у pages_files */
+    private const int PAGE_BATCH = 200;
 
     /** Тека seed.yaml: від неї шляхи файлів обкладинки й галереї */
     private string $baseDir = '';
@@ -118,6 +123,12 @@ final class SiteSeedCommand
                 $this->packFile((string) (\is_array($row) ? ($row['file'] ?? '') : $row), 'gallery', $slug);
             }
         }
+        // адреси сторінок (батьки, глибина) і рядки файлів pages_files — теж до першого запису
+        $known = $this->em->getRepository(ServiceSite::class)->findOneBy(['slug' => $data['site']['slug']]);
+        $dbPaths = $known !== null ? $this->em->getRepository(ServicePage::class)->idsByUkPath($known) : [];
+        $pagePaths = $this->pagePaths($data['pages'] ?? [], $dbPaths);
+        $files = array_map(fn ($rel): string => $this->packPath((string) $rel) ?? throw new \RuntimeException(sprintf('pages_files: нема файлу «%s»: шлях відносно %s, у межах паку.', (string) $rel, $this->baseDir)), (array) ($data['pages_files'] ?? []));
+        $this->checkPageFiles($files, $dbPaths + array_flip($pagePaths));
         $site = $this->site($data['site']);
         $cities = [];
         foreach ($data['cities'] ?? [] as $c) {
@@ -153,36 +164,16 @@ final class SiteSeedCommand
         foreach ($data['posts'] ?? [] as $p) {
             $this->post($site, $p);
         }
-        // сторінки: спершу всі (батько може йти в файлі після дочірньої), потім зв'язки з батьками
-        $pages = [];
-        foreach ($data['pages'] ?? [] as $i => $p) {
-            $pages[$p['slug']] = $this->page($site, $p, $i, $cities);
-        }
-        foreach ($data['pages'] ?? [] as $p) {
-            $parent = null;
-            if (!empty($p['parent'])) {
-                $parent = $pages[$p['parent']] ?? $this->em->getRepository(ServicePage::class)->findOneBy(['site' => $site, 'slugUk' => $p['parent']])
-                    ?? throw new \RuntimeException('pages: нема батьківської сторінки ' . $p['parent']);
-            }
-            $pages[$p['slug']]->setParent($parent);
-            // послуги хаба: з цього ж файлу або вже наявні; список у файлі замінює попередній
-            if (\array_key_exists('items', $p)) {
-                $page = $pages[$p['slug']];
-                foreach ($page->getItems()->toArray() as $old) {
-                    $page->removeItem($old);
-                }
-                foreach ((array) $p['items'] as $slug) {
-                    $page->addItem($items[$slug] ?? $this->em->getRepository(ServiceItem::class)->findOneBy(['site' => $site, 'slugUk' => $slug])
-                        ?? throw new \RuntimeException('pages: нема послуги ' . $slug . ' (сторінка ' . $p['slug'] . ')'));
-                }
-            }
-        }
+        $this->pages($site, $data['pages'] ?? [], $pagePaths, $dbPaths, $cities, $items);
 
         if ($dryRun) {
             $this->em->clear();
             $io->note('dry-run: нічого не записано');
         } else {
             $this->em->flush();
+        }
+        if ($files !== []) {
+            $this->pagesFromFiles($data['site']['slug'], $files);
         }
         $rows = [];
         foreach ($this->report as $k => $n) {
@@ -398,12 +389,237 @@ final class SiteSeedCommand
     }
 
     /**
+     * Повні адреси (uk-слаги) сторінок `pages:`. `parent` — шлях («goods/models») або слаг, якщо сторінка з ним одна.
+     * Батько може йти в файлі після дочірньої.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @param array<string, int>               $dbPaths
+     *
+     * @return array<int, string>
+     */
+    private function pagePaths(array $rows, array $dbPaths): array
+    {
+        $bySlug = [];
+        foreach ($rows as $i => $p) {
+            $bySlug[(string) ($p['slug'] ?? '')][] = $i;
+        }
+        $paths = [];
+        $open = [];
+        $pathOf = function (int $i) use (&$pathOf, &$paths, &$open, $rows, $bySlug, $dbPaths): string {
+            if (isset($paths[$i])) {
+                return $paths[$i];
+            }
+            $slug = (string) ($rows[$i]['slug'] ?? '');
+            $ref = trim((string) ($rows[$i]['parent'] ?? ''), '/');
+            if ($ref === '') {
+                return $paths[$i] = $slug;
+            }
+            if (isset($open[$i])) {
+                throw new \RuntimeException(sprintf('pages: цикл у батьках сторінки %s.', $slug));
+            }
+            $open[$i] = true;
+            $found = null;
+            $same = $bySlug[basename($ref)] ?? [];
+            foreach ($same as $j) {
+                if ($j !== $i && !isset($open[$j]) && $pathOf($j) === $ref) {
+                    $found = $ref;
+                }
+            }
+            if ($found === null && isset($dbPaths[$ref])) {
+                $found = $ref;
+            }
+            if ($found === null && !str_contains($ref, '/')) {
+                $inDb = array_values(array_filter(array_keys($dbPaths), static fn (int|string $p): bool => basename((string) $p) === $ref));
+                $found = match (true) {
+                    \count($same) === 1 => $pathOf($same[0]),
+                    $same === [] && \count($inDb) === 1 => (string) $inDb[0],
+                    default => null,
+                };
+            }
+            unset($open[$i]);
+            if ($found === null) {
+                throw new \RuntimeException(sprintf('pages: нема батьківської сторінки %s (сторінка %s)', $ref, $slug));
+            }
+
+            return $paths[$i] = $this->childPath($found, $slug);
+        };
+        foreach (array_keys($rows) as $i) {
+            $pathOf($i);
+        }
+        ksort($paths);
+
+        return $paths;
+    }
+
+    private function childPath(string $parent, string $slug): string
+    {
+        $path = $parent === '' ? $slug : $parent . '/' . $slug;
+        if (substr_count($path, '/') >= ServicePage::MAX_DEPTH) {
+            throw new \RuntimeException(sprintf("pages: задовга адреса (до %d сегментів):\n%s", ServicePage::MAX_DEPTH, $path));
+        }
+
+        return $path;
+    }
+
+    /**
+     * Сторінки `pages:`. Збіг — за адресою; нема такої адреси, а сторінка з цим слагом на сайті й у файлі одна — це вона ж
+     * під іншим батьком (переносимо, а не дублюємо).
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @param array<int, string>               $paths
+     * @param array<string, int>               $dbPaths
+     * @param array<string, ServiceCity>       $cities
+     * @param array<string, ServiceItem>       $items
+     */
+    private function pages(ServiceSite $site, array $rows, array $paths, array $dbPaths, array $cities, array $items): void
+    {
+        $inDb = [];
+        foreach ($dbPaths as $path => $id) {
+            $inDb[basename((string) $path)][(string) $path] = $id;
+        }
+        $inFile = array_count_values(array_map(static fn (string $p): string => basename($p), $paths));
+        $repo = $this->em->getRepository(ServicePage::class);
+        $pages = [];
+        foreach ($rows as $i => $p) {
+            $path = $paths[$i];
+            $same = $inDb[$p['slug']] ?? [];
+            $id = $dbPaths[$path] ?? (\count($same) === 1 && $inFile[basename($path)] === 1 ? reset($same) : null);
+            $pages[$path] = $this->page($site, $p, $i, $cities, $pages[$path] ?? ($id !== null ? $repo->find($id) : null));
+        }
+        foreach ($rows as $i => $p) {
+            $up = str_contains($paths[$i], '/') ? \dirname($paths[$i]) : null;
+            $pages[$paths[$i]]->setParent($up === null ? null : ($pages[$up] ?? $repo->find($dbPaths[$up])));
+            $this->hubItems($site, $pages[$paths[$i]], $p, $items);
+        }
+    }
+
+    /**
+     * Послуги хаба: з цього ж файлу або вже наявні; список у файлі замінює попередній.
+     *
+     * @param array<string, mixed>       $p
+     * @param array<string, ServiceItem> $items
+     */
+    private function hubItems(ServiceSite $site, ServicePage $page, array $p, array $items): void
+    {
+        if (!\array_key_exists('items', $p)) {
+            return;
+        }
+        foreach ($page->getItems()->toArray() as $old) {
+            $page->removeItem($old);
+        }
+        foreach ((array) $p['items'] as $slug) {
+            $page->addItem($items[$slug] ?? $this->em->getRepository(ServiceItem::class)->findOneBy(['site' => $site, 'slugUk' => $slug])
+                ?? throw new \RuntimeException('pages: нема послуги ' . $slug . ' (сторінка ' . $p['slug'] . ')'));
+        }
+    }
+
+    /**
+     * Рядки файлів pages_files: JSON-об'єкт сторінки на рядок, .gz — стиснутий.
+     *
+     * @param list<string> $files
+     *
+     * @return \Generator<string, array<string, mixed>> «файл:рядок» → сторінка
+     */
+    private function pageRows(array $files): \Generator
+    {
+        foreach ($files as $file) {
+            $h = fopen('compress.zlib://' . $file, 'r') ?: throw new \RuntimeException('pages_files: не читається ' . basename($file));
+            for ($n = 1; ($line = fgets($h)) !== false; ++$n) {
+                if (trim($line) === '') {
+                    continue;
+                }
+                $at = basename($file) . ':' . $n;
+                $row = json_decode($line, true);
+                if (!\is_array($row) || !\is_string($row['slug'] ?? null) || $row['slug'] === '') {
+                    throw new \RuntimeException(sprintf('pages_files: %s — очікується JSON-об’єкт сторінки зі slug.', $at));
+                }
+                yield $at => $row;
+            }
+            fclose($h);
+        }
+    }
+
+    /**
+     * @param list<string>              $files
+     * @param array<string, int|string> $known адреси, що вже є (БД, pages:)
+     */
+    private function checkPageFiles(array $files, array $known): void
+    {
+        $seen = [];
+        foreach ($this->pageRows($files) as $at => $p) {
+            $up = trim((string) ($p['parent'] ?? ''), '/');
+            if ($up !== '' && !isset($known[$up]) && !isset($seen[$up])) {
+                throw new \RuntimeException(sprintf('pages_files: %s — нема батьківської сторінки %s (шлях повністю; батько — раніше за дочірню).', $at, $up));
+            }
+            $path = $this->childPath($up, $p['slug']);
+            if (isset($seen[$path])) {
+                throw new \RuntimeException(sprintf('pages_files: %s — адреса %s уже була.', $at, $path));
+            }
+            $seen[$path] = true;
+        }
+    }
+
+    /**
+     * Сторінки з pages_files: порціями, щоб десятки тисяч сторінок не збиралися в пам'яті. Збіг — лише за адресою.
+     *
+     * @param list<string> $files
+     */
+    private function pagesFromFiles(string $siteSlug, array $files): void
+    {
+        $repo = $this->em->getRepository(ServicePage::class);
+        $site = $this->em->getRepository(ServiceSite::class)->findOneBy(['slug' => $siteSlug]);
+        $ids = $site !== null ? $repo->idsByUkPath($site) : [];
+        $i = 0;
+        $batch = [];
+        $save = function () use (&$batch, &$ids, $repo, $siteSlug): void {
+            if ($this->dryRun) {
+                foreach ($batch as $path => $_) {
+                    $this->count('page', !isset($ids[$path]));
+                }
+                $batch = [];
+
+                return;
+            }
+            $this->em->clear();
+            $site = $this->em->getRepository(ServiceSite::class)->findOneBy(['slug' => $siteSlug]) ?? throw new \LogicException('Сайт щойно записано.');
+            $cities = [];
+            foreach ($this->em->getRepository(ServiceCity::class)->findBy(['site' => $site]) as $c) {
+                $cities[$c->getSlug()] = $c;
+            }
+            // одним запитом: далі find() бере їх з identity map
+            $repo->findBy(['id' => array_values(array_intersect_key($ids, $batch))]);
+            $pages = [];
+            foreach ($batch as $path => [$n, $row]) {
+                $path = (string) $path;
+                $up = str_contains($path, '/') ? \dirname($path) : null;
+                $page = $this->page($site, $row, $n, $cities, isset($ids[$path]) ? $repo->find($ids[$path]) : null);
+                $pages[$path] = $page->setParent($up === null ? null : ($pages[$up] ?? $repo->find($ids[$up])));
+                $this->hubItems($site, $page, $row, []);
+            }
+            $this->em->flush();
+            foreach ($pages as $path => $page) {
+                $ids[$path] = (int) $page->getId();
+            }
+            $batch = [];
+        };
+        foreach ($this->pageRows($files) as $row) {
+            $batch[$this->childPath(trim((string) ($row['parent'] ?? ''), '/'), $row['slug'])] = [$i++, $row];
+            if (\count($batch) >= self::PAGE_BATCH) {
+                $save();
+            }
+        }
+        if ($batch !== []) {
+            $save();
+        }
+        $this->em->clear();
+    }
+
+    /**
      * @param array<string, mixed>       $d
      * @param array<string, ServiceCity> $cities
      */
-    private function page(ServiceSite $site, array $d, int $i, array $cities): ServicePage
+    private function page(ServiceSite $site, array $d, int $i, array $cities, ?ServicePage $page): ServicePage
     {
-        $page = $this->em->getRepository(ServicePage::class)->findOneBy(['site' => $site, 'slugUk' => $d['slug']]);
         $new = $page === null;
         $page ??= (new ServicePage())->setSite($site)->setSlugUk($d['slug']);
         if (\array_key_exists('slug_ru', $d)) {
@@ -552,6 +768,21 @@ final class SiteSeedCommand
      */
     private function packFile(string $rel, string $what, string $slug): string
     {
+        $found = $this->packPath($rel);
+        if ($found === null) {
+            throw new \RuntimeException(sprintf('pages: %s — нема файлу «%s» (сторінка %s): шлях відносно %s, у межах паку.', $what, $rel, $slug, $this->baseDir));
+        }
+        $info = @getimagesize($found);
+        if ($info === false || !\in_array($info[2], self::IMAGE_TYPES, true) || filesize($found) > self::IMAGE_MAX_BYTES) {
+            throw new \RuntimeException(sprintf('pages: %s — «%s» (сторінка %s): дозволено JPG/PNG/WebP до 10 МБ.', $what, $rel, $slug));
+        }
+
+        return $found;
+    }
+
+    /** Файл паку відносно теки seed.yaml або кореня паку; нема чи поза паком — null */
+    private function packPath(string $rel): ?string
+    {
         $root = basename($this->baseDir) === 'content' ? \dirname($this->baseDir) : $this->baseDir;
         $found = null;
         if ($rel !== '' && !str_starts_with($rel, '/')) {
@@ -562,13 +793,6 @@ final class SiteSeedCommand
                     break;
                 }
             }
-        }
-        if ($found === null) {
-            throw new \RuntimeException(sprintf('pages: %s — нема файлу «%s» (сторінка %s): шлях відносно %s, у межах паку.', $what, $rel, $slug, $this->baseDir));
-        }
-        $info = @getimagesize($found);
-        if ($info === false || !\in_array($info[2], self::IMAGE_TYPES, true) || filesize($found) > self::IMAGE_MAX_BYTES) {
-            throw new \RuntimeException(sprintf('pages: %s — «%s» (сторінка %s): дозволено JPG/PNG/WebP до 10 МБ.', $what, $rel, $slug));
         }
 
         return $found;

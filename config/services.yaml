@@ -134,6 +134,7 @@ parameters:
     # Гігієна URL на хостах сайту (App\ServiceSite\LegacyUrls; пак перекриває лише потрібні ключі):
     #   trailing_slash — 301 на адресу зі слешем (крім файлів із розширенням і skip_prefixes);
     #   strip_query — на сторінках за strip_query_paths зрізати зайві параметри (?task=no), лишивши трекінг keep_query.
+    #   index_html — 301 /x/index.html → /x/ (сайт зі статичних файлів); типово false — 404, як будь-який файл.
     app.clean_urls:
         trailing_slash: true
         skip_prefixes: ['/api/', '/admin', '/account', '/_', '/connect/']
