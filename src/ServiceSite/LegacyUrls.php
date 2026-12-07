@@ -281,7 +281,7 @@ final class LegacyUrls
         if (!$this->clean['trailing_slash'] || $path === '/' || str_ends_with($path, '/')) {
             return null;
         }
-        if (preg_match('#/[^/]*\.[a-z0-9]{1,5}$#i', $path)) {
+        if (preg_match('#/[^/]*\.(?:[a-z0-9]{1,5}|webmanifest)$#i', $path)) {
             return null; // sitemap.xml, robots.txt, файли
         }
         foreach ((array) $this->clean['skip_prefixes'] as $prefix) {

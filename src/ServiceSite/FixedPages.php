@@ -15,8 +15,9 @@ use Twig\TwigFunction;
 
 final class FixedPages extends AbstractExtension
 {
+    // blog — список, його сторінки й статті (сайт без статей); thanks — /thank-you/ (сайт без форм рушія: форми ведуть саме туди);
     // services, districts — індекси розділів /services/ і /districts/ (сайт без каталогу чи районів: перенесений довідник тощо)
-    public const KEYS = ['faq', 'contacts', 'reviews', 'privacy', 'terms', 'services', 'districts'];
+    public const KEYS = ['faq', 'contacts', 'reviews', 'privacy', 'terms', 'services', 'districts', 'blog', 'thanks'];
 
     /**
      * Адреса — індекс розділу (/services/, /districts/, з мовним префіксом чи без), який пак вимкнув (app.fixed_pages: false):

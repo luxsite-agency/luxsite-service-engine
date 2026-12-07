@@ -4,6 +4,8 @@
 
 ## Невипущене
 
+- **`app.fixed_pages`: ключі `blog` і `thanks`.** `false` — `/blog/…` і `/thank-you/` віддають 404 (перенесений сайт без статей і форм).
+  Типово увімкнено, як було. Відсутній `*.webmanifest` — одразу 404 без 301 на слеш. Дія: нема.
 - **`app.fixed_pages.services` і `districts`.** Індекси `/services/` і `/districts/` вимикаються налаштуванням сайту, як
   `faq` чи `reviews`: `false` → 404, шлях → 301, посилання в меню, на головній і в картах зникають. Дія: нема (типово `true`).
 - **gzip на стендах за traefik.** `docker/nginx/traefik.conf` стискає текстові відповіді (HTML, CSS, JS, JSON, SVG, XML)
