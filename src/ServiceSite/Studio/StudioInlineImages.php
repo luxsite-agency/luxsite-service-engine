@@ -28,6 +28,8 @@ final class StudioInlineImages
     public const string DIR = 'service_post';
     private const int MAX_BYTES = 15_000_000;
     private const int TIMEOUT = 30;
+    /** обкладинка понад 25 Мп — не обкладинка, а GD на ній з'їв би понад 100 МБ пам'яті при перевірці декодування */
+    private const int COVER_MAX_PIXELS = 25_000_000;
     /** IMAGETYPE_* → розширення; SVG і решта не приймаються */
     private const array TYPES = [\IMAGETYPE_JPEG => 'jpg', \IMAGETYPE_PNG => 'png', \IMAGETYPE_WEBP => 'webp', \IMAGETYPE_GIF => 'gif', \IMAGETYPE_AVIF => 'avif'];
     private const string GONE = "\u{E000}studio-img-gone\u{E000}";
@@ -277,7 +279,9 @@ final class StudioInlineImages
         $dir = $this->projectDir . '/public/media/' . self::DIR;
         try {
             $info = @getimagesize($file);
-            if (!\is_array($info) || $info[0] <= 0 || !isset(self::TYPES[$info[2]]) || (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir))) {
+            if (!\is_array($info) || $info[0] <= 0 || $info[1] <= 0 || !isset(self::TYPES[$info[2]])
+                || $info[0] * $info[1] > self::COVER_MAX_PIXELS || !self::decodes($file)
+                || (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir))) {
                 return null;
             }
             $tmp = $dir . '/.' . $name . '.' . bin2hex(random_bytes(4));
@@ -291,6 +295,24 @@ final class StudioInlineImages
         }
 
         return $name;
+    }
+
+    /**
+     * Пікселі справді декодуються: обрізаний файл з цілим заголовком getimagesize пропускає, а битою обкладинкою
+     * не можна замінити добру (старий шлях відкидав такі через imagecreatefromstring). Розмір перевірено до виклику —
+     * COVER_MAX_PIXELS тримає пам'ять GD в межах.
+     */
+    private static function decodes(string $file): bool
+    {
+        $bin = @file_get_contents($file);
+        $im = \is_string($bin) && $bin !== '' ? @imagecreatefromstring($bin) : false;
+        unset($bin);
+        if ($im === false) {
+            return false;
+        }
+        unset($im);
+
+        return true;
     }
 
     /**
