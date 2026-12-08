@@ -20,7 +20,7 @@ t() { # t <опис> <очікуваний код: 0|!0> <команда…>
 has() { if grep -qF -- "$1" <<<"$LAST"; then pass=$((pass + 1)); echo "ok     ↳ є «$1»"; else fail=$((fail + 1)); echo "FAIL   ↳ нема «$1»"; fi; }
 hasnt() { if grep -qF -- "$1" <<<"$LAST"; then fail=$((fail + 1)); echo "FAIL   ↳ є «$1»"; else pass=$((pass + 1)); echo "ok     ↳ нема «$1»"; fi; }
 
-sc_files=(bin/site bin/site.d/*.sh tests/site/run.sh tests/site/nginx-gzip.sh)
+sc_files=(bin/site bin/site.d/*.sh tests/site/run.sh tests/site/nginx-gzip.sh tests/site/nginx-static.sh)
 if command -v shellcheck >/dev/null; then t "shellcheck" 0 shellcheck -x "${sc_files[@]}"
 elif command -v docker >/dev/null; then t "shellcheck (docker)" 0 docker run --rm -e LANG=C.UTF-8 -e LC_ALL=C.UTF-8 -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable -x "${sc_files[@]}"
 else echo "skip shellcheck: нема ні shellcheck, ні docker"; fi
@@ -92,6 +92,12 @@ if command -v docker >/dev/null; then
     # gzip у nginx стенда: справжній nginx з docker/nginx/traefik.conf (HTML, css, js, json, svg стиснуті лише з Accept-Encoding)
     t "nginx стенда: gzip текстових відповідей" 0 bash tests/site/nginx-gzip.sh
     has "nginx-gzip: OK"
+    for conf in traefik edge; do
+        t "nginx $conf: статика з ?v= — immutable на рік, без ?v= — ні" 0 bash tests/site/nginx-static.sh "docker/nginx/$conf.conf"
+        has "nginx-static: OK"
+        t "nginx $conf: static_immutable паку — /assets/* і без ?v=, крім admin-* рушія" 0 bash tests/site/nginx-static.sh "docker/nginx/$conf.conf" pack
+        has "nginx-static: OK"
+    done
     t "compose config: стенд за traefik" 0 env SITE=demo SITE_ROOT=/tmp/site-demo docker compose -f docker-compose.traefik.yml config --services
     has nginx; has mysql; has mailpit
     t "compose config: хости з реєстру в мітках traefik" 0 env SITE=demo SITE_ROOT=/tmp/site-demo SITE_HOST=demo.example.com SITE_ADMIN=demo-admin.example.com SITE_MAIL_HOST=demo-mail.example.com docker compose -f docker-compose.traefik.yml config
@@ -147,6 +153,35 @@ lp="$bad/pack-link"; rm -rf "$lp"; cp -a tests/site/pack-demo "$lp"; rm -f "$lp/
 t "validate: пак із битим symlink — відмова" '!0' bin/site validate "$lp"
 has "символьне посилання"
 rm -rf "$lp"
+# Корінь сайту з паку (public/, 02.12.2026): /assets/*, robots.txt, llms.txt, іконки — у public/ релізу поруч з index.php.
+# Лише статика з білого списку розширень, без файлів рушія (index.php, assets/admin-*.js) і без тек, якими керує рушій чи deploy.
+lp="$bad/pack-public"; rm -rf "$lp"; cp -a tests/site/pack-demo "$lp"; mkdir -p "$lp/public/assets"
+echo 'body{}' > "$lp/public/assets/style.css"; echo 'demo' > "$lp/public/assets/visit.js"; echo '# Demo' > "$lp/public/llms.txt"
+t "validate: пак з public/ (assets, llms)" 0 bin/site validate "$lp"
+t "deploy demo з public/ паку" 0 bin/site deploy demo HEAD --pack "$lp"
+has "корінь сайту з паку: 3 файл."
+tag_plain="$(grep -o '→ тег [^,]*' <<<"$LAST")"
+# robots.txt і sitemap*.xml віддає рушій: статика з паку обійшла б noindex міста (Disallow: /) і карту з БД
+for rel in index.php assets/admin-tabs.js themes/demo/x.css media/x.jpg theme-live/x.css bundles/x.js x.php page.html .htaccess .well-known/x robots.txt sitemap.xml sitemap-en.xml; do
+    lb="$bad/pack-public-bad"; rm -rf "$lb"; cp -a "$lp" "$lb"; mkdir -p "$lb/public/$(dirname "$rel")"; echo x > "$lb/public/$rel"
+    t "validate: public/$rel — відмова" '!0' bin/site validate "$lb"
+    has "public/$rel"
+done
+t "deploy demo з public/index.php у паку — не починається" '!0' bin/site deploy demo HEAD --pack "$lb"
+# site.yaml static_immutable (02.12.2026): префікси, де статика паку кешується на рік і без ?v= (перенесений сайт: /assets/* воркера)
+printf 'static_immutable: [/assets/]\n' >> "$lp/site.yaml"
+t "validate: static_immutable [/assets/]" 0 bin/site validate "$lp"
+t "deploy demo зі static_immutable — префікс у nginx релізу" 0 bin/site deploy demo HEAD --pack "$lp"
+has "статика без ?v=, immutable (site.yaml static_immutable): /assets/"
+# інший static_immutable — інший тег релізу (інакше upload побачив би «exists» і лишив nginx старого релізу)
+tag_immut="$(grep -o '→ тег [^,]*' <<<"$LAST")"
+t "  ↳ static_immutable міняє тег релізу" 0 test -n "$tag_plain" -a -n "$tag_immut" -a "$tag_plain" != "$tag_immut"
+for v in "[assets/]" "[/assets]" "[/]" "[/media/]" "[/themes/x/]" "[/a b/]" "[/../]" "[]" "/assets/"; do
+    lb="$bad/pack-immut-bad"; rm -rf "$lb"; cp -a "$lp" "$lb"; sed -i '/^static_immutable:/d' "$lb/site.yaml"; printf 'static_immutable: %s\n' "$v" >> "$lb/site.yaml"
+    t "validate: static_immutable $v — відмова" '!0' bin/site validate "$lb"
+    has "static_immutable"
+done
+rm -rf "$lp" "$lb"
 t "backup edgedemo (ssh, docker + proxy edge)" 0 bin/site backup edgedemo
 has "[dry-run] ssh edge.example.com backup"
 t "_remote.sh deploy: docker/edge (сухий прогін на сервері)" 0 env SITE_RUNTIME=docker SITE_PROXY=edge SITE_CRON=0 bash bin/site.d/_remote.sh deploy edgedemo /tmp/nonexistent/site-edgedemo t1

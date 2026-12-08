@@ -52,7 +52,7 @@ class ServiceWorkCrudController extends AbstractCrudController
             ->setEntityLabelInSingular('Наша робота')
             ->setEntityLabelInPlural('Наші роботи')
             ->setDefaultSort(['position' => 'ASC', 'id' => 'DESC'])
-            ->setSearchFields(array_merge(['titleUk', 'titleRu', 'captionUk', 'captionRu'], \in_array('en', $this->locales, true) ? ['titleEn', 'captionEn'] : []))
+            ->setSearchFields(array_merge(['titleUk', 'titleRu', 'captionUk', 'captionRu'], \in_array('en', $this->locales, true) ? ['titleEn', 'captionEn'] : [], \in_array('es', $this->locales, true) ? ['titleEs', 'captionEs'] : []))
             ->setHelp(
                 'index',
                 'Власні фото з об’єктів. Показуються на сторінках послуг і в галереї. '
@@ -87,10 +87,13 @@ class ServiceWorkCrudController extends AbstractCrudController
 
         yield FormField::addTab('Основне', 'fa fa-gear');
         yield FormField::addFieldset('Що це за робота');
-        yield TextField::new('titleUk', 'Назва uk')->setRequired(!\in_array('en', $this->locales, true) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')->setColumns(6)
+        yield TextField::new('titleUk', 'Назва uk')->setRequired(!array_intersect(['en', 'es'], $this->locales) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')->setColumns(6)
             ->setHelp('Коротко, що на фото: «Хімчистка офісного крісла». Видно підписом під знімком.');
         if (\in_array('en', $this->locales, true)) {
             yield TextField::new('titleEn', 'Назва en')->setColumns(6)->hideOnIndex()->setRequired(false);
+        }
+        if (\in_array('es', $this->locales, true)) {
+            yield TextField::new('titleEs', 'Назва es')->setColumns(6)->hideOnIndex()->setRequired(false);
         }
         yield TextField::new('titleRu', 'Назва ru')->hideOnIndex()->setColumns(6)
             ->setHelp('Порожньо = на російській сторінці покажемо українську назву.');
@@ -98,6 +101,9 @@ class ServiceWorkCrudController extends AbstractCrudController
             ->setHelp('Необовʼязковий рядок дрібним: район, тип обʼєкта, чим працювали.');
         if (\in_array('en', $this->locales, true)) {
             yield TextField::new('captionEn', 'Уточнення en')->hideOnIndex()->setColumns(6)->setRequired(false);
+        }
+        if (\in_array('es', $this->locales, true)) {
+            yield TextField::new('captionEs', 'Уточнення es')->hideOnIndex()->setColumns(6)->setRequired(false);
         }
         yield TextField::new('captionRu', 'Уточнення ru')->hideOnIndex()->setColumns(6);
 

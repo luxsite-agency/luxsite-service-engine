@@ -60,6 +60,9 @@ class ServiceWork implements TimestampableInterface
     private ?string $titleEn = null;
 
     #[ORM\Column(length: 160, nullable: true)]
+    private ?string $titleEs = null;
+
+    #[ORM\Column(length: 160, nullable: true)]
     private ?string $titleRu = null;
 
     #[ORM\Column(length: 255, nullable: true)]
@@ -67,6 +70,9 @@ class ServiceWork implements TimestampableInterface
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $captionEn = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $captionEs = null;
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $captionRu = null;
@@ -292,9 +298,21 @@ class ServiceWork implements TimestampableInterface
         return $this->titleEn;
     }
 
+    public function getTitleEs(): ?string
+    {
+        return $this->titleEs;
+    }
+
     public function setTitleEn(?string $titleEn): self
     {
         $this->titleEn = $titleEn;
+
+        return $this;
+    }
+
+    public function setTitleEs(?string $titleEs): self
+    {
+        $this->titleEs = $titleEs;
 
         return $this;
     }
@@ -304,9 +322,21 @@ class ServiceWork implements TimestampableInterface
         return $this->captionEn;
     }
 
+    public function getCaptionEs(): ?string
+    {
+        return $this->captionEs;
+    }
+
     public function setCaptionEn(?string $captionEn): self
     {
         $this->captionEn = $captionEn;
+
+        return $this;
+    }
+
+    public function setCaptionEs(?string $captionEs): self
+    {
+        $this->captionEs = $captionEs;
 
         return $this;
     }

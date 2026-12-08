@@ -61,6 +61,9 @@ class ServiceReview implements TimestampableInterface
     private ?string $authorEn = null;
 
     #[ORM\Column(length: 128, nullable: true)]
+    private ?string $authorEs = null;
+
+    #[ORM\Column(length: 128, nullable: true)]
     private ?string $authorRu = null;
 
     #[ORM\Column(type: Types::TEXT)]
@@ -68,6 +71,9 @@ class ServiceReview implements TimestampableInterface
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $textEn = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $textEs = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $textRu = null;
@@ -296,9 +302,21 @@ class ServiceReview implements TimestampableInterface
         return $this->authorEn;
     }
 
+    public function getAuthorEs(): ?string
+    {
+        return $this->authorEs;
+    }
+
     public function setAuthorEn(?string $authorEn): self
     {
         $this->authorEn = $authorEn;
+
+        return $this;
+    }
+
+    public function setAuthorEs(?string $authorEs): self
+    {
+        $this->authorEs = $authorEs;
 
         return $this;
     }
@@ -308,9 +326,21 @@ class ServiceReview implements TimestampableInterface
         return $this->textEn;
     }
 
+    public function getTextEs(): ?string
+    {
+        return $this->textEs;
+    }
+
     public function setTextEn(?string $textEn): self
     {
         $this->textEn = $textEn;
+
+        return $this;
+    }
+
+    public function setTextEs(?string $textEs): self
+    {
+        $this->textEs = $textEs;
 
         return $this;
     }

@@ -42,6 +42,8 @@ $kernel->boot();
 $scheme = (string) $kernel->getContainer()->getParameter('app.catalog.url_scheme');
 $pages = (bool) $kernel->getContainer()->getParameter('app.pages');
 $blog = preg_quote((string) $kernel->getContainer()->getParameter('app.blog_prefix'), '~');
+/** @var array<string, mixed> $fixedPages */
+$fixedPages = (array) $kernel->getContainer()->getParameter('app.fixed_pages');
 $reserved = implode('|', array_map(static fn (string $x) => preg_quote($x, '~'), \App\ServiceSite\CatalogUrls::RESERVED_SEGMENTS));
 // перший сегмент, що не є фіксованим розділом: категорія (root, slug), послуга (slug), сторінка (app.pages)
 $seg = '(?!(?:'.$reserved.'|'.$blog.')/)[^/]+';
@@ -107,6 +109,11 @@ while (($url = array_shift($queue)) !== null) {
             $code = 404;
             $url .= ' (noindex)';
         }
+    }
+    // розділ, який пак вимкнув (app.fixed_pages.services|districts: false): 404 і має бути
+    if (!$ok && $code === 404 && \App\ServiceSite\FixedPages::isOffSection((string) parse_url($url, \PHP_URL_PATH), $fixedPages)) {
+        $ok = true;
+        $url .= ' (вимкнено: app.fixed_pages)';
     }
     $fail += $ok ? 0 : 1;
     $lines[] = sprintf('%s %s %d%s', $ok ? 'ok ' : 'BAD', $url, $code, isset($auto[$url]) ? ' (авто: '.$auto[$url].')' : '');

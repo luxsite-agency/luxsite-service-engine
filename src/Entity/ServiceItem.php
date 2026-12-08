@@ -31,7 +31,9 @@ use Vich\UploaderBundle\Mapping\Attribute as Vich;
 #[ORM\Table(name: 'service_item')]
 #[ORM\UniqueConstraint(name: 'uniq_svc_item_site_slug_uk', columns: ['site_id', 'slug_uk'])]
 #[ORM\UniqueConstraint(name: 'uniq_svc_item_site_slug_en', columns: ['site_id', 'slug_en'])]
+#[ORM\UniqueConstraint(name: 'uniq_svc_item_site_slug_es', columns: ['site_id', 'slug_es'])]
 #[UniqueEntity(fields: ['site', 'slugEn'], errorPath: 'slugEn', message: 'Слаг en уже використовується.')]
+#[UniqueEntity(fields: ['site', 'slugEs'], errorPath: 'slugEs', message: 'Слаг es уже використовується.')]
 #[ORM\UniqueConstraint(name: 'uniq_svc_item_site_slug_ru', columns: ['site_id', 'slug_ru'])]
 #[ORM\Index(columns: ['category_id', 'active', 'position'], name: 'idx_svc_item_cat_active')]
 #[ORM\Index(columns: ['calc_type_id'], name: 'idx_item_calc_type')]
@@ -98,6 +100,11 @@ class ServiceItem implements TimestampableInterface
     private ?string $slugEn = null;
 
     #[ORM\Column(length: 160, nullable: true)]
+    #[Assert\Regex(pattern: '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', message: 'Слаг — лише латиниця в нижньому регістрі, цифри й дефіс.')]
+    #[Assert\Length(max: 160, maxMessage: 'Слаг — не довше {{ limit }} символів.')]
+    private ?string $slugEs = null;
+
+    #[ORM\Column(length: 160, nullable: true)]
     private ?string $slugRu = null;
 
     #[ORM\Column(length: 255)]
@@ -105,6 +112,9 @@ class ServiceItem implements TimestampableInterface
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $titleEn = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $titleEs = null;
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $titleRu = null;
@@ -117,6 +127,9 @@ class ServiceItem implements TimestampableInterface
     private ?string $leadEn = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $leadEs = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $leadRu = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
@@ -124,6 +137,9 @@ class ServiceItem implements TimestampableInterface
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $descEn = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $descEs = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $descRu = null;
@@ -135,6 +151,9 @@ class ServiceItem implements TimestampableInterface
     private ?string $desc2En = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $desc2Es = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $desc2Ru = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
@@ -142,6 +161,9 @@ class ServiceItem implements TimestampableInterface
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $desc3En = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $desc3Es = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $desc3Ru = null;
@@ -154,6 +176,9 @@ class ServiceItem implements TimestampableInterface
     private ?string $tabTitleEn = null;
 
     #[ORM\Column(length: 255, nullable: true)]
+    private ?string $tabTitleEs = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
     private ?string $tabTitleRu = null;
 
     /** Коротка назва для карток, меню й таблиць («Самоскиди» при H1 «Перевезення самоскидами»); порожньо = title */
@@ -162,6 +187,9 @@ class ServiceItem implements TimestampableInterface
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $nameEn = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $nameEs = null;
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $nameRu = null;
@@ -173,6 +201,9 @@ class ServiceItem implements TimestampableInterface
     private ?string $metaTitleEn = null;
 
     #[ORM\Column(length: 255, nullable: true)]
+    private ?string $metaTitleEs = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
     private ?string $metaTitleRu = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
@@ -180,6 +211,9 @@ class ServiceItem implements TimestampableInterface
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $metaDescEn = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $metaDescEs = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $metaDescRu = null;
@@ -194,6 +228,9 @@ class ServiceItem implements TimestampableInterface
 
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $faqEn = null;
+
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    private ?array $faqEs = null;
 
     /** @var list<array{q: string, a: string}>|null */
     #[ORM\Column(type: Types::JSON, nullable: true)]
@@ -730,9 +767,21 @@ class ServiceItem implements TimestampableInterface
         return $this->slugEn;
     }
 
+    public function getSlugEs(): ?string
+    {
+        return $this->slugEs;
+    }
+
     public function setSlugEn(?string $slugEn): self
     {
         $this->slugEn = $slugEn === null || trim($slugEn) === '' ? null : trim($slugEn);
+
+        return $this;
+    }
+
+    public function setSlugEs(?string $slugEs): self
+    {
+        $this->slugEs = $slugEs === null || trim($slugEs) === '' ? null : trim($slugEs);
 
         return $this;
     }
@@ -742,9 +791,21 @@ class ServiceItem implements TimestampableInterface
         return $this->titleEn;
     }
 
+    public function getTitleEs(): ?string
+    {
+        return $this->titleEs;
+    }
+
     public function setTitleEn(?string $titleEn): self
     {
         $this->titleEn = $titleEn;
+
+        return $this;
+    }
+
+    public function setTitleEs(?string $titleEs): self
+    {
+        $this->titleEs = $titleEs;
 
         return $this;
     }
@@ -754,9 +815,21 @@ class ServiceItem implements TimestampableInterface
         return $this->leadEn;
     }
 
+    public function getLeadEs(): ?string
+    {
+        return $this->leadEs;
+    }
+
     public function setLeadEn(?string $leadEn): self
     {
         $this->leadEn = $leadEn;
+
+        return $this;
+    }
+
+    public function setLeadEs(?string $leadEs): self
+    {
+        $this->leadEs = $leadEs;
 
         return $this;
     }
@@ -766,9 +839,21 @@ class ServiceItem implements TimestampableInterface
         return $this->descEn;
     }
 
+    public function getDescEs(): ?string
+    {
+        return $this->descEs;
+    }
+
     public function setDescEn(?string $descEn): self
     {
         $this->descEn = $descEn;
+
+        return $this;
+    }
+
+    public function setDescEs(?string $descEs): self
+    {
+        $this->descEs = $descEs;
 
         return $this;
     }
@@ -778,9 +863,21 @@ class ServiceItem implements TimestampableInterface
         return $this->desc2En;
     }
 
+    public function getDesc2Es(): ?string
+    {
+        return $this->desc2Es;
+    }
+
     public function setDesc2En(?string $desc2En): self
     {
         $this->desc2En = $desc2En;
+
+        return $this;
+    }
+
+    public function setDesc2Es(?string $desc2Es): self
+    {
+        $this->desc2Es = $desc2Es;
 
         return $this;
     }
@@ -790,9 +887,21 @@ class ServiceItem implements TimestampableInterface
         return $this->desc3En;
     }
 
+    public function getDesc3Es(): ?string
+    {
+        return $this->desc3Es;
+    }
+
     public function setDesc3En(?string $desc3En): self
     {
         $this->desc3En = $desc3En;
+
+        return $this;
+    }
+
+    public function setDesc3Es(?string $desc3Es): self
+    {
+        $this->desc3Es = $desc3Es;
 
         return $this;
     }
@@ -802,9 +911,21 @@ class ServiceItem implements TimestampableInterface
         return $this->tabTitleEn;
     }
 
+    public function getTabTitleEs(): ?string
+    {
+        return $this->tabTitleEs;
+    }
+
     public function setTabTitleEn(?string $tabTitleEn): self
     {
         $this->tabTitleEn = $tabTitleEn;
+
+        return $this;
+    }
+
+    public function setTabTitleEs(?string $tabTitleEs): self
+    {
+        $this->tabTitleEs = $tabTitleEs;
 
         return $this;
     }
@@ -814,9 +935,21 @@ class ServiceItem implements TimestampableInterface
         return $this->nameEn;
     }
 
+    public function getNameEs(): ?string
+    {
+        return $this->nameEs;
+    }
+
     public function setNameEn(?string $nameEn): self
     {
         $this->nameEn = $nameEn;
+
+        return $this;
+    }
+
+    public function setNameEs(?string $nameEs): self
+    {
+        $this->nameEs = $nameEs;
 
         return $this;
     }
@@ -826,9 +959,21 @@ class ServiceItem implements TimestampableInterface
         return $this->metaTitleEn;
     }
 
+    public function getMetaTitleEs(): ?string
+    {
+        return $this->metaTitleEs;
+    }
+
     public function setMetaTitleEn(?string $metaTitleEn): self
     {
         $this->metaTitleEn = $metaTitleEn;
+
+        return $this;
+    }
+
+    public function setMetaTitleEs(?string $metaTitleEs): self
+    {
+        $this->metaTitleEs = $metaTitleEs;
 
         return $this;
     }
@@ -838,9 +983,21 @@ class ServiceItem implements TimestampableInterface
         return $this->metaDescEn;
     }
 
+    public function getMetaDescEs(): ?string
+    {
+        return $this->metaDescEs;
+    }
+
     public function setMetaDescEn(?string $metaDescEn): self
     {
         $this->metaDescEn = $metaDescEn;
+
+        return $this;
+    }
+
+    public function setMetaDescEs(?string $metaDescEs): self
+    {
+        $this->metaDescEs = $metaDescEs;
 
         return $this;
     }
@@ -851,9 +1008,22 @@ class ServiceItem implements TimestampableInterface
         return $this->faqEn;
     }
 
+    /** @return list<array{q: string, a: string}>|null */
+    public function getFaqEs(): ?array
+    {
+        return $this->faqEs;
+    }
+
     public function setFaqEn(?array $faqEn): self
     {
         $this->faqEn = $faqEn;
+
+        return $this;
+    }
+
+    public function setFaqEs(?array $faqEs): self
+    {
+        $this->faqEs = $faqEs;
 
         return $this;
     }

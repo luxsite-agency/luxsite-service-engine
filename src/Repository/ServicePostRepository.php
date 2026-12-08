@@ -28,13 +28,14 @@ class ServicePostRepository extends ServiceEntityRepository
 
     /**
      * Предикат «стаття існує мовою» (дзеркало ServicePost::existsIn): uk і ru — є uk-слаг (ru падає на нього, як і раніше),
-     * en — є і slugEn, і titleEn. null — без умови за мовою (як до 22.10.2026).
+     * en (es) — є і slugEn, і titleEn (slugEs, titleEs). null — без умови за мовою (як до 22.10.2026).
      */
     public static function localeCondition(?string $locale, string $alias = 'p'): ?string
     {
         return match ($locale) {
             null => null,
             'en' => "($alias.slugEn IS NOT NULL AND $alias.slugEn <> '' AND $alias.titleEn IS NOT NULL AND $alias.titleEn <> '')",
+            'es' => "($alias.slugEs IS NOT NULL AND $alias.slugEs <> '' AND $alias.titleEs IS NOT NULL AND $alias.titleEs <> '')",
             default => "($alias.slugUk IS NOT NULL AND $alias.slugUk <> '')",
         };
     }
@@ -97,6 +98,7 @@ class ServicePostRepository extends ServiceEntityRepository
         $condition = match ($locale) {
             'ru' => '(p.slugRu = :slug OR (p.slugRu IS NULL AND p.slugUk = :slug))',
             'en' => "(p.slugEn = :slug AND p.titleEn IS NOT NULL AND p.titleEn <> '')",
+            'es' => "(p.slugEs = :slug AND p.titleEs IS NOT NULL AND p.titleEs <> '')",
             default => 'p.slugUk = :slug',
         };
 

@@ -32,6 +32,7 @@ final class DistrictController extends AbstractController
         private readonly ServiceCalcTypeRepository $calcTypes,
         private readonly ServiceCalcFactorRepository $calcFactors,
         private readonly CalculatorAvailability $calculator,
+        private readonly \App\ServiceSite\FixedPages $fixedPages,
     ) {
     }
 
@@ -43,9 +44,14 @@ final class DistrictController extends AbstractController
     )]
     public function index(Request $request): Response
     {
+        if (!$this->fixedPages->enabled('districts')) {
+            $target = $this->fixedPages->path('districts');
+
+            return $target === null ? throw $this->createNotFoundException() : $this->redirect(\App\ServiceSite\Redirect\RedirectPath::encode($target), 301);
+        }
         $city = $this->serviceCity($request);
         $primary = $this->districts->findPrimaryByCity($city);
-        $groupLocale = $request->getLocale() === 'en' ? 'en' : 'uk';
+        $groupLocale = \in_array($request->getLocale(), \App\ServiceSite\SiteLocales::OWN_CONTENT, true) ? $request->getLocale() : 'uk';
         $grouped = $this->districts->findActiveByCityGrouped($city, $groupLocale);
         /** @var list<string> $suburbNames пак: app.district_suburb_groups (group_uk) */
         $suburbNames = (array) $this->getParameter('app.district_suburb_groups');
@@ -134,9 +140,10 @@ final class DistrictController extends AbstractController
     /** Сторінка адмінрайону, до якого належить місцевість. */
     private function parentDistrict(ServiceDistrict $district, string $locale): ?ServiceDistrict
     {
-        $groupLocale = $locale === 'en' ? 'en' : 'uk';
+        $own = \in_array($locale, \App\ServiceSite\SiteLocales::OWN_CONTENT, true);
+        $groupLocale = $own ? $locale : 'uk';
         $group = $district->locRaw('group', $groupLocale);
-        if ($locale === 'en' && ($group === null || $group === '')) {
+        if ($own && ($group === null || $group === '')) {
             return null;
         }
         foreach ($this->districts->findPrimaryByCity($district->getCity()) as $primary) {

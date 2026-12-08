@@ -7,7 +7,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title>{{ isRu ? 'Произошла ошибка' : (_l == 'en' ? 'Something went wrong' : 'Сталася помилка') }}</title>
+    <title>{{ isRu ? 'Произошла ошибка' : (_l == 'en' ? 'Something went wrong' : (_l == 'es' ? 'Algo salió mal' : 'Сталася помилка')) }}</title>
     <style>
         body { margin: 0; font-family: 'Segoe UI', Roboto, Arial, sans-serif; background: #f7f8fa; color: #24334f;
                min-height: 100vh; display: flex; align-items: center; justify-content: center; }
@@ -31,6 +31,10 @@
         <h1>Something went wrong</h1>
         <p class="sub">We already know about the problem. Please reload the page in a minute.</p>
         <a class="btn" href="{{ _l == sv_default_locale() ? '/' : '/en/' }}">Back to home</a>
+    {% elseif _l == 'es' %}
+        <h1>Algo salió mal</h1>
+        <p class="sub">Ya estamos al tanto del problema. Vuelva a cargar la página en un minuto.</p>
+        <a class="btn" href="{{ _l == sv_default_locale() ? '/' : '/es/' }}">Volver al inicio</a>
     {% else %}
         <h1>Щось пішло не так</h1>
         <p class="sub">Ми вже знаємо про проблему. Оновіть сторінку за хвилину.</p>

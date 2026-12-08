@@ -51,7 +51,7 @@ class ServiceDistrictCrudController extends AbstractCrudController
             ->setEntityLabelInSingular('Район')
             ->setEntityLabelInPlural('Райони')
             ->setDefaultSort(['city' => 'ASC', 'position' => 'ASC'])
-            ->setSearchFields(array_merge(['nameUk', 'nameRu', 'slugUk', 'slugRu', 'groupUk'], \in_array('en', $this->locales, true) ? ['nameEn', 'slugEn', 'groupEn'] : []))
+            ->setSearchFields(array_merge(['nameUk', 'nameRu', 'slugUk', 'slugRu', 'groupUk'], \in_array('en', $this->locales, true) ? ['nameEn', 'slugEn', 'groupEn'] : [], \in_array('es', $this->locales, true) ? ['nameEs', 'slugEs', 'groupEs'] : []))
             ->setEntityPermission('ROLE_MODERATOR');
     }
 
@@ -82,16 +82,22 @@ class ServiceDistrictCrudController extends AbstractCrudController
         yield AssociationField::new('city', 'Місто')->setColumns(6)
             ->setHelp('Місто, у якому цей район. Сторінка буде доступна лише на його сайті.');
         yield FormField::addFieldset('Назва і слаг');
-        yield TextField::new('nameUk', 'Назва uk')->setRequired(!\in_array('en', $this->locales, true) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')->setColumns(6)
+        yield TextField::new('nameUk', 'Назва uk')->setRequired(!array_intersect(['en', 'es'], $this->locales) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')->setColumns(6)
             ->setHelp('Назва району, як її говорять місцеві: «Поділ», «Холодна Гора».');
         if (\in_array('en', $this->locales, true)) {
             yield TextField::new('nameEn', 'Назва en')->setColumns(6)->hideOnIndex()->setRequired(false);
         }
+        if (\in_array('es', $this->locales, true)) {
+            yield TextField::new('nameEs', 'Назва es')->setColumns(6)->hideOnIndex()->setRequired(false);
+        }
         yield TextField::new('nameRu', 'Назва ru')->hideOnIndex()->setColumns(6);
-        yield TextField::new('slugUk', 'Слаг uk')->setRequired(!\in_array('en', $this->locales, true) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')->setColumns(6)
+        yield TextField::new('slugUk', 'Слаг uk')->setRequired(!array_intersect(['en', 'es'], $this->locales) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')->setColumns(6)
             ->setHelp('Частина адреси латиницею. ⚠️ Зміна ламає посилання, які вже проіндексовані.');
         if (\in_array('en', $this->locales, true)) {
             yield TextField::new('slugEn', 'Слаг en')->setColumns(6)->hideOnIndex()->setRequired(false)->setHelp('Порожньо = використовується український слаг');
+        }
+        if (\in_array('es', $this->locales, true)) {
+            yield TextField::new('slugEs', 'Слаг es')->setColumns(6)->hideOnIndex()->setRequired(false)->setHelp('Порожньо = використовується український слаг');
         }
         yield TextField::new('slugRu', 'Слаг ru')->hideOnIndex()->setColumns(6)
             ->setHelp('Порожньо = використовується український слаг');
@@ -99,6 +105,9 @@ class ServiceDistrictCrudController extends AbstractCrudController
             ->setHelp('Заголовок в акордеоні «Де ми працюємо», напр. «Оболонський район»; порожньо = група «Інші райони»');
         if (\in_array('en', $this->locales, true)) {
             yield TextField::new('groupEn', 'Група (адмінрайон) en')->setColumns(6)->hideOnIndex()->setRequired(false);
+        }
+        if (\in_array('es', $this->locales, true)) {
+            yield TextField::new('groupEs', 'Група (адмінрайон) es')->setColumns(6)->hideOnIndex()->setRequired(false);
         }
         yield TextField::new('groupRu', 'Група (адмінрайон) ru')->hideOnIndex()->setColumns(6);
         yield FormField::addFieldset('Налаштування');
@@ -121,6 +130,9 @@ class ServiceDistrictCrudController extends AbstractCrudController
         if (\in_array('en', $this->locales, true)) {
             yield ArrayField::new('faqEn', 'FAQ en')->hideOnIndex()->setRequired(false);
         }
+        if (\in_array('es', $this->locales, true)) {
+            yield ArrayField::new('faqEs', 'FAQ es')->hideOnIndex()->setRequired(false);
+        }
         yield ArrayField::new('faqRu', 'FAQ ru')->hideOnIndex();
 
         yield FormField::addTab('Тексти', 'fa fa-align-left');
@@ -129,11 +141,17 @@ class ServiceDistrictCrudController extends AbstractCrudController
         if (\in_array('en', $this->locales, true)) {
             yield TextField::new('titleEn', 'Заголовок en')->hideOnIndex()->setColumns(6)->setRequired(false);
         }
+        if (\in_array('es', $this->locales, true)) {
+            yield TextField::new('titleEs', 'Заголовок es')->hideOnIndex()->setColumns(6)->setRequired(false);
+        }
         yield TextField::new('titleRu', 'Заголовок ru')->hideOnIndex()->setColumns(6);
         yield TextareaField::new('leadUk', 'Лід uk')->hideOnIndex()->setColumns(6)
             ->setHelp('Один-два рядки під заголовком, жирним.');
         if (\in_array('en', $this->locales, true)) {
             yield TextareaField::new('leadEn', 'Лід en')->hideOnIndex()->setColumns(6)->setRequired(false);
+        }
+        if (\in_array('es', $this->locales, true)) {
+            yield TextareaField::new('leadEs', 'Лід es')->hideOnIndex()->setColumns(6)->setRequired(false);
         }
         yield TextareaField::new('leadRu', 'Лід ru')->hideOnIndex()->setColumns(6);
         yield HtmlField::new('descUk', 'Опис uk')->hideOnIndex()->setColumns(6)
@@ -141,11 +159,17 @@ class ServiceDistrictCrudController extends AbstractCrudController
         if (\in_array('en', $this->locales, true)) {
             yield HtmlField::new('descEn', 'Опис en')->hideOnIndex()->setColumns(6)->setRequired(false);
         }
+        if (\in_array('es', $this->locales, true)) {
+            yield HtmlField::new('descEs', 'Опис es')->hideOnIndex()->setColumns(6)->setRequired(false);
+        }
         yield HtmlField::new('descRu', 'Опис ru')->hideOnIndex()->setColumns(6);
         yield TextareaField::new('subAreasUk', 'Вулиці/мікрорайони uk')->hideOnIndex()->setColumns(6)
             ->setHelp('По одному на рядок - для акордеона районів');
         if (\in_array('en', $this->locales, true)) {
             yield TextareaField::new('subAreasEn', 'Вулиці/мікрорайони en')->hideOnIndex()->setColumns(6)->setRequired(false);
+        }
+        if (\in_array('es', $this->locales, true)) {
+            yield TextareaField::new('subAreasEs', 'Вулиці/мікрорайони es')->hideOnIndex()->setColumns(6)->setRequired(false);
         }
         yield TextareaField::new('subAreasRu', 'Вулиці/мікрорайони ru')->hideOnIndex()->setColumns(6);
 
@@ -155,11 +179,17 @@ class ServiceDistrictCrudController extends AbstractCrudController
         if (\in_array('en', $this->locales, true)) {
             yield TextField::new('metaTitleEn', 'Meta title en')->hideOnIndex()->setColumns(6)->setRequired(false);
         }
+        if (\in_array('es', $this->locales, true)) {
+            yield TextField::new('metaTitleEs', 'Meta title es')->hideOnIndex()->setColumns(6)->setRequired(false);
+        }
         yield TextField::new('metaTitleRu', 'Meta title ru')->hideOnIndex()->setColumns(6);
         yield TextareaField::new('metaDescUk', 'Meta description uk')->hideOnIndex()->setColumns(6)
             ->setHelp('~150-160 символів');
         if (\in_array('en', $this->locales, true)) {
             yield TextareaField::new('metaDescEn', 'Meta description en')->hideOnIndex()->setColumns(6)->setRequired(false);
+        }
+        if (\in_array('es', $this->locales, true)) {
+            yield TextareaField::new('metaDescEs', 'Meta description es')->hideOnIndex()->setColumns(6)->setRequired(false);
         }
         yield TextareaField::new('metaDescRu', 'Meta description ru')->hideOnIndex()->setColumns(6);
 

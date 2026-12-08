@@ -65,6 +65,10 @@ class ServicePageImageCrudController extends AbstractCrudController
             yield TextField::new('captionEn', 'Підпис en')->setColumns(5)->setRequired(false)
                 ->setHelp('Порожньо = український підпис.');
         }
+        if (\in_array('es', $this->locales, true)) {
+            yield TextField::new('captionEs', 'Підпис es')->setColumns(5)->setRequired(false)
+                ->setHelp('Порожньо = український підпис.');
+        }
         yield TextField::new('captionRu', 'Підпис ru')->setColumns(5)
             ->setHelp('Порожньо = український підпис.');
         yield IntegerField::new('position', 'Порядок')->setColumns(2)

@@ -26,12 +26,12 @@ final class CatalogUrls
      * Перші сегменти фіксованих маршрутів сайту (src/Controller/Services, priority 10) і службових префіксів.
      * У схемах root і slug категорія (а в slug і послуга, з app.pages — і сторінка) живе на /<slug>/, тому такий slug
      * зробив би сторінку недосяжною (фіксований маршрут виграє) або навпаки; «ru» зловив би /ru/… uk-маршрутом.
-     * Сюди ж — префікс блогу (app.blog_prefix, reservedSegments()).
+     * Сюди ж — префікс блогу (app.blog_prefix, reservedSegments()). «sitemap-» — статична частина /sitemap-<мова>.xml (слаг з крапкою й так неможливий).
      * Юніт-тест CatalogUrlsTest звіряє список з маршрутами контролерів.
      */
     public const RESERVED_SEGMENTS = [
         'services', 'districts', 'blog', 'news', 'about', 'contacts', 'faq', 'reviews', 'privacy-policy',
-        'terms-of-service', 'thank-you', 'calculator-cleaning', 'calculator', 'lead', 'application', 'sitemap.xml', 'robots.txt', 'favicon.ico',
+        'terms-of-service', 'thank-you', 'calculator-cleaning', 'calculator', 'lead', 'application', 'sitemap.xml', 'sitemap-', 'robots.txt', 'favicon.ico',
         'ru', 'uk', 'api', 'admin', 'account', 'connect', 'login', 'logout', 'media', 'theme-live', 'bundles', '_',
     ];
 
@@ -44,6 +44,8 @@ final class CatalogUrls
         private readonly mixed $calculatorPath = [],
         #[Autowire('%app.locales%')]
         private readonly array $locales = LocalizedRoutes::DECLARED,
+        #[Autowire('%app.fixed_pages%')]
+        private readonly array $fixedPages = [],
     ) {
     }
 
@@ -61,7 +63,10 @@ final class CatalogUrls
      */
     public function reservedSegments(): array
     {
-        return array_values(array_unique(array_filter([...self::RESERVED_SEGMENTS, ...$this->locales, $this->blogPrefix, CalculatorRoutes::firstSegment($this->calculatorPath)])));
+        // вимкнений фіксований розділ (app.fixed_pages: false) адресу не тримає — там може жити сторінка app.pages
+        $reserved = array_diff(self::RESERVED_SEGMENTS, FixedPages::freedSegments($this->fixedPages));
+
+        return array_values(array_unique(array_filter([...$reserved, ...$this->locales, $this->blogPrefix, CalculatorRoutes::firstSegment($this->calculatorPath)])));
     }
 
     /**
