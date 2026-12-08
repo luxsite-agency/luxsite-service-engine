@@ -64,6 +64,7 @@ final class CatalogController extends AbstractController
         private readonly CrossCityDistricts $crossCity,
         private readonly LegacyUrls $legacy,
         private readonly SiteSettings $settings,
+        private readonly \App\ServiceSite\FixedPages $fixedPages,
     ) {
     }
 
@@ -75,6 +76,11 @@ final class CatalogController extends AbstractController
     )]
     public function index(Request $request): Response
     {
+        if (!$this->fixedPages->enabled('services')) {
+            $target = $this->fixedPages->path('services');
+
+            return $target === null ? throw $this->createNotFoundException() : $this->redirect(\App\ServiceSite\Redirect\RedirectPath::encode($target), 301);
+        }
         $site = $this->serviceSite($request);
 
         $itemsByCategory = $this->itemsByCategory($request);
