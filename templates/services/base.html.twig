@@ -631,7 +631,7 @@
                         {% if site_has_blog(site) %}<a href="{{ path('sv_blog') }}">{{ 'nav.blog'|trans({}, 'servicesite') }}</a>{% endif %}
                         {% if fixed_page_path('reviews') %}<a href="{{ fixed_page_path('reviews') }}">{{ 'nav.reviews'|trans({}, 'servicesite') }}</a>{% endif %}
                         {% if fixed_page_path('faq') %}<a href="{{ fixed_page_path('faq') }}">{{ 'nav.faq'|trans({}, 'servicesite') }}</a>{% endif %}
-                        {% if site.aboutFor(locale) or city.aboutFor(locale) %}<a href="{{ path('sv_about') }}">{{ 'nav.about'|trans({}, 'servicesite') }}</a>{% endif %}
+                        {% set _about = fixed_page_path('about') %}{% if _about and (_about != path('sv_about') or site.aboutFor(locale) or city.aboutFor(locale)) %}<a href="{{ _about }}">{{ 'nav.about'|trans({}, 'servicesite') }}</a>{% endif %}
                         {% if fixed_page_path('contacts') %}<a href="{{ fixed_page_path('contacts') }}">{{ 'nav.contacts'|trans({}, 'servicesite') }}</a>{% endif %}
                     {% endblock %}
                 </nav>
@@ -675,7 +675,7 @@
                     <a href="{{ path('sv_districts') }}">{{ 'nav.districts'|trans({}, 'servicesite') }}</a>
                     {% if site_has_blog(site) %}<a href="{{ path('sv_blog') }}">{{ 'nav.blog'|trans({}, 'servicesite') }}</a>{% endif %}
                     {% if fixed_page_path('faq') %}<a href="{{ fixed_page_path('faq') }}">{{ 'nav.faq'|trans({}, 'servicesite') }}</a>{% endif %}
-                    {% if site.aboutFor(locale) or city.aboutFor(locale) %}<a href="{{ path('sv_about') }}">{{ 'nav.about'|trans({}, 'servicesite') }}</a>{% endif %}
+                    {% set _about = fixed_page_path('about') %}{% if _about and (_about != path('sv_about') or site.aboutFor(locale) or city.aboutFor(locale)) %}<a href="{{ _about }}">{{ 'nav.about'|trans({}, 'servicesite') }}</a>{% endif %}
                     {% if fixed_page_path('contacts') %}<a href="{{ fixed_page_path('contacts') }}">{{ 'nav.contacts'|trans({}, 'servicesite') }}</a>{% endif %}
                     {#- сторінки app.pages з позначкою «У футері» (вакансії, ліцензії); вимкнено — нічого #}
                     {% for _fp in footer_pages(site) %}<a href="{{ path('sv_page', {path: _fp.path(locale)}) }}">{{ _fp.loc('title', locale) }}</a>{% endfor %}

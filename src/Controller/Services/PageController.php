@@ -45,6 +45,10 @@ final class PageController extends AbstractController
     )]
     public function about(Request $request): Response
     {
+        if (!$this->fixedPages->enabled('about')) {
+            $target = $this->fixedPages->path('about');
+            return $target === null ? throw $this->createNotFoundException() : $this->redirect(\App\ServiceSite\Redirect\RedirectPath::encode($target), 301);
+        }
         $site = $this->serviceSite($request);
         $city = $this->serviceCity($request);
         // сторінка прихована, поки нема тексту «Про нас» мовою сторінки — ні спільного (site), ні міського (city)
