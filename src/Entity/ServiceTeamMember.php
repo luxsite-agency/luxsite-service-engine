@@ -46,6 +46,9 @@ class ServiceTeamMember implements TimestampableInterface
     private ?string $nameEn = null;
 
     #[ORM\Column(length: 128, nullable: true)]
+    private ?string $nameEs = null;
+
+    #[ORM\Column(length: 128, nullable: true)]
     private ?string $nameRu = null;
 
     /** Роль/спеціалізація («Електромонтажник, стаж 12 років») */
@@ -56,6 +59,9 @@ class ServiceTeamMember implements TimestampableInterface
     private ?string $roleEn = null;
 
     #[ORM\Column(length: 255, nullable: true)]
+    private ?string $roleEs = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
     private ?string $roleRu = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
@@ -63,6 +69,9 @@ class ServiceTeamMember implements TimestampableInterface
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $descEn = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $descEs = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $descRu = null;
@@ -246,9 +255,21 @@ class ServiceTeamMember implements TimestampableInterface
         return $this->nameEn;
     }
 
+    public function getNameEs(): ?string
+    {
+        return $this->nameEs;
+    }
+
     public function setNameEn(?string $nameEn): self
     {
         $this->nameEn = $nameEn;
+
+        return $this;
+    }
+
+    public function setNameEs(?string $nameEs): self
+    {
+        $this->nameEs = $nameEs;
 
         return $this;
     }
@@ -258,9 +279,21 @@ class ServiceTeamMember implements TimestampableInterface
         return $this->roleEn;
     }
 
+    public function getRoleEs(): ?string
+    {
+        return $this->roleEs;
+    }
+
     public function setRoleEn(?string $roleEn): self
     {
         $this->roleEn = $roleEn;
+
+        return $this;
+    }
+
+    public function setRoleEs(?string $roleEs): self
+    {
+        $this->roleEs = $roleEs;
 
         return $this;
     }
@@ -270,9 +303,21 @@ class ServiceTeamMember implements TimestampableInterface
         return $this->descEn;
     }
 
+    public function getDescEs(): ?string
+    {
+        return $this->descEs;
+    }
+
     public function setDescEn(?string $descEn): self
     {
         $this->descEn = $descEn;
+
+        return $this;
+    }
+
+    public function setDescEs(?string $descEs): self
+    {
+        $this->descEs = $descEs;
 
         return $this;
     }

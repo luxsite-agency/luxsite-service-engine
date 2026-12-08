@@ -117,11 +117,17 @@ class ServiceCityCrudController extends AbstractCrudController
         if (\in_array('en', $this->locales, true)) {
             yield TextareaField::new('addressEn', 'Адреса (en)')->hideOnIndex()->setColumns(6);
         }
+        if (\in_array('es', $this->locales, true)) {
+            yield TextareaField::new('addressEs', 'Адреса (en)')->hideOnIndex()->setColumns(6);
+        }
         yield TextareaField::new('aboutWhereUk', '«Про нас»: де працюємо (uk)')->hideOnIndex()->setColumns(6)
             ->setHelp('Абзац під заголовком «Де ми працюємо» на сторінці «Про нас»: райони й передмістя цього міста. Порожньо - розділу не буде.');
         yield TextareaField::new('aboutWhereRu', '«Про нас»: де працюємо (ru)')->hideOnIndex()->setColumns(6);
         if (\in_array('en', $this->locales, true)) {
             yield TextareaField::new('aboutWhereEn', '«Про нас»: де працюємо (en)')->hideOnIndex()->setColumns(6);
+        }
+        if (\in_array('es', $this->locales, true)) {
+            yield TextareaField::new('aboutWhereEs', '«Про нас»: де працюємо (en)')->hideOnIndex()->setColumns(6);
         }
         yield HtmlField::new('aboutUk', '«Про нас» для міста (uk)')->hideOnIndex()->setColumns(6)
             ->setHelp('Повний текст сторінки «Про нас» лише для цього міста (можна з маркером <!--city-where-->). Порожньо = спільний текст бренду.');
@@ -132,6 +138,9 @@ class ServiceCityCrudController extends AbstractCrudController
             ->setHelp('Порожньо - на ru-сторінках буде українська.');
         if (\in_array('en', $this->locales, true)) {
             yield TextField::new('priceNoteEn', 'Умова про ціни для міста (en)')->hideOnIndex()->setColumns(6);
+        }
+        if (\in_array('es', $this->locales, true)) {
+            yield TextField::new('priceNoteEs', 'Умова про ціни для міста (en)')->hideOnIndex()->setColumns(6);
         }
         yield TextField::new('mapEmbedUrl', 'Карта: посилання для вставки')->hideOnIndex()->setColumns(12)
             ->setHelp('Google Maps: «Поділитися → Вставити карту», скопіювати адресу з src="…". Порожньо - блок карти на контактах не показуємо');
@@ -172,6 +181,9 @@ class ServiceCityCrudController extends AbstractCrudController
         if (\in_array('en', $this->locales, true)) {
             yield HtmlField::new('districtsIntroEn', 'Інтро районів en')->hideOnIndex()->setColumns(6);
         }
+        if (\in_array('es', $this->locales, true)) {
+            yield HtmlField::new('districtsIntroEs', 'Інтро районів es')->hideOnIndex()->setColumns(6);
+        }
         yield FormField::addTab('FAQ', 'fa fa-circle-question');
         yield CollectionField::new('faqUk', 'FAQ uk')->hideOnIndex()->setColumns(6)
             ->setEntryType(ServiceFaqItemType::class)
@@ -204,6 +216,21 @@ class ServiceCityCrudController extends AbstractCrudController
                 ->allowAdd()->allowDelete();
             yield TextField::new('metaTitleEn', 'Meta title en')->hideOnIndex()->setColumns(6);
             yield TextareaField::new('metaDescEn', 'Meta description en')->hideOnIndex()->setColumns(6);
+        }
+        if (\in_array('es', $this->locales, true)) {
+            yield FormField::addTab('English', 'fa fa-language');
+            yield TextField::new('nameNomEs', 'Назва міста es')->hideOnIndex()->setColumns(6)
+                ->setHelp('Без фолбеку на uk: порожньо — назва з поля uk.');
+            yield TextField::new('introTitleEs', 'H1 es')->hideOnIndex()->setColumns(6);
+            yield HtmlField::new('introTextEs', 'Інтро es')->hideOnIndex()->setColumns(12);
+            yield HtmlField::new('text2Es', 'Блок 2 es')->hideOnIndex()->setColumns(6);
+            yield HtmlField::new('text3Es', 'Блок 3 es')->hideOnIndex()->setColumns(6);
+            yield HtmlField::new('aboutEs', '«Про нас» для міста (en)')->hideOnIndex()->setColumns(12);
+            yield CollectionField::new('faqEs', 'FAQ es')->hideOnIndex()->setColumns(12)
+                ->setEntryType(ServiceFaqItemType::class)
+                ->allowAdd()->allowDelete();
+            yield TextField::new('metaTitleEs', 'Meta title es')->hideOnIndex()->setColumns(6);
+            yield TextareaField::new('metaDescEs', 'Meta description es')->hideOnIndex()->setColumns(6);
         }
     }
 }

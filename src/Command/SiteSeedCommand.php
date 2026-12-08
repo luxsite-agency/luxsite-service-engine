@@ -34,8 +34,8 @@ use Vich\UploaderBundle\Storage\StorageInterface;
  * збіг за slug (сайт, місто, категорія, послуга, район, пост, сторінка) чи за парою назва+місто (прайс, відгук, команда) —
  * оновлює поля з файлу, нічого не дублює; --purge-missing не робимо (видаляти — в адмінці).
  *
- * Схема файлу (усі тексти — uk, ru необов'язково; порожнє = не чіпати). Кожне поле `<key>_uk` має пару `<key>_ru` і `<key>_en`,
- * адреси — `slug_en` (категорії, послуги, райони, сторінки); en-запис існує на [uk, ru, en], коли заповнено title_en (name_en):
+ * Схема файлу (усі тексти — uk, ru необов'язково; порожнє = не чіпати). Кожне поле `<key>_uk` має пару `<key>_ru`, `<key>_en` і `<key>_es`,
+ * адреси — `slug_en`, `slug_es` (категорії, послуги, райони, сторінки); en-запис існує на [uk, ru, en], коли заповнено title_en (name_en):
  *   site: {slug, name, apex, schema_type?, hero_image?, about_title_uk?, about_uk?, about_ru?}
  *   cities: [{slug, host, apex: true|false, name_nom_uk, name_gen_uk?, name_dat_uk?, name_loc_uk?, name_*_ru?, phone?, email?,
  *             hours?, address_uk?, meta_title_uk?, meta_desc_uk?, intro_title_uk?, intro_text_uk?, text2_uk?, text3_uk?,
@@ -64,7 +64,7 @@ use Vich\UploaderBundle\Storage\StorageInterface;
 #[AsCommand(name: 'app:site:seed', description: 'Наповнити сайт з YAML (пак content/seed.yaml): сайт, міста, послуги, прайс, райони, відгуки, команда, блог, сторінки; ідемпотентно за slug')]
 final class SiteSeedCommand
 {
-    private const array LOC = ['Uk', 'Ru', 'En'];
+    private const array LOC = ['Uk', 'Ru', 'En', 'Es'];
 
     /** @var array<string, int> */
     private array $report = [];
@@ -253,7 +253,7 @@ final class SiteSeedCommand
         $cat = $this->em->getRepository(ServiceCategory::class)->findOneBy(['site' => $site, 'slugUk' => $d['slug']]);
         $new = $cat === null;
         $cat ??= (new ServiceCategory())->setSite($site)->setSlugUk($d['slug']);
-        $this->slugEn($cat, $d);
+        $this->ownSlugs($cat, $d);
         $this->loc($cat, $d, ['title' => 'title', 'lead' => 'lead', 'faq' => 'faq', 'desc' => 'desc', 'desc2' => 'desc2', 'desc3' => 'desc3', 'meta_title' => 'metaTitle', 'meta_desc' => 'metaDesc']);
         $cat->setPosition((int) ($d['position'] ?? ($i + 1) * 10));
         if (isset($d['landing'])) {
@@ -279,7 +279,7 @@ final class SiteSeedCommand
         $new = $item === null;
         $item ??= (new ServiceItem())->setSite($site)->setSlugUk($d['slug']);
         $item->setCategory($cat);
-        $this->slugEn($item, $d);
+        $this->ownSlugs($item, $d);
         // name_* (коротка назва) свідомо не з seed: site-csm має name_uk/name_ru з меню старого сайту, що досі ігнорувались —
         // повторний seed змінив би назви в меню й картках (23.11.2026); коротка назва — в адмінці
         $this->loc($item, $d, ['title' => 'title', 'lead' => 'lead', 'desc' => 'desc', 'desc2' => 'desc2', 'desc3' => 'desc3', 'tab_title' => 'tabTitle',
@@ -334,7 +334,7 @@ final class SiteSeedCommand
         $dist = $this->em->getRepository(ServiceDistrict::class)->findOneBy(['city' => $city, 'slugUk' => $d['slug']]);
         $new = $dist === null;
         $dist ??= (new ServiceDistrict())->setCity($city)->setSlugUk($d['slug']);
-        $this->slugEn($dist, $d);
+        $this->ownSlugs($dist, $d);
         $this->loc($dist, $d, ['name' => 'name', 'title' => 'title', 'lead' => 'lead', 'desc' => 'desc', 'group' => 'group', 'sub_areas' => 'subAreas',
             'meta_title' => 'metaTitle', 'meta_desc' => 'metaDesc', 'faq' => 'faq']);
         if (isset($d['primary'])) {
@@ -389,7 +389,7 @@ final class SiteSeedCommand
         $post = $this->em->getRepository(ServicePost::class)->findOneBy(['site' => $site, 'slugUk' => $d['slug']]);
         $new = $post === null;
         $post ??= (new ServicePost())->setSite($site)->setSlugUk($d['slug']);
-        $this->slugEn($post, $d);
+        $this->ownSlugs($post, $d);
         $this->loc($post, $d, ['title' => 'title', 'lead' => 'lead', 'desc' => 'desc', 'meta_title' => 'metaTitle', 'meta_desc' => 'metaDesc']);
         $post->setPublishedAt($this->date($d['published'] ?? 'now'));
         $post->setActive(true);
@@ -410,13 +410,13 @@ final class SiteSeedCommand
             $page->setSlugRu($d['slug_ru'] !== null ? (string) $d['slug_ru'] : null);
         }
         // body_uk/body_ru — синонім desc_* (так поле зветься в паках, що переносять сторінки зі старої CMS)
-        foreach (['uk', 'ru', 'en'] as $l) {
+        foreach (['uk', 'ru', 'en', 'es'] as $l) {
             if (\array_key_exists('body_' . $l, $d) && !\array_key_exists('desc_' . $l, $d)) {
                 $d['desc_' . $l] = $d['body_' . $l];
             }
             unset($d['body_' . $l]);
         }
-        $this->slugEn($page, $d);
+        $this->ownSlugs($page, $d);
         $this->loc($page, $d, ['title' => 'title', 'h1' => 'h1', 'lead' => 'lead', 'desc' => 'desc', 'meta_title' => 'metaTitle', 'meta_desc' => 'metaDesc']);
         if (\array_key_exists('template', $d)) {
             $page->setTemplate($d['template'] !== null ? (string) $d['template'] : null);
@@ -461,15 +461,16 @@ final class SiteSeedCommand
      */
     private function extra(array $values, array $current): array
     {
-        $langs = array_values(array_intersect(['uk', 'en'], $this->locales)) ?: ['uk'];
+        // скаляр — усіма мовами розгортання; ru окремо лише там, де нема uk (інакше ru бере uk, як і раніше)
+        $langs = array_values(array_filter($this->locales, fn (string $l): bool => $l !== 'ru' || !\in_array('uk', $this->locales, true))) ?: ['uk'];
         foreach ($values as $key => $value) {
             $key = (string) $key;
             if (preg_match('/^[a-z0-9_]{1,40}$/', $key) !== 1) {
                 throw new \RuntimeException(sprintf('pages: extra — ключ «%s»: лише [a-z0-9_], до 40 символів (як в app.custom_fields).', $key));
             }
             if (\is_array($value)) {
-                if (array_diff(array_keys($value), ['uk', 'ru', 'en']) !== []) {
-                    throw new \RuntimeException(sprintf('pages: extra.%s — мови лише uk, ru, en.', $key));
+                if (array_diff(array_keys($value), ['uk', 'ru', 'en', 'es']) !== []) {
+                    throw new \RuntimeException(sprintf('pages: extra.%s — мови лише uk, ru, en, es.', $key));
                 }
                 $current[$key] = array_map(static fn ($v): string => \is_scalar($v) ? (string) $v : '', $value);
             } elseif ($value === null || trim((string) $value) === '') {
@@ -575,14 +576,17 @@ final class SiteSeedCommand
     }
 
     /**
-     * `slug_en` (англомовне розгортання): порожньо або null — адреса з українського слагу. Відсутній ключ не чіпає поле.
+     * `slug_en`, `slug_es` (мови без фолбеку на uk): порожньо або null — адреса з українського слагу. Відсутній ключ не чіпає поле.
      *
      * @param array<string, mixed> $d
      */
-    private function slugEn(object $e, array $d): void
+    private function ownSlugs(object $e, array $d): void
     {
-        if (\array_key_exists('slug_en', $d) && method_exists($e, 'setSlugEn')) {
-            $e->setSlugEn($d['slug_en'] !== null && $d['slug_en'] !== '' ? (string) $d['slug_en'] : null);
+        foreach (['En', 'Es'] as $suffix) {
+            $k = 'slug_' . strtolower($suffix);
+            if (\array_key_exists($k, $d) && method_exists($e, 'setSlug' . $suffix)) {
+                $e->{'setSlug' . $suffix}($d[$k] !== null && $d[$k] !== '' ? (string) $d[$k] : null);
+            }
         }
     }
 

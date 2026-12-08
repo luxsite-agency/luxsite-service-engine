@@ -37,6 +37,7 @@ class ServicePageRepository extends ServiceEntityRepository
         $slug = (string) end($segments);
         $condition = match ($locale) {
             'en' => '(p.slugEn = :slug OR (p.slugEn IS NULL AND p.slugUk = :slug))',
+            'es' => '(p.slugEs = :slug OR (p.slugEs IS NULL AND p.slugUk = :slug))',
             'ru' => '(p.slugRu = :slug OR (p.slugRu IS NULL AND p.slugUk = :slug))',
             default => 'p.slugUk = :slug',
         };

@@ -48,6 +48,9 @@ class ServiceCategoryCity implements TimestampableInterface
     private ?string $titleEn = null;
 
     #[ORM\Column(length: 255, nullable: true)]
+    private ?string $titleEs = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
     private ?string $titleRu = null;
 
     #[ORM\Column(length: 255, nullable: true)]
@@ -55,6 +58,9 @@ class ServiceCategoryCity implements TimestampableInterface
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $metaTitleEn = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $metaTitleEs = null;
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $metaTitleRu = null;
@@ -66,6 +72,9 @@ class ServiceCategoryCity implements TimestampableInterface
     private ?string $metaDescEn = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $metaDescEs = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $metaDescRu = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
@@ -73,6 +82,9 @@ class ServiceCategoryCity implements TimestampableInterface
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $descEn = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $descEs = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $descRu = null;
@@ -84,6 +96,9 @@ class ServiceCategoryCity implements TimestampableInterface
     private ?string $desc2En = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $desc2Es = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $desc2Ru = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
@@ -91,6 +106,9 @@ class ServiceCategoryCity implements TimestampableInterface
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $desc3En = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $desc3Es = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $desc3Ru = null;
@@ -278,9 +296,21 @@ class ServiceCategoryCity implements TimestampableInterface
         return $this->titleEn;
     }
 
+    public function getTitleEs(): ?string
+    {
+        return $this->titleEs;
+    }
+
     public function setTitleEn(?string $titleEn): self
     {
         $this->titleEn = $titleEn;
+
+        return $this;
+    }
+
+    public function setTitleEs(?string $titleEs): self
+    {
+        $this->titleEs = $titleEs;
 
         return $this;
     }
@@ -290,9 +320,21 @@ class ServiceCategoryCity implements TimestampableInterface
         return $this->metaTitleEn;
     }
 
+    public function getMetaTitleEs(): ?string
+    {
+        return $this->metaTitleEs;
+    }
+
     public function setMetaTitleEn(?string $metaTitleEn): self
     {
         $this->metaTitleEn = $metaTitleEn;
+
+        return $this;
+    }
+
+    public function setMetaTitleEs(?string $metaTitleEs): self
+    {
+        $this->metaTitleEs = $metaTitleEs;
 
         return $this;
     }
@@ -302,9 +344,21 @@ class ServiceCategoryCity implements TimestampableInterface
         return $this->metaDescEn;
     }
 
+    public function getMetaDescEs(): ?string
+    {
+        return $this->metaDescEs;
+    }
+
     public function setMetaDescEn(?string $metaDescEn): self
     {
         $this->metaDescEn = $metaDescEn;
+
+        return $this;
+    }
+
+    public function setMetaDescEs(?string $metaDescEs): self
+    {
+        $this->metaDescEs = $metaDescEs;
 
         return $this;
     }
@@ -314,9 +368,21 @@ class ServiceCategoryCity implements TimestampableInterface
         return $this->descEn;
     }
 
+    public function getDescEs(): ?string
+    {
+        return $this->descEs;
+    }
+
     public function setDescEn(?string $descEn): self
     {
         $this->descEn = $descEn;
+
+        return $this;
+    }
+
+    public function setDescEs(?string $descEs): self
+    {
+        $this->descEs = $descEs;
 
         return $this;
     }
@@ -326,9 +392,21 @@ class ServiceCategoryCity implements TimestampableInterface
         return $this->desc2En;
     }
 
+    public function getDesc2Es(): ?string
+    {
+        return $this->desc2Es;
+    }
+
     public function setDesc2En(?string $desc2En): self
     {
         $this->desc2En = $desc2En;
+
+        return $this;
+    }
+
+    public function setDesc2Es(?string $desc2Es): self
+    {
+        $this->desc2Es = $desc2Es;
 
         return $this;
     }
@@ -338,9 +416,21 @@ class ServiceCategoryCity implements TimestampableInterface
         return $this->desc3En;
     }
 
+    public function getDesc3Es(): ?string
+    {
+        return $this->desc3Es;
+    }
+
     public function setDesc3En(?string $desc3En): self
     {
         $this->desc3En = $desc3En;
+
+        return $this;
+    }
+
+    public function setDesc3Es(?string $desc3Es): self
+    {
+        $this->desc3Es = $desc3Es;
 
         return $this;
     }

@@ -98,6 +98,9 @@ class ServiceCity implements TimestampableInterface
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $addressEn = null;
 
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $addressEs = null;
+
     /**
      * Абзац «Де ми працюємо» для сторінки «Про нас». Сам текст «Про нас» спільний
      * для всіх міст і написаний під Київ, тому райони й передмістя живуть тут,
@@ -119,6 +122,9 @@ class ServiceCity implements TimestampableInterface
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $aboutWhereEn = null;
 
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $aboutWhereEs = null;
+
     /**
      * Рядок лише для цього міста (10.2026): «Мінімальний виклик — від 1500 грн». Виводиться під таблицями цін (головна,
      * послуга), біля підсумку калькулятора й під заголовком форми заявки (інлайн і модалка). Тексти паку (prices.note,
@@ -132,6 +138,9 @@ class ServiceCity implements TimestampableInterface
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $priceNoteEn = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $priceNoteEs = null;
 
     /**
      * Ідентифікатор лічильника: GTM-XXXXXXX (Tag Manager), G-XXXXXXXXXX (GA4
@@ -246,30 +255,59 @@ class ServiceCity implements TimestampableInterface
     #[ORM\Column(length: 64, nullable: true)]
     private ?string $nameNomEn = null;
 
+    // англійська версія (22.10.2026): без фолбеку на uk
+    #[ORM\Column(length: 64, nullable: true)]
+    private ?string $nameNomEs = null;
+
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $metaTitleEn = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $metaTitleEs = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $metaDescEn = null;
 
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $metaDescEs = null;
+
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $introTitleEn = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $introTitleEs = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $introTextEn = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $introTextEs = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $text2En = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $text2Es = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $text3En = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $text3Es = null;
 
     /** @var list<array{q: string, a: string}>|null */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $faqEn = null;
 
+    /** @var list<array{q: string, a: string}>|null */
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    private ?array $faqEs = null;
+
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $aboutEn = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $aboutEs = null;
 
     /** Інтро над акордеоном районів */
     #[ORM\Column(type: Types::TEXT, nullable: true)]
@@ -280,6 +318,9 @@ class ServiceCity implements TimestampableInterface
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $districtsIntroEn = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $districtsIntroEs = null;
 
     /**
      * Сирий текст «Про нас» міста для мови сторінки: uk і ru — українське поле (так сторінку й пункт меню вмикали до 22.10.2026),
@@ -467,9 +508,21 @@ class ServiceCity implements TimestampableInterface
         return $this->addressEn;
     }
 
+    public function getAddressEs(): ?string
+    {
+        return $this->addressEs;
+    }
+
     public function setAddressEn(?string $addressEn): self
     {
         $this->addressEn = $addressEn === '' ? null : $addressEn;
+
+        return $this;
+    }
+
+    public function setAddressEs(?string $addressEs): self
+    {
+        $this->addressEs = $addressEs === '' ? null : $addressEs;
 
         return $this;
     }
@@ -503,9 +556,21 @@ class ServiceCity implements TimestampableInterface
         return $this->aboutWhereEn;
     }
 
+    public function getAboutWhereEs(): ?string
+    {
+        return $this->aboutWhereEs;
+    }
+
     public function setAboutWhereEn(?string $aboutWhereEn): self
     {
         $this->aboutWhereEn = $aboutWhereEn === '' ? null : $aboutWhereEn;
+
+        return $this;
+    }
+
+    public function setAboutWhereEs(?string $aboutWhereEs): self
+    {
+        $this->aboutWhereEs = $aboutWhereEs === '' ? null : $aboutWhereEs;
 
         return $this;
     }
@@ -539,9 +604,21 @@ class ServiceCity implements TimestampableInterface
         return $this->priceNoteEn;
     }
 
+    public function getPriceNoteEs(): ?string
+    {
+        return $this->priceNoteEs;
+    }
+
     public function setPriceNoteEn(?string $priceNoteEn): self
     {
         $this->priceNoteEn = $priceNoteEn === '' ? null : $priceNoteEn;
+
+        return $this;
+    }
+
+    public function setPriceNoteEs(?string $priceNoteEs): self
+    {
+        $this->priceNoteEs = $priceNoteEs === '' ? null : $priceNoteEs;
 
         return $this;
     }
@@ -948,9 +1025,21 @@ class ServiceCity implements TimestampableInterface
         return $this->districtsIntroEn;
     }
 
+    public function getDistrictsIntroEs(): ?string
+    {
+        return $this->districtsIntroEs;
+    }
+
     public function setDistrictsIntroEn(?string $districtsIntroEn): self
     {
         $this->districtsIntroEn = $districtsIntroEn === '' ? null : $districtsIntroEn;
+
+        return $this;
+    }
+
+    public function setDistrictsIntroEs(?string $districtsIntroEs): self
+    {
+        $this->districtsIntroEs = $districtsIntroEs === '' ? null : $districtsIntroEs;
 
         return $this;
     }
@@ -1014,9 +1103,21 @@ class ServiceCity implements TimestampableInterface
         return $this->nameNomEn;
     }
 
+    public function getNameNomEs(): ?string
+    {
+        return $this->nameNomEs;
+    }
+
     public function setNameNomEn(?string $nameNomEn): self
     {
         $this->nameNomEn = $nameNomEn === '' ? null : $nameNomEn;
+
+        return $this;
+    }
+
+    public function setNameNomEs(?string $nameNomEs): self
+    {
+        $this->nameNomEs = $nameNomEs === '' ? null : $nameNomEs;
 
         return $this;
     }
@@ -1026,9 +1127,21 @@ class ServiceCity implements TimestampableInterface
         return $this->metaTitleEn;
     }
 
+    public function getMetaTitleEs(): ?string
+    {
+        return $this->metaTitleEs;
+    }
+
     public function setMetaTitleEn(?string $metaTitleEn): self
     {
         $this->metaTitleEn = $metaTitleEn === '' ? null : $metaTitleEn;
+
+        return $this;
+    }
+
+    public function setMetaTitleEs(?string $metaTitleEs): self
+    {
+        $this->metaTitleEs = $metaTitleEs === '' ? null : $metaTitleEs;
 
         return $this;
     }
@@ -1038,9 +1151,21 @@ class ServiceCity implements TimestampableInterface
         return $this->metaDescEn;
     }
 
+    public function getMetaDescEs(): ?string
+    {
+        return $this->metaDescEs;
+    }
+
     public function setMetaDescEn(?string $metaDescEn): self
     {
         $this->metaDescEn = $metaDescEn === '' ? null : $metaDescEn;
+
+        return $this;
+    }
+
+    public function setMetaDescEs(?string $metaDescEs): self
+    {
+        $this->metaDescEs = $metaDescEs === '' ? null : $metaDescEs;
 
         return $this;
     }
@@ -1050,9 +1175,21 @@ class ServiceCity implements TimestampableInterface
         return $this->introTitleEn;
     }
 
+    public function getIntroTitleEs(): ?string
+    {
+        return $this->introTitleEs;
+    }
+
     public function setIntroTitleEn(?string $introTitleEn): self
     {
         $this->introTitleEn = $introTitleEn === '' ? null : $introTitleEn;
+
+        return $this;
+    }
+
+    public function setIntroTitleEs(?string $introTitleEs): self
+    {
+        $this->introTitleEs = $introTitleEs === '' ? null : $introTitleEs;
 
         return $this;
     }
@@ -1062,9 +1199,21 @@ class ServiceCity implements TimestampableInterface
         return $this->introTextEn;
     }
 
+    public function getIntroTextEs(): ?string
+    {
+        return $this->introTextEs;
+    }
+
     public function setIntroTextEn(?string $introTextEn): self
     {
         $this->introTextEn = $introTextEn === '' ? null : $introTextEn;
+
+        return $this;
+    }
+
+    public function setIntroTextEs(?string $introTextEs): self
+    {
+        $this->introTextEs = $introTextEs === '' ? null : $introTextEs;
 
         return $this;
     }
@@ -1074,9 +1223,21 @@ class ServiceCity implements TimestampableInterface
         return $this->text2En;
     }
 
+    public function getText2Es(): ?string
+    {
+        return $this->text2Es;
+    }
+
     public function setText2En(?string $text2En): self
     {
         $this->text2En = $text2En === '' ? null : $text2En;
+
+        return $this;
+    }
+
+    public function setText2Es(?string $text2Es): self
+    {
+        $this->text2Es = $text2Es === '' ? null : $text2Es;
 
         return $this;
     }
@@ -1086,9 +1247,21 @@ class ServiceCity implements TimestampableInterface
         return $this->text3En;
     }
 
+    public function getText3Es(): ?string
+    {
+        return $this->text3Es;
+    }
+
     public function setText3En(?string $text3En): self
     {
         $this->text3En = $text3En === '' ? null : $text3En;
+
+        return $this;
+    }
+
+    public function setText3Es(?string $text3Es): self
+    {
+        $this->text3Es = $text3Es === '' ? null : $text3Es;
 
         return $this;
     }
@@ -1099,10 +1272,24 @@ class ServiceCity implements TimestampableInterface
         return $this->faqEn;
     }
 
+    /** @return list<array{q: string, a: string}>|null */
+    public function getFaqEs(): ?array
+    {
+        return $this->faqEs;
+    }
+
     /** @param list<array{q: string, a: string}>|null $faqEn */
     public function setFaqEn(?array $faqEn): self
     {
         $this->faqEn = $faqEn === [] ? null : $faqEn;
+
+        return $this;
+    }
+
+    /** @param list<array{q: string, a: string}>|null $faqEs */
+    public function setFaqEs(?array $faqEs): self
+    {
+        $this->faqEs = $faqEs === [] ? null : $faqEs;
 
         return $this;
     }
@@ -1112,9 +1299,21 @@ class ServiceCity implements TimestampableInterface
         return $this->aboutEn;
     }
 
+    public function getAboutEs(): ?string
+    {
+        return $this->aboutEs;
+    }
+
     public function setAboutEn(?string $aboutEn): self
     {
         $this->aboutEn = $aboutEn === '' ? null : $aboutEn;
+
+        return $this;
+    }
+
+    public function setAboutEs(?string $aboutEs): self
+    {
+        $this->aboutEs = $aboutEs === '' ? null : $aboutEs;
 
         return $this;
     }

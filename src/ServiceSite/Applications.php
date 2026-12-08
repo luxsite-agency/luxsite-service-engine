@@ -147,7 +147,7 @@ final class Applications
     {
         $form = $this->forms[$key];
         $ru = $locale === 'ru';
-        $en = $locale === 'en';
+        $en = \in_array($locale, SiteLocales::OWN_CONTENT, true); // es — поки англійською (тексти форм рушія лише uk/ru/en)
         $in = $request->request;
         $base = [];
         foreach (self::BASE as $name => $max) {
