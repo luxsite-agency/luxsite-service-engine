@@ -625,9 +625,9 @@
             <div class="container">
                 <nav id="site-nav">
                     {% block nav %}
-                        <a href="{{ path('sv_services') }}">{{ 'nav.services'|trans({}, 'servicesite') }}</a>
+                        {% if fixed_page_path('services') %}<a href="{{ fixed_page_path('services') }}">{{ 'nav.services'|trans({}, 'servicesite') }}</a>{% endif %}
                         {% if site_has_calculator(site) %}<a href="{{ path('sv_calculator') }}">{{ 'nav.calculator'|trans({}, 'servicesite') }}</a>{% endif %}
-                        <a href="{{ path('sv_districts') }}">{{ 'nav.districts'|trans({}, 'servicesite') }}</a>
+                        {% if fixed_page_path('districts') %}<a href="{{ fixed_page_path('districts') }}">{{ 'nav.districts'|trans({}, 'servicesite') }}</a>{% endif %}
                         {% if site_has_blog(site) %}<a href="{{ path('sv_blog') }}">{{ 'nav.blog'|trans({}, 'servicesite') }}</a>{% endif %}
                         {% if fixed_page_path('reviews') %}<a href="{{ fixed_page_path('reviews') }}">{{ 'nav.reviews'|trans({}, 'servicesite') }}</a>{% endif %}
                         {% if fixed_page_path('faq') %}<a href="{{ fixed_page_path('faq') }}">{{ 'nav.faq'|trans({}, 'servicesite') }}</a>{% endif %}
@@ -670,9 +670,9 @@
                 <script>if (window.matchMedia('(min-width: 760px)').matches) { document.querySelectorAll('details.footer-cat').forEach(function (d) { d.open = true; }); }</script>
                 {% endif %}{% endif %}
                 <nav>
-                    <a href="{{ path('sv_services') }}">{{ 'nav.services'|trans({}, 'servicesite') }}</a>
+                    {% if fixed_page_path('services') %}<a href="{{ fixed_page_path('services') }}">{{ 'nav.services'|trans({}, 'servicesite') }}</a>{% endif %}
                     {% if site_has_calculator(site) %}<a href="{{ path('sv_calculator') }}">{{ 'nav.calculator'|trans({}, 'servicesite') }}</a>{% endif %}
-                    <a href="{{ path('sv_districts') }}">{{ 'nav.districts'|trans({}, 'servicesite') }}</a>
+                    {% if fixed_page_path('districts') %}<a href="{{ fixed_page_path('districts') }}">{{ 'nav.districts'|trans({}, 'servicesite') }}</a>{% endif %}
                     {% if site_has_blog(site) %}<a href="{{ path('sv_blog') }}">{{ 'nav.blog'|trans({}, 'servicesite') }}</a>{% endif %}
                     {% if fixed_page_path('faq') %}<a href="{{ fixed_page_path('faq') }}">{{ 'nav.faq'|trans({}, 'servicesite') }}</a>{% endif %}
                     {% set _about = fixed_page_path('about') %}{% if _about and (_about != path('sv_about') or site.aboutFor(locale) or city.aboutFor(locale)) %}<a href="{{ _about }}">{{ 'nav.about'|trans({}, 'servicesite') }}</a>{% endif %}
