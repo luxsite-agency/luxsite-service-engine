@@ -34,12 +34,15 @@ final class StudioImageMock
             str_starts_with($file, 'moved') => new MockResponse('', ['http_code' => 301, 'response_headers' => ['location' => 'https://lingualcloud.com/a.webp']]),
             str_starts_with($file, 'inner') => new MockResponse('', ['http_code' => 302, 'response_headers' => ['location' => 'http://127.0.0.1/a.webp']]),
             str_starts_with($file, 'html') => new MockResponse('<html>not an image</html>', ['response_headers' => ['content-type' => 'image/jpeg']]),
-            // 16 МБ потоком без Content-Length: ліміт 15 МБ має спрацювати на читанні тіла
+            // справжній PNG і 16 МБ хвоста потоком без Content-Length: без ліміту 15 МБ це збереглося б як картинка
             str_starts_with($file, 'big') => new MockResponse((static function (): \Generator {
+                yield ImageFetchMock::png(64, 48);
                 for ($i = 0; $i < 16; ++$i) {
                     yield str_repeat("\0", 1_000_000);
                 }
-            })(), ['response_headers' => ['content-type' => 'image/jpeg']]),
+            })(), ['response_headers' => ['content-type' => 'image/png']]),
+            // обрізаний PNG: заголовок цілий (getimagesize бачить 64×48), пікселі не декодуються
+            str_starts_with($file, 'broken') => new MockResponse(substr(ImageFetchMock::png(64, 48), 0, 40), ['response_headers' => ['content-type' => 'image/png']]),
             default => new MockResponse('nope', ['http_code' => 404]),
         };
     }

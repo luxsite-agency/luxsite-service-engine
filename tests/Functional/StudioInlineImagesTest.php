@@ -333,6 +333,12 @@ final class StudioInlineImagesTest extends HttpKernelTestCase
         $this->assertCoverNotSaved('html.jpg', 'ext-c7');
     }
 
+    public function testCoverThatDoesNotDecodeIsNotSaved(): void
+    {
+        // старий шлях відкидав такі файли через imagecreatefromstring — новий теж не має міняти добру обкладинку на биту
+        $this->assertCoverNotSaved('broken.png', 'ext-c8');
+    }
+
     private function assertCoverNotSaved(string $file, string $externalId): void
     {
         $host = $this->site($this->slug . '.example');
