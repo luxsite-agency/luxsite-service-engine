@@ -286,6 +286,20 @@ final class StudioInlineImagesTest extends HttpKernelTestCase
         self::assertCount(1, StudioImageMock::callsTo('https://lingualcloud.com/a.webp'));
     }
 
+    public function testStudioCoverQueryOnlyRedirectKeepsPath(): void
+    {
+        // RFC 3986: «?v=2» відносно /covers/x/qredir.webp — той самий шлях з новим query, не каталог /covers/x/?v=2
+        $host = $this->site($this->slug . '.example');
+        $cover = 'https://lingualcloud.com/uploads/covers/' . $this->slug . '/qredir.webp';
+        $name = 'studio-' . substr(sha1($cover), 0, 16) . '.jpg';
+        $this->mark($name);
+
+        $r = $this->put($host, 'ext-c9', $this->payload('<p>Текст.</p>', 'Стаття', ['cover_url' => $cover]));
+        self::assertSame(Response::HTTP_CREATED, $r->getStatusCode(), (string) $r->getContent());
+        self::assertSame($name, $this->post($host)->getImageName());
+        self::assertCount(1, StudioImageMock::callsTo($cover . '?v=2'), 'другий хоп — той самий файл з ?v=2');
+    }
+
     public function testCoverFromForeignHostIsNotRequested(): void
     {
         $host = $this->site($this->slug . '.example');

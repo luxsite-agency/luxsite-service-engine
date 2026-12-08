@@ -26,6 +26,9 @@ final class StudioImageMock
         $file = basename((string) parse_url($url, \PHP_URL_PATH));
 
         return match (true) {
+            // редирект лише з query (Location: ?v=2): шлях і ім'я файлу лишаються, міняється тільки query
+            str_starts_with($file, 'qredir') && str_contains($url, '?v=2') => new MockResponse(self::webp(120, 80), ['response_headers' => ['content-type' => 'image/webp']]),
+            str_starts_with($file, 'qredir') => new MockResponse('', ['http_code' => 302, 'response_headers' => ['location' => '?v=2']]),
             // справжній WebP, як віддає панель
             str_starts_with($file, 'a.') || str_starts_with($file, 'w') => new MockResponse(self::webp(120, 80), ['response_headers' => ['content-type' => 'image/webp']]),
             // PNG під іменем .jpg: розширення збереженого файлу — за вмістом, не за адресою
