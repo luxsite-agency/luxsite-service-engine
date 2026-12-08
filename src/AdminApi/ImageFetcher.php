@@ -161,7 +161,7 @@ final class ImageFetcher
         return filter_var($ip, \FILTER_VALIDATE_IP) === false || IpUtils::checkIp($ip, self::BLOCKED);
     }
 
-    /** Абсолютний URL з Location (абсолютний, //host, /шлях чи відносний). */
+    /** Абсолютний URL з Location (абсолютний, //host, /шлях, ?query, #фрагмент чи відносний). */
     private function resolve(string $base, string $location): string
     {
         if (preg_match('~^https?://~i', $location)) {
@@ -174,6 +174,13 @@ final class ImageFetcher
         }
         if (str_starts_with($location, '/')) {
             return $origin . $location;
+        }
+        // RFC 3986 5.2.2: лише query («?v=2») — той самий шлях з новим query; лише фрагмент — та сама адреса
+        if (str_starts_with($location, '?')) {
+            return $origin . ($b['path'] ?? '/') . $location;
+        }
+        if (str_starts_with($location, '#')) {
+            return $origin . ($b['path'] ?? '/') . (isset($b['query']) ? '?' . $b['query'] : '');
         }
         $dir = preg_replace('~[^/]*$~', '', $b['path'] ?? '/', 1) ?? '/';
 

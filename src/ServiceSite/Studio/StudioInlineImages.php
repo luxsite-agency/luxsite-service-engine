@@ -28,6 +28,8 @@ final class StudioInlineImages
     public const string DIR = 'service_post';
     private const int MAX_BYTES = 15_000_000;
     private const int TIMEOUT = 30;
+    /** обкладинка понад 25 Мп — не обкладинка, а GD на ній з'їв би понад 100 МБ пам'яті при перевірці декодування */
+    private const int COVER_MAX_PIXELS = 25_000_000;
     /** IMAGETYPE_* → розширення; SVG і решта не приймаються */
     private const array TYPES = [\IMAGETYPE_JPEG => 'jpg', \IMAGETYPE_PNG => 'png', \IMAGETYPE_WEBP => 'webp', \IMAGETYPE_GIF => 'gif', \IMAGETYPE_AVIF => 'avif'];
     private const string GONE = "\u{E000}studio-img-gone\u{E000}";
@@ -252,6 +254,65 @@ final class StudioInlineImages
         }
 
         return '/media/' . self::DIR . '/' . $base . '.' . $ext;
+    }
+
+    /**
+     * Обкладинка статті (cover_url): той самий захищений шлях, що й картинки в тексті — https, порт 443, хост студії на
+     * кожному хопі, без приватних адрес, до 15 МБ. Ім'я — як і до цього шляху, studio-<sha1 адреси>.jpg (розширення
+     * не за вмістом): обкладинки, вже збережені на сайтах, повторна публікація не перекачує.
+     *
+     * @param list<string> $ownHosts хости сайту: вони й їхні піддомени — не студія
+     *
+     * @return string|null ім'я файлу в public/media/service_post для ServicePost::imageName; null — не скачалось
+     */
+    public function cover(string $url, ?string $current, array $ownHosts): ?string
+    {
+        $name = 'studio-' . substr(sha1($url), 0, 16) . '.jpg';
+        if ($current === $name) {
+            return $name;
+        }
+        try {
+            $file = $this->fetcher->fetch($url, self::MAX_BYTES, fn (string $hop): bool => $this->isFetchable($hop, $ownHosts), self::TIMEOUT);
+        } catch (\Throwable) {
+            return null;
+        }
+        $dir = $this->projectDir . '/public/media/' . self::DIR;
+        try {
+            $info = @getimagesize($file);
+            if (!\is_array($info) || $info[0] <= 0 || $info[1] <= 0 || !isset(self::TYPES[$info[2]])
+                || $info[0] * $info[1] > self::COVER_MAX_PIXELS || !self::decodes($file)
+                || (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir))) {
+                return null;
+            }
+            $tmp = $dir . '/.' . $name . '.' . bin2hex(random_bytes(4));
+            if (!@copy($file, $tmp) || !@rename($tmp, $dir . '/' . $name)) {
+                @unlink($tmp);
+
+                return null;
+            }
+        } finally {
+            @unlink($file);
+        }
+
+        return $name;
+    }
+
+    /**
+     * Пікселі справді декодуються: обрізаний файл з цілим заголовком getimagesize пропускає, а битою обкладинкою
+     * не можна замінити добру (старий шлях відкидав такі через imagecreatefromstring). Розмір перевірено до виклику —
+     * COVER_MAX_PIXELS тримає пам'ять GD в межах.
+     */
+    private static function decodes(string $file): bool
+    {
+        $bin = @file_get_contents($file);
+        $im = \is_string($bin) && $bin !== '' ? @imagecreatefromstring($bin) : false;
+        unset($bin);
+        if ($im === false) {
+            return false;
+        }
+        unset($im);
+
+        return true;
     }
 
     /**
