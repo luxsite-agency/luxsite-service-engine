@@ -143,7 +143,7 @@ final class StudioArticleController extends AbstractController
         // зовнішні посилання — nofollow noopener (панель теж це робить; тут страховка для інших відправників)
         $body = $this->nofollowExternal($body, $request->getHost());
         $credit = isset($data['cover_credit']) && \is_string($data['cover_credit']) && trim($data['cover_credit']) !== ''
-            ? "\n<p class=\"post-photo-credit\" style=\"font-size:.85em;color:#6b7280\">" . htmlspecialchars(trim($data['cover_credit']), ENT_QUOTES) . "</p>\n" : '';
+            ? "\n<p class=\"post-photo-credit\">" . htmlspecialchars(trim($data['cover_credit']), ENT_QUOTES) . "</p>\n" : '';
         $html = $body . $this->faqHtml($data['faq'] ?? [], $lang) . $this->relatedHtml($data['related'] ?? [], $lang) . $this->sourcesHtml($data['sources'] ?? [], $lang) . $credit;
         $lead = isset($data['lead']) ? trim((string) $data['lead']) : null;
         $metaTitle = isset($data['meta_title']) ? mb_substr(trim((string) $data['meta_title']), 0, 255) : null;
