@@ -248,6 +248,104 @@ final class StudioInlineImagesTest extends HttpKernelTestCase
         self::assertSame([], StudioImageMock::$calls);
     }
 
+    /*
+     * Обкладинка (cover_url) — той самий захищений шлях, що й картинки в тексті: https, порт 443, хост студії на кожному
+     * хопі, без приватних адрес, до 15 МБ. Ім'я файлу як і раніше — studio-<sha1 адреси>.jpg, тож обкладинки, вже
+     * збережені на сайтах, повторна публікація не перекачує. Не скачалось — стаття однаково приймається, без обкладинки.
+     */
+
+    public function testStudioCoverIsDownloadedOnceUnderLegacyName(): void
+    {
+        $host = $this->site($this->slug . '.example');
+        $cover = 'https://lingualcloud.com/uploads/covers/' . $this->slug . '/a.webp';
+        $name = 'studio-' . substr(sha1($cover), 0, 16) . '.jpg';
+        $this->mark($name);
+
+        $r = $this->put($host, 'ext-c1', $this->payload('<p>Текст.</p>', 'Стаття', ['cover_url' => $cover]));
+        self::assertSame(Response::HTTP_CREATED, $r->getStatusCode(), (string) $r->getContent());
+        self::assertSame($name, $this->post($host)->getImageName(), 'обкладинка під старим іменем');
+        self::assertFileExists($this->mediaDir . '/' . $name);
+        self::assertSame(IMAGETYPE_WEBP, getimagesize($this->mediaDir . '/' . $name)[2] ?? null, 'на диску — та сама картинка');
+
+        $r = $this->put($host, 'ext-c1', $this->payload('<p>Текст оновлено.</p>', 'Стаття', ['cover_url' => $cover]));
+        self::assertSame(Response::HTTP_OK, $r->getStatusCode(), (string) $r->getContent());
+        self::assertSame($name, $this->post($host)->getImageName());
+        self::assertCount(1, StudioImageMock::callsTo($cover), 'повторна публікація не качає вдруге');
+    }
+
+    public function testStudioCoverRedirectWithinStudioIsFollowed(): void
+    {
+        $host = $this->site($this->slug . '.example');
+        $cover = 'https://' . self::PANEL . '/uploads/covers/' . $this->slug . '/moved.webp';
+        $name = 'studio-' . substr(sha1($cover), 0, 16) . '.jpg';
+        $this->mark($name);
+
+        $r = $this->put($host, 'ext-c2', $this->payload('<p>Текст.</p>', 'Стаття', ['cover_url' => $cover]));
+        self::assertSame(Response::HTTP_CREATED, $r->getStatusCode(), (string) $r->getContent());
+        self::assertSame($name, $this->post($host)->getImageName(), 'панель переїхала на інший хост студії — обкладинка є');
+        self::assertCount(1, StudioImageMock::callsTo('https://lingualcloud.com/a.webp'));
+    }
+
+    public function testCoverFromForeignHostIsNotRequested(): void
+    {
+        $host = $this->site($this->slug . '.example');
+        $cover = 'https://images.example.org/photos/' . $this->slug . '/a.webp';
+
+        $r = $this->put($host, 'ext-c3', $this->payload('<p>Текст.</p>', 'Стаття', ['cover_url' => $cover]));
+        self::assertSame(Response::HTTP_CREATED, $r->getStatusCode(), 'стаття приймається: ' . $r->getContent());
+        self::assertNull($this->post($host)->getImageName(), 'без обкладинки');
+        self::assertSame([], StudioImageMock::$calls, 'за чужою адресою не ходили');
+        self::assertFileDoesNotExist($this->mediaDir . '/studio-' . substr(sha1($cover), 0, 16) . '.jpg');
+    }
+
+    public function testCoverRedirectToInternalAddressIsRefused(): void
+    {
+        $host = $this->site($this->slug . '.example');
+        $cover = 'https://lingualcloud.com/uploads/covers/' . $this->slug . '/inner.webp';
+
+        $r = $this->put($host, 'ext-c4', $this->payload('<p>Текст.</p>', 'Стаття', ['cover_url' => $cover]));
+        self::assertSame(Response::HTTP_CREATED, $r->getStatusCode(), (string) $r->getContent());
+        self::assertNull($this->post($host)->getImageName());
+        self::assertCount(1, StudioImageMock::callsTo($cover));
+        self::assertSame([], StudioImageMock::callsTo('127.0.0.1'), 'внутрішня адреса запиту не отримала');
+        self::assertFileDoesNotExist($this->mediaDir . '/studio-' . substr(sha1($cover), 0, 16) . '.jpg');
+    }
+
+    public function testCoverOnStudioHostResolvingToPrivateAddressIsRefused(): void
+    {
+        // *.lingualcloud.com — студія, але DNS віддає 10.0.0.5 (HostResolverStub): запит не йде
+        $host = $this->site($this->slug . '.example');
+        $cover = 'https://private.lingualcloud.com/uploads/covers/' . $this->slug . '/a.webp';
+
+        $r = $this->put($host, 'ext-c5', $this->payload('<p>Текст.</p>', 'Стаття', ['cover_url' => $cover]));
+        self::assertSame(Response::HTTP_CREATED, $r->getStatusCode(), (string) $r->getContent());
+        self::assertNull($this->post($host)->getImageName());
+        self::assertSame([], StudioImageMock::$calls);
+    }
+
+    public function testCoverOverSizeLimitIsNotSaved(): void
+    {
+        $this->assertCoverNotSaved('big.jpg', 'ext-c6');
+    }
+
+    public function testCoverThatIsNotImageIsNotSaved(): void
+    {
+        $this->assertCoverNotSaved('html.jpg', 'ext-c7');
+    }
+
+    private function assertCoverNotSaved(string $file, string $externalId): void
+    {
+        $host = $this->site($this->slug . '.example');
+        $cover = 'https://lingualcloud.com/uploads/covers/' . $this->slug . '/' . $file;
+        $this->mark('studio-' . substr(sha1($cover), 0, 16) . '.jpg');
+
+        $r = $this->put($host, $externalId, $this->payload('<p>Текст.</p>', 'Стаття', ['cover_url' => $cover]));
+        self::assertSame(Response::HTTP_CREATED, $r->getStatusCode(), (string) $r->getContent());
+        self::assertNull($this->post($host)->getImageName());
+        self::assertCount(1, StudioImageMock::callsTo($cover), 'запит один, на хост студії');
+        self::assertFileDoesNotExist($this->mediaDir . '/studio-' . substr(sha1($cover), 0, 16) . '.jpg');
+    }
+
     private function site(string $apex): string
     {
         $em = $this->em();

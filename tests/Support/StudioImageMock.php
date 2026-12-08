@@ -34,6 +34,12 @@ final class StudioImageMock
             str_starts_with($file, 'moved') => new MockResponse('', ['http_code' => 301, 'response_headers' => ['location' => 'https://lingualcloud.com/a.webp']]),
             str_starts_with($file, 'inner') => new MockResponse('', ['http_code' => 302, 'response_headers' => ['location' => 'http://127.0.0.1/a.webp']]),
             str_starts_with($file, 'html') => new MockResponse('<html>not an image</html>', ['response_headers' => ['content-type' => 'image/jpeg']]),
+            // 16 МБ потоком без Content-Length: ліміт 15 МБ має спрацювати на читанні тіла
+            str_starts_with($file, 'big') => new MockResponse((static function (): \Generator {
+                for ($i = 0; $i < 16; ++$i) {
+                    yield str_repeat("\0", 1_000_000);
+                }
+            })(), ['response_headers' => ['content-type' => 'image/jpeg']]),
             default => new MockResponse('nope', ['http_code' => 404]),
         };
     }
