@@ -42,7 +42,11 @@ parameters:
     # Довільні сторінки (адмінка → «Сторінки»: вакансії, ліцензії, будь-який текст) від кореня сайту: /<слаг>/ і
     # /<батько>/<слаг>/, ru — /ru/…; у sitemap, футері (позначка «У футері»), галерея зображень. false = вимкнено
     # (маршрут не спрацьовує, меню адмінки без пункту) — як на сайтах до v0.9.34.
-    app.fixed_pages: { faq: true, contacts: true, reviews: true, privacy: true, terms: true }
+    # Карта на кожну мову (сайт з кількома мовами, де так було до переїзду): /sitemap.xml — індекс /sitemap-<мова>.xml, у карті мови —
+    # лише її адреси з xhtml:link усіх мов; robots.txt називає всі карти. false — одна карта на всі мови, /sitemap-<мова>.xml — 404.
+    app.sitemap_split_locales: false
+    # services, districts — індекси /services/ і /districts/: false (404) для сайту без каталогу чи районів
+    app.fixed_pages: { faq: true, contacts: true, reviews: true, privacy: true, terms: true, services: true, districts: true }
     app.pages: false
     # Російська версія сайту (/ru/…): full — як є (типово); noindex — ru ще без перекладу (тексти записів падають на uk):
     # кожна /ru/-сторінка «noindex, follow» (meta і X-Robots-Tag), без hreflang на обох мовах, sitemap лише з uk-адресами;
@@ -117,6 +121,9 @@ parameters:
     # address: {street, locality, region, postal_code, country} (street замінює адресу міста),
     # area_served: рядок або список назв Place (порожнє — City); name_with_city: false — лише назва бренду.
     # порожньо = поле в розмітку не йде
+    # Strict-Transport-Security з кожною відповіддю рушія (HTML, 404, robots): напр. 'max-age=31536000; includeSubDomains'
+    # для сайту, що переїжджає з краю, який його слав. Порожньо — заголовка нема (TLS і HSTS зазвичай ставить край/traefik).
+    app.hsts: ''
     app.schema: { legal_name: '', founder: '', opening_hours: '', price_range: '$$', address: {}, area_served: '', name_with_city: true }
     # 301-редіректи зі старого сайту (ключ = старий слаг першого рівня без слешів):
     #   { city: slug|null, item: slug-послуги|null, route: назва-маршруту|null, locale: uk|ru }

@@ -32,6 +32,7 @@ final class DistrictController extends AbstractController
         private readonly ServiceCalcTypeRepository $calcTypes,
         private readonly ServiceCalcFactorRepository $calcFactors,
         private readonly CalculatorAvailability $calculator,
+        private readonly \App\ServiceSite\FixedPages $fixedPages,
     ) {
     }
 
@@ -43,6 +44,11 @@ final class DistrictController extends AbstractController
     )]
     public function index(Request $request): Response
     {
+        if (!$this->fixedPages->enabled('districts')) {
+            $target = $this->fixedPages->path('districts');
+
+            return $target === null ? throw $this->createNotFoundException() : $this->redirect(\App\ServiceSite\Redirect\RedirectPath::encode($target), 301);
+        }
         $city = $this->serviceCity($request);
         $primary = $this->districts->findPrimaryByCity($city);
         $groupLocale = \in_array($request->getLocale(), \App\ServiceSite\SiteLocales::OWN_CONTENT, true) ? $request->getLocale() : 'uk';

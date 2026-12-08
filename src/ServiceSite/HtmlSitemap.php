@@ -98,14 +98,15 @@ final class HtmlSitemap
             }
         }
 
-        $fixed = [['title' => $this->t('nav.services', $locale), 'url' => $this->path('sv_services', [], $locale)]];
-        if ($this->districts->findActiveByCity($city) !== []) {
+        // вимкнений (app.fixed_pages.services|districts: false) чи перенаправлений розділ у карту не йде — як faq, reviews
+        $fixed = ($this->fixedPages?->enabled('services') ?? true) ? [['title' => $this->t('nav.services', $locale), 'url' => $this->path('sv_services', [], $locale)]] : [];
+        if (($this->fixedPages?->enabled('districts') ?? true) && $this->districts->findActiveByCity($city) !== []) {
             $fixed[] = ['title' => $this->t('nav.districts', $locale), 'url' => $this->path('sv_districts', [], $locale)];
         }
         if ($this->calculator->isAvailable($site, $city)) {
             $fixed[] = ['title' => $this->t('nav.calculator', $locale), 'url' => $this->path('sv_calculator', [], $locale)];
         }
-        if ($site->aboutFor($locale) !== null || $city->aboutFor($locale) !== null) {
+        if (($this->fixedPages?->enabled('about') ?? true) && ($site->aboutFor($locale) !== null || $city->aboutFor($locale) !== null)) {
             $fixed[] = ['title' => $this->t('nav.about', $locale), 'url' => $this->path('sv_about', [], $locale)];
         }
         foreach (['sv_reviews' => 'nav.reviews', 'sv_faq' => 'nav.faq', 'sv_contacts' => 'nav.contacts'] as $route => $key) {

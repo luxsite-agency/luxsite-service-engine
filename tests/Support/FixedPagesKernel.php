@@ -15,7 +15,7 @@ final class FixedPagesKernel extends Kernel
     protected function configureContainer(ContainerConfigurator $container): void
     {
         parent::configureContainer($container);
-        $container->parameters()->set('app.fixed_pages', ['faq' => false, 'contacts' => '/our-office/', 'reviews' => false, 'privacy' => '/legal/', 'terms' => false]);
+        $container->parameters()->set('app.fixed_pages', ['faq' => false, 'contacts' => '/our-office/', 'reviews' => false, 'privacy' => '/legal/', 'terms' => false, 'about' => '/team/']);
     }
 
     public function getCacheDir(): string

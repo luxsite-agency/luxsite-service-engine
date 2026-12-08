@@ -20,6 +20,7 @@ site-<key>/
 ├── themes/<key>/                   # → public/themes/<key>/ рушія: лого, фавікони, хіро, og, theme.css
 ├── translations/servicesite.*.yaml # → translations/site/ рушія: бренд-тексти, що перекривають дефолти
 ├── templates/                      # → templates/site/ рушія: свій дизайн (шаблони замість однойменних у рушії), необов'язково
+├── public/                         # → public/ рушія: корінь сайту (/assets/*, llms.txt, іконки), необов'язково
 ├── content/                        # початкові тексти (для нового сайту; на проді живуть у БД)
 ├── seo/                            # семантика, meta, технічні зауваження
 ├── studio/                         # промпти content-studio (без токенів)
@@ -28,6 +29,22 @@ site-<key>/
 
 Клієнтського PHP у паку нема: потрібна функція — PR у рушій (як у shop-engine, п. 8 консиліуму 06.10). Свій дизайн —
 є: Twig-шаблони в `templates/` паку (розділ «Свій дизайн»), без PHP.
+
+**Корінь сайту `public/` (з 02.12.2026).** Файли віддає nginx раніше за PHP рушія за тим самим шляхом: `public/assets/style.css`
+→ `/assets/style.css`, `public/llms.txt`, `public/favicon.ico`. `robots.txt` і `sitemap*.xml` у `public/` — відмова: їх віддає рушій (noindex міста → `Disallow: /`, адреси з БД).
+Для сайту, що переїжджає зі статики з адресами файлів 1:1. `bin/site validate` відмовляє:
+- не-статиці (лише `.css .js .txt .xml .json .webmanifest`, картинки, шрифти, `.pdf`; не `.php` і не `.html` — сторінки рендерить рушій);
+- прихованим файлам;
+- файлам рушія (`index.php`, `assets/admin-*.js`);
+- текам `themes/ media/ theme-live/ bundles/ build/`.
+
+Кеш: у nginx рушія (`traefik.conf` стенда, `edge.conf` docker-проду) будь-який файл з `?v=<хеш>` іде з
+`Cache-Control: public, max-age=31536000, immutable`, без `?v=` — без нього. Перенесений сайт, де статика жила під
+immutable без версії (воркер ставив його на всі `/assets/*`), оголошує префікси в `site.yaml`: `static_immutable: ['/assets/']` —
+`bin/site deploy` вписує їх у map nginx релізу, і файли за префіксом кешуються на рік і без `?v=` (`/assets/admin-*` рушія — ні).
+Тоді змінений файл — нове ім'я або `?v=` у посиланнях. Префікс — тека від кореня зі слешем у кінці, не `themes/ media/` тощо.
+FastPanel-прод має свій nginx, там обидва правила треба додати окремо. Коментарі з файлів кореня не прибираються (на відміну від `themes/`) — пак кладе їх уже чистими.
+HSTS для такого сайту — `app.hsts` (нижче), не в nginx. У шаблонах паку адреса з версією — `{{ theme.asset('assets/calc.js') }}` → `/assets/calc.js?v=<md5:8>`.
 
 ## Як рушій підхоплює пак
 
@@ -51,6 +68,13 @@ site-<key>/
    `services/base.html.twig`, `services/catalog/item.html.twig`, `partials/_img.html.twig`…), перекриває шаблон рушія.
    Частково: `{% extends '@engine/services/home.html.twig' %}` і свої блоки; повністю: свій файл без `extends`
    (змінні контролера ті самі — список у шаблоні рушія). Власні partial-и паку — у `partials/`.
+   Скрипти й віджет заявки рушія в `services/base.html.twig` теж у блоках:
+   - `engine_head_scripts` — тексти валідації форм (`FORM_MSG`) і бургер меню;
+   - `engine_body_scripts` — джерело заявки (`sv_src`), події `dataLayer`, «Читати далі» у відгуках;
+   - `lead_widget` — плаваюча кнопка, модальна форма `/lead` і її скрипт.
+
+   `main_attributes` — атрибути `<main>` (наприклад, ` id="main"` для посилання «до змісту» зі своєї шапки).
+   Пак, що переносить сайт 1:1 зі своїми формами й аналітикою, перекриває їх порожніми. Без паку HTML той самий.
 
 **Команда:** `bin/site theme new <key>` створює тему в паку — `themes/<key>/theme.css` (якщо нема) і заготовки
 `templates/services/base.html.twig`, `templates/services/home.html.twig` як `{% extends '@engine/…' %}` з усіма блоками
@@ -98,6 +122,8 @@ live (токен) > пак > рушій.
 
 ### Параметри `config/parameters.yaml` (дефолти рушія в `config/services.yaml`)
 
+- `app.hsts: 'max-age=31536000; includeSubDomains'` — `Strict-Transport-Security` з кожною відповіддю рушія (з 02.12.2026; за замовчуванням порожньо — нема).
+
 | Параметр | Дефолт | Для чого |
 |---|---|---|
 | `app.catalog.url_scheme` | `flat` | `flat` = `/services/<послуга>/`; `nested` = `/services/<категорія>/<послуга>/` + сторінки категорій; `root` = `/<категорія>/<послуга>/` від кореня (як у сайтів з Joomla; фіксовані сторінки мають пріоритет, невідомий `/<x>/` — legacy-редирект або 404); `slug` = послуга `/<послуга>/` і категорія `/<категорія>/` від кореня одним сегментом (старі CMS, де кожна сторінка жила на `/<слаг>/`; невідомий `/<x>/` — legacy-редирект або 404, не категорія; див. «Адреси від кореня» нижче). Послуга під чужою категорією — 301 на справжню адресу (nested/root). Маршрути — `config/routes/catalog/<scheme>.yaml`, вибір у `Kernel::configureRoutes`. У коді посилання на послугу — лише `service_path(item, locale)` (Twig) / `CatalogUrls::itemParams()` (PHP). |
@@ -114,7 +140,8 @@ live (токен) > пак > рушій.
 | `app.schema.address` | `{}` | Мапа рядків `{street, locality, region, postal_code, country}`. Заповнений `street` замінює всю міську адресу на PostalAddress; інакше поведінка як раніше. |
 | `app.schema.area_served` | `''` | Рядок або список рядків → Place або список Place; порожнє — City поточного міста. |
 | `app.schema.name_with_city` | `true` | `false` — назва бізнесу лише `site.name`, без міста. |
-| `app.fixed_pages` | `{faq: true, contacts: true, reviews: true, privacy: true, terms: true}` | Ключі без `sv_`: `true` — як раніше; `false` — 404 без посилань; шлях `/…` — 301 на той самий хост, посилання ведуть одразу на ціль. Обидва варіанти прибирають сторінку з XML/HTML-карти. Ціль без мовного префікса отримує префікс поточної мови (типова мова — без нього); явний префікс зберігається. Інші типи та зовнішні URL заборонені. |
+| `app.sitemap_split_locales` | `false` | `true` — карта на кожну мову розгортання: `/sitemap.xml` — індекс `/sitemap-<мова>.xml` (lastmod — найновіший у мові), у карті мови — лише її адреси з `xhtml:link` усіх мов і `x-default`; `robots.txt` називає всі карти. `false` — одна карта, `/sitemap-<мова>.xml` — 404. Шаблони `services/sitemap.xml.twig` (змінні `entries` з `route` і `record` кожного запису — запис сторінки, послуги, поста; `null` для головної й розділів; `sitemapLocale` — мова карти або `null`) і `services/sitemap-index.xml.twig` пак може перекрити (свої lastmod/changefreq/priority). `robots.txt` — шаблон `services/robots.txt.twig` (`rules`, `sitemaps`); місто під noindex і хост без тенанта однаково отримують `Disallow: /`. |
+| `app.fixed_pages` | `{faq: true, contacts: true, reviews: true, privacy: true, terms: true, services: true, districts: true}` (+ `about`, типово `true`) | Ключі без `sv_`; `services`, `districts` — індекси розділів `/services/` і `/districts/` (сайт без каталогу чи районів: `false`; хлібні крихти сторінок послуг і районів на індекс не зважають — для сайту, де ці сторінки є, розділ не вимикайте); `true` — як раніше; `false` — 404 без посилань, а адреса розділу (`/faq/`, `/about/`…) звільняється для сторінки `app.pages` з тим самим слагом (перенесений сайт, де це звичайні сторінки; адмінка й seed такий слаг приймають); шлях `/…` — 301 на той самий хост, посилання ведуть одразу на ціль. Обидва варіанти прибирають сторінку з XML/HTML-карти. Ціль без мовного префікса отримує префікс поточної мови (типова мова — без нього); явний префікс зберігається. Інші типи та зовнішні URL заборонені. |
 | `app.legacy_redirects` | `{}` | 301 зі старого сайту (`App\ServiceSite\LegacyUrls`, спрацьовує до роутингу). Ключ = старий шлях без слешів по краях (`старий-слаг`, `services/heating/old-slug`, `ru/services/x`), exact-match зі слешем і без. Значення: цільовий шлях рядком (`/services/heating/new-slug/`), `{ path: … }` або старий формат `{city, item, route, locale}`. Збирається з `seo/legacy-redirects.yaml` паку командою `app:site:redirects` (нижче). |
 | `app.gone_prefixes` | `[]` | Прибрані розділи старого сайту → 410 Gone (`['/n/']` — дорвеї зламу). |
 | `app.seo_not_found_limit`, `app.seo_not_found_days` | `10000`, `90` | Журнал 404 в адмінці (розділ «SEO → Журнал 404»): скільки адрес на сайт і скільки днів з останнього звернення зберігати; решта прибирається сама (див. «Редиректи зі старого сайту»). |
@@ -399,6 +426,7 @@ pages:
 | `hub` | картки обраних послуг (поле «Послуги хаба», `items:` у seed — slug послуг будь-яких категорій сайту) у порядку каталогу; вимкнені й не надавані в місті не показуються | `templates/services/page/_hub.html.twig` (змінна `hubItems`) |
 | `sitemap` | HTML-карта: категорії → послуги, сторінки з дочірніми, статті (лише на апексі), розділи (послуги, райони, калькулятор, про нас, відгуки, FAQ, контакти). Ті самі правила, що в `sitemap.xml`: без noindex-записів, непосадкових категорій і сторінок «не в карті» | `templates/services/page/_sitemap.html.twig` (змінна `htmlSitemap`: `catalog`, `pages`, `posts`, `fixed`) |
 | `form:<ключ>` | форма `services/page/form/<ключ>.html.twig` (з паку чи рушія; файлу нема — сторінка без форми). У рушії: `form:lead` — стандартна форма заявки | свій файл у `templates/services/page/form/` паку (контекст: `site`, `city`, `page`, `locale`) |
+| `view:<ключ>` | уся сторінка шаблоном паку `services/page/view/<ключ>.html.twig` замість `show.html.twig` (з 02.12.2026; калькулятор, своя розмітка, свій JS у `block javascripts`); файлу нема — звичайна сторінка | `{% extends 'services/page/show.html.twig' %}` і свої блоки (`page_body`, `page_extra`, `javascripts`); змінні ті самі, що в `show.html.twig` |
 
 - **H1** — поле «H1» (`h1_uk/ru`), порожньо = заголовок; заголовок лишається назвою в меню, крихтах, списках і `<title>`.
 - **noindex** сторінки (і всіх її дочірніх): `noindex, follow` у meta і `X-Robots-Tag`, поза `sitemap.xml` і HTML-картою;
