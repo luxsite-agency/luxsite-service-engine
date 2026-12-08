@@ -165,6 +165,24 @@ final class StudioInlineImagesTest extends HttpKernelTestCase
         self::assertSame([], glob($this->mediaDir . '/studio-' . substr(sha1($notImage), 0, 16) . '.*'), 'HTML замість картинки не збережено');
     }
 
+    public function testRedirectIsFollowedOnlyToStudioHost(): void
+    {
+        $host = $this->site($this->slug . '.example');
+        $moved = 'https://' . self::PANEL . '/uploads/inline/' . $this->slug . '/moved.webp';
+        $inner = 'https://lingualcloud.com/uploads/inline/' . $this->slug . '/inner.webp';
+        $name = 'studio-' . substr(sha1($moved), 0, 16) . '.webp';
+        $this->mark($name);
+        $body = '<p>Текст.</p><figure><img src="' . $moved . '" alt="x"></figure><figure><img src="' . $inner . '" alt="y"><figcaption>Зникне</figcaption></figure>';
+
+        $r = $this->put($host, 'ext-10', $this->payload($body));
+        self::assertSame(Response::HTTP_CREATED, $r->getStatusCode(), (string) $r->getContent());
+
+        self::assertSame('<p>Текст.</p><figure><img src="/media/service_post/' . $name . '" alt="x"></figure>', $this->post($host)->getDescUk());
+        self::assertFileExists($this->mediaDir . '/' . $name);
+        self::assertSame([$moved, 'https://lingualcloud.com/a.webp', $inner], StudioImageMock::$calls, 'на 127.0.0.1 запиту не було');
+        self::assertSame([], glob($this->mediaDir . '/studio-' . substr(sha1($inner), 0, 16) . '.*'));
+    }
+
     public function testRepublishDoesNotDownloadAgain(): void
     {
         $host = $this->site($this->slug . '.example');

@@ -30,6 +30,9 @@ final class StudioImageMock
             str_starts_with($file, 'a.') || str_starts_with($file, 'w') => new MockResponse(self::webp(120, 80), ['response_headers' => ['content-type' => 'image/webp']]),
             // PNG під іменем .jpg: розширення збереженого файлу — за вмістом, не за адресою
             str_starts_with($file, 'p') => new MockResponse(ImageFetchMock::png(64, 48), ['response_headers' => ['content-type' => 'image/jpeg']]),
+            // панель переїхала (301 на інший хост студії) і редирект на внутрішню адресу
+            str_starts_with($file, 'moved') => new MockResponse('', ['http_code' => 301, 'response_headers' => ['location' => 'https://lingualcloud.com/a.webp']]),
+            str_starts_with($file, 'inner') => new MockResponse('', ['http_code' => 302, 'response_headers' => ['location' => 'http://127.0.0.1/a.webp']]),
             str_starts_with($file, 'html') => new MockResponse('<html>not an image</html>', ['response_headers' => ['content-type' => 'image/jpeg']]),
             default => new MockResponse('nope', ['http_code' => 404]),
         };
