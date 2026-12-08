@@ -75,8 +75,9 @@ final class SiteReceiverMessages
      * Гаряча подія: event = call (натиснули дзвінок), form (надіслали форму; fields — її поля) або інша.
      *
      * @param array<string, mixed> $b
+     * @param int $messageMax межа поля message (решта полів — 400); більша — коли Telegram лишився єдиним каналом заявки
      */
-    public static function hot(array $b, string $loc, string $dev): string
+    public static function hot(array $b, string $loc, string $dev, int $messageMax = 400): string
     {
         $page = \is_array($b['p'] ?? null) && isset($b['p'][0]) ? self::str($b['p'][0]) : '';
         $where = ($loc !== '' ? $loc : 'Unknown location') . ' · ' . self::flag($b) . ' · ' . $dev;
@@ -90,7 +91,7 @@ final class SiteReceiverMessages
                 // як у JS: порожнє, 0, false, null — пропускаємо; рядок "0" — ні
                 $v = self::str($raw);
                 if ($v !== '' && $raw !== 0 && $raw !== 0.0 && $raw !== false) {
-                    $lines .= "\n\u{2022} " . (self::LABELS[$k] ?? (string) $k) . ': ' . mb_substr($v, 0, 400);
+                    $lines .= "\n\u{2022} " . (self::LABELS[$k] ?? (string) $k) . ': ' . mb_substr($v, 0, $k === 'message' ? $messageMax : 400);
                 }
             }
             $header = str_contains($page, '/contact/') ? "\u{1F4DD} WEBSITE CONTACT FORM (site feedback)" : "\u{1F534}\u{1F4DD} CONSULTATION FORM SUBMITTED";
