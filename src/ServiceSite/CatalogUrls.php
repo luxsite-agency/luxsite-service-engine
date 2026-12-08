@@ -26,12 +26,12 @@ final class CatalogUrls
      * Перші сегменти фіксованих маршрутів сайту (src/Controller/Services, priority 10) і службових префіксів.
      * У схемах root і slug категорія (а в slug і послуга, з app.pages — і сторінка) живе на /<slug>/, тому такий slug
      * зробив би сторінку недосяжною (фіксований маршрут виграє) або навпаки; «ru» зловив би /ru/… uk-маршрутом.
-     * Сюди ж — префікс блогу (app.blog_prefix, reservedSegments()).
+     * Сюди ж — префікс блогу (app.blog_prefix, reservedSegments()). «sitemap-» — статична частина /sitemap-<мова>.xml (слаг з крапкою й так неможливий).
      * Юніт-тест CatalogUrlsTest звіряє список з маршрутами контролерів.
      */
     public const RESERVED_SEGMENTS = [
         'services', 'districts', 'blog', 'news', 'about', 'contacts', 'faq', 'reviews', 'privacy-policy',
-        'terms-of-service', 'thank-you', 'calculator-cleaning', 'calculator', 'lead', 'application', 'sitemap.xml', 'robots.txt', 'favicon.ico',
+        'terms-of-service', 'thank-you', 'calculator-cleaning', 'calculator', 'lead', 'application', 'sitemap.xml', 'sitemap-', 'robots.txt', 'favicon.ico',
         'ru', 'uk', 'api', 'admin', 'account', 'connect', 'login', 'logout', 'media', 'theme-live', 'bundles', '_',
     ];
 

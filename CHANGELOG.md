@@ -4,6 +4,11 @@
 
 ## Невипущене
 
+- **Карта на кожну мову і robots.txt шаблоном.** `app.sitemap_split_locales: true` — `/sitemap.xml` стає індексом `/sitemap-<мова>.xml`
+  (адреси мови + `xhtml:link` усіх мов). Записи карти несуть `route` і `record` — пак у своєму `sitemap.xml.twig` бере lastmod/priority з полів сторінки.
+  `robots.txt` рендериться шаблоном `services/robots.txt.twig` (байти ті самі); пак може задати свої правила, noindex міста — як і було `Disallow: /`.
+  Дій не треба: типово `false`.
+
 - **`app.fixed_pages.services` і `districts`.** Індекси `/services/` і `/districts/` вимикаються налаштуванням сайту, як
   `faq` чи `reviews`: `false` → 404, шлях → 301, посилання в меню, на головній і в картах зникають. Дія: нема (типово `true`).
 

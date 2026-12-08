@@ -1,0 +1,6 @@
+{#- robots.txt сервісного хоста: rules — правила рушія, sitemaps — карта (і карти мов при app.sitemap_split_locales).
+    Пак може перекрити шаблон своїми правилами; хост без тенанта і місто під noindex сюди не доходять (Disallow: /). -#}
+{{ rules|join("\n") }}
+
+{% for s in sitemaps %}Sitemap: {{ s }}
+{% endfor %}

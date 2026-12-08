@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+
+# pack robots
+User-agent: GPTBot
+Disallow: /
+
+{% for s in sitemaps %}Sitemap: {{ s }}
+{% endfor %}
