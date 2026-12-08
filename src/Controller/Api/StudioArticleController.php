@@ -22,7 +22,6 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
-use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * Приймач статей від content-studio (зовнішній сервіс генерації статей).
@@ -49,14 +48,11 @@ final class StudioArticleController extends AbstractController
 
     public function __construct(
         private readonly EntityManagerInterface $em,
-        private readonly HttpClientInterface $http,
         private readonly \Symfony\Component\Routing\RouterInterface $router,
         #[Autowire(env: 'STUDIO_API_TOKEN')]
         private readonly string $apiToken,
         private readonly AdminApiTokens $tokens,
         private readonly \Symfony\Component\Security\Core\Role\RoleHierarchyInterface $roles,
-        #[Autowire(param: 'kernel.project_dir')]
-        private readonly string $projectDir,
         private readonly SiteLocales $locales,
         private readonly StudioInlineImages $inlineImages,
     ) {
@@ -137,7 +133,7 @@ final class StudioArticleController extends AbstractController
         }
 
         // картинки панелі в тексті — до себе (не скачалось — картинка зникає): на сайті клієнта не може бути хотлінків
-        // на content-studio (рішення 02.12.2026); обкладинка — окремо, downloadCover
+        // на content-studio (рішення 02.12.2026); обкладинка — тим самим шляхом, StudioInlineImages::cover() нижче
         $ownHosts = array_values(array_filter([$request->getHost(), $site->getApexDomain()]));
         $body = $this->inlineImages->localize($body, $ownHosts);
         // зовнішні посилання — nofollow noopener (панель теж це робить; тут страховка для інших відправників)
@@ -203,7 +199,8 @@ final class StudioArticleController extends AbstractController
             };
         }
         if (!$manualCover && !empty($data['cover_url']) && \is_string($data['cover_url'])) {
-            $name = $this->downloadCover((string) $data['cover_url'], $post->getImageName());
+            // той самий шлях, що й картинки в тексті: лише хост студії, без приватних адрес, до 15 МБ
+            $name = $this->inlineImages->cover((string) $data['cover_url'], $post->getImageName(), $ownHosts);
             if ($name !== null) {
                 $post->setImageName($name);
             }
@@ -275,34 +272,6 @@ final class StudioArticleController extends AbstractController
         }
 
         return $site;
-    }
-
-    /**
-     * Обкладинка з панелі → public/media/service_post/studio-<sha1>.jpg (той самий каталог, що й Vich-мапінг
-     * service_post_media). Повторна публікація з тим самим URL не перекачує файл.
-     */
-    private function downloadCover(string $url, ?string $current): ?string
-    {
-        if (!preg_match('~^https://~', $url)) {
-            return null;
-        }
-        $name = 'studio-' . substr(sha1($url), 0, 16) . '.jpg';
-        if ($current === $name) {
-            return $name;
-        }
-        $dir = $this->projectDir . '/public/media/service_post';
-        @mkdir($dir, 0775, true);
-        try {
-            $bin = $this->http->request('GET', $url, ['timeout' => 30])->getContent();
-        } catch (\Throwable) {
-            return null;
-        }
-        if (\strlen($bin) < 1000 || !@imagecreatefromstring($bin)) {
-            return null;
-        }
-        file_put_contents($dir . '/' . $name, $bin);
-
-        return $name;
     }
 
     /** rel="nofollow noopener" target="_blank" для всіх посилань на чужі хости */
