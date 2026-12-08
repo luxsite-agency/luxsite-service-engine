@@ -7,8 +7,8 @@ declare(strict_types=1);
 
 namespace App\ServiceSite\Studio;
 
+use App\AdminApi\ImageFetcher;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * Картинки з адресою content-studio в тексті статті, що прийшла в приймач (/api/studio): на сайті клієнта не може бути
@@ -16,7 +16,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * public/media/service_post/studio-<sha1(url)[0:16]>.<розширення за вмістом> (той самий каталог, що й обкладинки
  * приймача) і переписується на /media/service_post/…; файл уже є — повторно не качається. Не скачалось — картинка
  * зникає: разом із <figure> (і підписом) чи <picture>, інакше сам <img> і абзац, що лишився порожнім; невдалий варіант
- * srcset просто випадає. studioUrlIn() — запобіжник: адреса студії, що лишилась у тексті (посилання теж).
+ * srcset чи <source> у <picture> просто випадає. Качає ImageFetcher (без SSRF, тіло обривається на 15 МБ); тут — ще й
+ * умова на кожен хоп: https, порт 443, хост студії. studioUrlIn() — запобіжник: адреса студії, що лишилась у тексті (посилання теж).
  *
  * Хости студії — параметр app.studio_hosts (типово лише публічна адреса студії) плюс STUDIO_HOSTS сайту (хости панелі,
  * через кому): «host» — точний збіг, «*.host» — будь-який піддомен. Хост самого сайту (і його піддомени) студією не
@@ -42,8 +43,8 @@ final class StudioInlineImages
      * @param string       $siteHosts   STUDIO_HOSTS: хости панелі сайту через кому (.env.local сайту)
      */
     public function __construct(
-        #[Autowire(service: 'app.studio_http_client')]
-        private readonly HttpClientInterface $http,
+        #[Autowire(service: 'app.studio_image_fetcher')]
+        private readonly ImageFetcher $fetcher,
         #[Autowire(param: 'kernel.project_dir')]
         private readonly string $projectDir,
         #[Autowire(param: 'app.studio_hosts')]
@@ -97,10 +98,12 @@ final class StudioInlineImages
      */
     public function studioUrlIn(string $text, array $ownHosts): ?string
     {
-        if ($text === '' || !preg_match_all('~(?<![a-z0-9.-])((?:[a-z0-9-]+\.)+[a-z]{2,})(?![a-z0-9-])[^\s"\'<>]*~i', html_entity_decode($text, \ENT_QUOTES | \ENT_HTML5), $m, \PREG_SET_ORDER)) {
-            return null;
-        }
-        foreach ($m as $hit) {
+        $text = html_entity_decode($text, \ENT_QUOTES | \ENT_HTML5);
+        // хост у будь-якому місці тексту, зі схемою чи без
+        preg_match_all('~(?<![a-z0-9.-])((?:[a-z0-9-]+\.)+[a-z]{2,})(?![a-z0-9-])[^\s"\'<>]*~i', $text, $plain, \PREG_SET_ORDER);
+        // хост після «//» у записі, який браузер зводить до справжнього (%2E, повноширинні літери)
+        preg_match_all('~//(?:[^\s"\'<>/?#@]*@)?([^\s"\'<>/?#:@]+)[^\s"\'<>]*~', $text, $encoded, \PREG_SET_ORDER);
+        foreach ([...$plain, ...$encoded] as $hit) {
             if ($this->isStudioHost($hit[1], $ownHosts)) {
                 return $hit[0];
             }
@@ -112,7 +115,7 @@ final class StudioInlineImages
     /** @param list<string> $ownHosts */
     public function isStudioHost(string $host, array $ownHosts): bool
     {
-        $host = rtrim(strtolower($host), '.');
+        $host = self::normalizeHost($host);
         foreach ($ownHosts as $own) {
             $own = preg_replace('/^www\./', '', rtrim(strtolower($own), '.')) ?? $own;
             if ($own !== '' && ($host === $own || str_ends_with($host, '.' . $own))) {
@@ -128,18 +131,30 @@ final class StudioInlineImages
         return false;
     }
 
+    /** Хост так, як його бачить браузер: %XX, повноширинні літери й крапки, регістр, крапка в кінці */
+    private static function normalizeHost(string $host): string
+    {
+        $host = rawurldecode($host);
+        if (preg_match('/[^\x00-\x7F]/', $host)) {
+            $host = idn_to_ascii($host, \IDNA_NONTRANSITIONAL_TO_ASCII, \INTL_IDNA_VARIANT_UTS46) ?: $host;
+        }
+
+        return rtrim(strtolower($host), '.');
+    }
+
     /** <img>/<source> у фрагменті: адреси студії → свої; картинка без жодного робочого джерела → маркер GONE */
     private function rewriteTags(string $html, array $ownHosts): string
     {
-        return preg_replace_callback('~<(?:img|source)\b[^>]*>~i', function (array $m) use ($ownHosts): string {
+        // «>» у лапках тег не закриває; незакрита лапка — запасний варіант до першого «>»
+        return preg_replace_callback('~<(?:img|source)\b(?:(?:[^<>"\']++|"[^"<]*+"|\'[^\'<]*+\')*+>|[^>]*>)~i', function (array $m) use ($ownHosts): string {
             $tag = $m[0];
-            $lost = false;
+            $lost = $empty = false;
             foreach (['src', 'data-src'] as $attr) {
                 $url = self::attr($tag, $attr);
                 if ($url === null || !$this->isStudioUrl($url, $ownHosts)) {
                     continue;
                 }
-                $local = $this->fetch($url);
+                $local = $this->fetch($url, $ownHosts);
                 if ($local === null) {
                     $lost = true;
                     continue;
@@ -153,23 +168,24 @@ final class StudioInlineImages
                 }
                 $kept = [];
                 $changed = false;
-                foreach (array_filter(array_map('trim', explode(',', $set))) as $candidate) {
-                    $parts = preg_split('/\s+/', $candidate, 2) ?: [$candidate];
-                    if (!$this->isStudioUrl($parts[0], $ownHosts)) {
-                        $kept[] = $candidate;
-                        continue;
+                foreach (self::srcset($set) as [$url, $descriptor]) {
+                    if ($this->isStudioUrl($url, $ownHosts)) {
+                        $changed = true;
+                        $url = $this->fetch($url, $ownHosts);
                     }
-                    $changed = true;
-                    $local = $this->fetch($parts[0]);
-                    if ($local !== null) {
-                        $kept[] = $local . (isset($parts[1]) ? ' ' . $parts[1] : '');
+                    if ($url !== null) {
+                        $kept[] = rtrim($url . ' ' . $descriptor);
                     }
                 }
                 if ($changed) {
                     $tag = $kept === [] ? self::removeAttr($tag, $attr) : self::setAttr($tag, $attr, implode(', ', $kept));
-                    // <source> без жодного варіанта нічого не показує; <img> живе далі, якщо є src
-                    $lost = $lost || ($kept === [] && stripos($tag, '<source') === 0);
+                    // <source> без жодного варіанта нічого не показує і випадає; <img> живе далі, якщо є src
+                    $empty = $empty || ($kept === [] && stripos($tag, '<source') === 0);
                 }
+            }
+
+            if ($empty && !$lost) {
+                return '';
             }
 
             return $lost ? self::GONE : $tag;
@@ -178,71 +194,100 @@ final class StudioInlineImages
 
     private function isStudioUrl(string $url, array $ownHosts): bool
     {
-        $url = trim(html_entity_decode($url, \ENT_QUOTES | \ENT_HTML5));
-        if (!preg_match('~^(?:https?:)?//([^/:?#]+)~i', $url, $h)) {
+        if (!preg_match('~^(?:https?:)?//([^/:?#]+)~i', trim($url), $h)) {
             return false;
         }
 
         return $this->isStudioHost($h[1], $ownHosts);
     }
 
-    /** Скачати картинку студії до себе; повертає /media/… або null (не https, не 200, не картинка, завелика) */
-    private function fetch(string $raw): ?string
+    /**
+     * Скачати картинку студії до себе; повертає /media/… або null (не https, не 200, не картинка, завелика, редирект
+     * поза студію, приватна адреса)
+     *
+     * @param list<string> $ownHosts
+     */
+    private function fetch(string $raw, array $ownHosts): ?string
     {
-        $url = trim(html_entity_decode($raw, \ENT_QUOTES | \ENT_HTML5));
-        // панель віддає https; //host і http:// — ті самі файли
-        $url = preg_replace('~^(?:https?:)?//~i', 'https://', $url) ?? $url;
+        // панель віддає https; //host і http:// — ті самі файли; хост — у звичайному записі
+        $url = preg_replace_callback('~^(?:https?:)?//([^/:?#@\\\\]+)(?=[/:?#]|$)~i', static fn (array $m): string => 'https://' . self::normalizeHost($m[1]), trim($raw)) ?? $raw;
         if (\array_key_exists($url, $this->done)) {
             return $this->done[$url];
         }
-        $p = parse_url($url) ?: [];
-        if (($p['scheme'] ?? '') !== 'https' || isset($p['user']) || isset($p['pass'])) {
-            return $this->done[$url] = null;
-        }
+
+        return $this->done[$url] = $this->download($url, $ownHosts);
+    }
+
+    /** @param list<string> $ownHosts */
+    private function download(string $url, array $ownHosts): ?string
+    {
         $dir = $this->projectDir . '/public/media/' . self::DIR;
         $base = 'studio-' . substr(sha1($url), 0, 16);
         foreach (self::TYPES as $ext) {
             if (is_file($dir . '/' . $base . '.' . $ext)) {
-                return $this->done[$url] = '/media/' . self::DIR . '/' . $base . '.' . $ext;
+                return '/media/' . self::DIR . '/' . $base . '.' . $ext;
             }
         }
         try {
-            $response = $this->http->request('GET', $url, ['timeout' => self::TIMEOUT, 'max_duration' => self::TIMEOUT * 2, 'max_redirects' => 3]);
-            if ($response->getStatusCode() !== 200 || (int) ($response->getHeaders(false)['content-length'][0] ?? 0) > self::MAX_BYTES) {
-                $response->cancel();
-
-                return $this->done[$url] = null;
-            }
-            $bin = $response->getContent(false);
+            $file = $this->fetcher->fetch($url, self::MAX_BYTES, fn (string $hop): bool => $this->isFetchable($hop, $ownHosts), self::TIMEOUT);
         } catch (\Throwable) {
-            return $this->done[$url] = null;
+            return null;
         }
-        $info = \strlen($bin) <= self::MAX_BYTES ? @getimagesizefromstring($bin) : false;
-        $ext = \is_array($info) && ($info[0] ?? 0) > 0 ? (self::TYPES[$info[2]] ?? null) : null;
-        if ($ext === null) {
-            return $this->done[$url] = null;
-        }
-        if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
-            return $this->done[$url] = null;
-        }
-        // через тимчасовий файл: паралельний запит не побачить напівзаписану картинку
-        $tmp = $dir . '/.' . $base . '.' . bin2hex(random_bytes(4));
-        if (@file_put_contents($tmp, $bin) !== \strlen($bin) || !@rename($tmp, $dir . '/' . $base . '.' . $ext)) {
-            @unlink($tmp);
+        try {
+            $info = @getimagesize($file);
+            $ext = \is_array($info) && $info[0] > 0 ? (self::TYPES[$info[2]] ?? null) : null;
+            if ($ext === null || (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir))) {
+                return null;
+            }
+            // копія, а не rename: у тимчасового файлу права 0600, вебсервер його не прочитав би; через крапковий файл —
+            // паралельний запит не побачить напівзаписану картинку
+            $tmp = $dir . '/.' . $base . '.' . bin2hex(random_bytes(4));
+            if (!@copy($file, $tmp) || !@rename($tmp, $dir . '/' . $base . '.' . $ext)) {
+                @unlink($tmp);
 
-            return $this->done[$url] = null;
+                return null;
+            }
+        } finally {
+            @unlink($file);
         }
 
-        return $this->done[$url] = '/media/' . self::DIR . '/' . $base . '.' . $ext;
+        return '/media/' . self::DIR . '/' . $base . '.' . $ext;
     }
 
+    /**
+     * Чи можна йти по картинку на цю адресу — перша вона чи з редиректу.
+     *
+     * @param list<string> $ownHosts
+     */
+    private function isFetchable(string $url, array $ownHosts): bool
+    {
+        $p = parse_url($url) ?: [];
+        $host = (string) ($p['host'] ?? '');
+
+        return strtolower((string) ($p['scheme'] ?? '')) === 'https' && !isset($p['user']) && !isset($p['pass'])
+            && ($p['port'] ?? 443) === 443 && preg_match('/^[a-z0-9.-]+$/i', $host) === 1 && $this->isStudioHost($host, $ownHosts);
+    }
+
+    /**
+     * Варіанти srcset за правилами HTML: адреса — до пробілу (кома всередині — її частина), далі дескриптор до коми.
+     *
+     * @return list<array{0: string, 1: string}> адреса, дескриптор ('' — нема)
+     */
+    private static function srcset(string $value): array
+    {
+        preg_match_all('~[\s,]*+(\S*[^\s,])(?:,+|\s+([^,]*)(?:,|$)|$)~', $value, $m, \PREG_SET_ORDER);
+
+        return array_map(static fn (array $c): array => [$c[1], trim($c[2] ?? '')], $m);
+    }
+
+    /** Значення атрибута без HTML-сутностей */
     private static function attr(string $tag, string $name): ?string
     {
         if (!preg_match('~\s' . preg_quote($name, '~') . '\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>"\']+))~i', $tag, $m)) {
             return null;
         }
 
-        return ($m[3] ?? '') !== '' ? $m[3] : (($m[2] ?? '') !== '' ? $m[2] : $m[1]);
+        return html_entity_decode(($m[3] ?? '') !== '' ? $m[3] : (($m[2] ?? '') !== '' ? $m[2] : $m[1]), \ENT_QUOTES | \ENT_HTML5);
     }
 
     private static function setAttr(string $tag, string $name, string $value): string

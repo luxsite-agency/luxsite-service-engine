@@ -291,6 +291,10 @@ services:
     # Картинки в тексті статей content-studio (StudioInlineImages): окремий клієнт, щоб у тестах підмінити MockHttpClient-ом
     app.studio_http_client:
         alias: http_client
+    app.studio_image_fetcher:
+        class: App\AdminApi\ImageFetcher
+        arguments:
+            $http: '@app.studio_http_client'
     app.theme_lock_store:
         class: Symfony\Component\Lock\Store\FlockStore
         arguments: ['%kernel.project_dir%/var/theme']
@@ -330,6 +334,7 @@ when@test:
         App\Tests\Support\ThemeSmokeMock: ~
         App\Tests\Support\ImageFetchMock: ~
         App\Tests\Support\StudioImageMock: ~
+        App\Tests\Support\HostResolverStub: ~
         app.image_http_client:
             class: Symfony\Component\HttpClient\MockHttpClient
             arguments: ['@App\Tests\Support\ImageFetchMock']
@@ -340,3 +345,6 @@ when@test:
         app.studio_http_client:
             class: Symfony\Component\HttpClient\MockHttpClient
             arguments: ['@App\Tests\Support\StudioImageMock']
+        app.studio_image_fetcher:
+            class: App\AdminApi\ImageFetcher
+            arguments: ['@app.studio_http_client', '@App\Tests\Support\HostResolverStub']

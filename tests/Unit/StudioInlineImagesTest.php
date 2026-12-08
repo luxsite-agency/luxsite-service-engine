@@ -7,7 +7,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit;
 
+use App\AdminApi\ImageFetcher;
 use App\ServiceSite\Studio\StudioInlineImages;
+use App\Tests\Support\HostResolverStub;
 use App\Tests\Support\ImageFetchMock;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -203,7 +205,7 @@ final class StudioInlineImagesTest extends TestCase
             return str_contains($url, 'missing') ? new MockResponse('', ['http_code' => 404]) : new MockResponse(ImageFetchMock::png(8, 8));
         });
 
-        return new StudioInlineImages($http, $this->dir, ['lingualcloud.com', '*.lingualcloud.com'], $siteHosts);
+        return new StudioInlineImages(new ImageFetcher($http, new HostResolverStub()), $this->dir, ['lingualcloud.com', '*.lingualcloud.com'], $siteHosts);
     }
 
     /** Перший запит — 302 на $location, далі — картинка */
