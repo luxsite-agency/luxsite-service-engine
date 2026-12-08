@@ -79,6 +79,11 @@ class ServiceItemRepository extends ServiceEntityRepository
                 ?? $this->findOneBy(['category' => $category, 'slugEn' => null, 'slugUk' => $slug, 'active' => true]);
         }
 
+        if ($locale === 'es') {
+            return $this->findOneBy(['category' => $category, 'slugEs' => $slug, 'active' => true])
+                ?? $this->findOneBy(['category' => $category, 'slugEs' => null, 'slugUk' => $slug, 'active' => true]);
+        }
+
         if ($locale === 'ru') {
             return $this->findOneBy(['category' => $category, 'slugRu' => $slug, 'active' => true])
                 ?? $this->findOneBy(['category' => $category, 'slugRu' => null, 'slugUk' => $slug, 'active' => true]);
@@ -96,6 +101,11 @@ class ServiceItemRepository extends ServiceEntityRepository
         if ($locale === 'en') {
             return $this->findOneBy(['site' => $site, 'slugEn' => $slug, 'active' => true])
                 ?? $this->findOneBy(['site' => $site, 'slugEn' => null, 'slugUk' => $slug, 'active' => true]);
+        }
+
+        if ($locale === 'es') {
+            return $this->findOneBy(['site' => $site, 'slugEs' => $slug, 'active' => true])
+                ?? $this->findOneBy(['site' => $site, 'slugEs' => null, 'slugUk' => $slug, 'active' => true]);
         }
 
         if ($locale === 'ru') {

@@ -3,10 +3,13 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:xhtml="http://www.w3.org/1999/xhtml">
 {#- e['urls']: мова бренду → URL; xhtml:link лише коли мов більше однієї, x-default — мова без префікса;
-    hreflang у sitemap — код мови без регіону (uk, ru, en), як до мов розгортання: sitemap живих сайтів не змінюється #}
+    hreflang у sitemap — код мови без регіону (uk, ru, en), як до мов розгортання: sitemap живих сайтів не змінюється.
+    sitemapLocale — карта однієї мови (/sitemap-<мова>.xml, app.sitemap_split_locales): лише її адреси, xhtml:link — усіх мов.
+    e.route, e.record — маршрут і запис сторінки (null для головної й розділів) для шаблону паку #}
+{%- set _only = sitemapLocale|default(null) %}
 {%- for e in entries %}
 {%- set urls = e['urls']|filter((u, l) => l != 'ru' or ru_mode == 'full') %}
-{%- for locale, loc in urls %}
+{%- for locale, loc in urls|filter((u, l) => _only is null or l == _only) %}
     <url>
         <loc>{{ loc }}</loc>
 {%- if e.lastmod %}

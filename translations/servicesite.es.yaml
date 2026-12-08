@@ -1,0 +1,232 @@
+# UI strings of the engine (servicesite domain), Spanish (02.12.2026), same keys and placeholders as servicesite.en.yaml. Brand texts: site pack
+# (translations/servicesite.es.yaml -> translations/site/; empty value = element is hidden). Content texts are in the DB (*_es fields).
+nav.menu: Menú
+nav.services: Servicios
+nav.districts: Zonas
+nav.blog: Blog
+nav.about: Sobre nosotros
+nav.faq: Preguntas frecuentes
+faq.page_title: '%faq_title% - %site% %city%'
+faq.page_h1: '%faq_title%'
+nav.contacts: Contacto
+nav.privacy: Política de privacidad
+nav.terms: Términos del servicio
+footer.privacy: Política de privacidad
+footer.terms: Términos de uso
+nav.reviews: Reseñas
+
+contacts.hours: Horario de atención
+contacts.address: Dirección
+about.where: Dónde trabajamos
+about.cities: ''
+about.legal: ''
+footer.cities: ''
+footer.catalog_title: ''
+contacts.map_title: Nuestra ubicación
+contacts.map_hint: Haga clic para ver el mapa de Google
+contacts.map_open: Abrir en Google Maps
+contacts.coverage: 'Zona de servicio: %city% y alrededores.'
+consent.title: Consentimiento de cookies
+consent.text: 'Usamos cookies para análisis y publicidad con el fin de mejorar el rendimiento del sitio web.'
+consent.more: Más información
+consent.accept: Aceptar
+consent.decline: Rechazar
+
+home.services_title: 'Nuestros servicios'
+home.districts_title: 'Zonas de servicio'
+home.reviews_title: 'Reseñas de clientes'
+home.team_title: Nuestro equipo
+home.faq_title: 'Preguntas frecuentes'
+home.faq_all: 'Todas las preguntas'
+
+catalog.title: Servicios
+catalog.all_in_category: Todos los servicios de la categoría
+catalog.prices_title: Precios
+catalog.prices_title_full: Cuánto cuesta %service% %in% %city%
+catalog.related_title: Otros servicios de la categoría
+catalog.specs_title: Especificaciones
+catalog.price_free_text: Precio a consultar
+catalog.uah: UAH
+
+prices.from: desde
+prices.title: Precios de servicios %in% %city%
+prices.col_service: Servicio
+prices.col_price: 'Precio, UAH'
+prices.note: Los precios en este sitio web son estimados. Su técnico confirmará el costo final después de revisar los detalles.
+
+district.title: Zonas de servicio
+district.page_title: '%district_title% - %site% %city%'
+district.page_h1: '%district_title% - %city%'
+district.h1_prefix: Servicios
+districts.other: Otras zonas
+district.min_price: Tarifa mínima de visita
+district.image_alt: 'Panorámica de %cityGen%'
+district.services_title: 'Todos los servicios'
+
+common.order: Reservar ahora
+common.call: Llamar
+common.breadcrumb_home: Inicio
+
+review.form_title: Deje una reseña
+review.login_hint: 'Para dejar una reseña, inicie sesión con Google en un clic.'
+review.login_google: Iniciar sesión con Google
+review.as: 'Usted escribe como:'
+review.stars: 'Calificación:'
+review.placeholder: Describa el trabajo realizado y si quedó satisfecho con el resultado (mínimo 20 caracteres)
+review.submit: Enviar reseña
+
+thanks.title: ¡Gracias, su mensaje ha sido enviado!
+thanks.text: Nos pondremos en contacto con usted en breve.
+thanks.urgent: Si es urgente, llámenos de inmediato
+thanks.back: Volver al inicio
+
+lead.title: Solicitar servicio
+lead.cta: Enviar solicitud
+lead.messengers: 'O escríbanos directamente:'
+lead.subtitle: ''
+lead.messengers_hint: ''
+form.required: Complete este campo
+form.phone: Ingrese el número de teléfono
+lead.phone: Teléfono
+lead.name: Nombre
+lead.message: ¿Qué necesita hacer?
+lead.submit: Enviar
+lead.files: 'Fotos o documentos PDF (opcional, hasta %count% archivos, %mb% MB cada uno)'
+application.files: 'Archivos (CV, diploma: PDF, DOC, fotos)'
+application.consent: 'Doy mi consentimiento para el tratamiento de mis datos personales'
+
+brand.tagline: ''
+brand.in: en
+
+hero.person_name: ''
+hero.person_role: ''
+hero.stat1_value: ''
+hero.stat1_label: ''
+hero.stat2_value: ''
+hero.stat2_label: ''
+hero.stat3_value: ''
+hero.stat3_label: ''
+hero.benefit1: Técnicos con experiencia
+hero.benefit2: Precio acordado antes de empezar el trabajo
+hero.benefit3: Toda la ciudad y alrededores
+hero.benefit4: Visitas a su conveniencia
+hero.benefit5: Pago al finalizar
+
+meta.catalog: 'Servicios %in% %city%: variedad completa de trabajos, precios y plazos. Servicio a domicilio, precios claros desde el inicio.'
+meta.districts: 'Atendemos todas las zonas de %cityGen% y alrededores. Técnico disponible más cercano, abierto todos los días, precios claros desde el inicio.'
+meta.blog: 'Consejos y artículos útiles de especialistas %in% %city%.'
+meta.faq: 'Respuestas a preguntas frecuentes sobre nuestros servicios %in% %city%: plazos, precios, alcance del trabajo, garantía y pago.'
+meta.contacts: 'Teléfono, correo electrónico y horario de atención %in% %city%. Recibimos solicitudes todos los días.'
+meta.reviews: 'Reseñas de clientes sobre nuestros servicios %in% %city%.'
+
+nav.calculator: Calculadora
+calc.title: Calculadora de costos
+calc.intro: Seleccione el tipo de trabajo, indique el área y las opciones adicionales para ver el costo estimado al instante. El precio final se confirmará después de detallar su solicitud.
+calc.h1: '%title% %in% %city%'
+calc.city_note: 'Los precios de la calculadora aplican para %cityGen%. Los precios pueden variar en otras ciudades donde prestamos servicio.'
+calc.type_label: Tipo de trabajo
+calc.area_label: Área
+calc.mini_note: Solo estimado. El costo final se confirma al detallar la solicitud.
+calc.object_label: Tipo de propiedad
+calc.dirt_label: Condición
+calc.m2: m²
+calc.per_m2: UAH/m²
+calc.group.object_type: Tipo de propiedad
+calc.group.dirt_level: Nivel de suciedad
+calc.group.urgency: Urgencia
+calc.group.floor: Piso y elevador
+calc.group.weekend: Día de la visita
+calc.options_title: Opciones adicionales
+calc.summary_title: Su estimado
+calc.base_label: Precio base
+calc.options_label: Servicios adicionales
+calc.total_label: Total
+calc.min_note: se aplica el monto mínimo de pedido
+calc.disclaimer: El cálculo es un estimado. El costo final se confirmará por teléfono después de aclarar los detalles.
+calc.submit: Enviar solicitud
+calc.mini_title: Calcular costo
+calc.mini_title_service: Calcular costo de este servicio
+calc.mini_title_district: Calcular costo para su zona
+calc.service_label: Servicio
+calc.mini_result: Costo estimado
+calc.mini_order: Reservar ahora
+calc.mini_full: Estimado completo con opciones
+calc.pricelist.intro: Seleccione servicios e ingrese cantidades para ver un estimado al instante. Su técnico confirmará el costo final después de revisar los detalles.
+calc.pricelist.col_name: Servicio
+calc.pricelist.col_price: Precio, UAH
+calc.pricelist.col_qty: Cantidad
+calc.pricelist.col_sum: Total, UAH
+calc.pricelist.unit_default: pzas
+calc.pricelist.price_tbd: precio a consultar
+calc.pricelist.other: Otros servicios
+calc.pricelist.subtotal: Subtotal
+calc.pricelist.group_total: Total
+calc.pricelist.selected: Artículos seleccionados
+calc.pricelist.unpriced: + precio a consultar
+calc.pricelist.unpriced_count: artículos con precio a consultar
+calc.pricelist.submit: Enviar solicitud con estimado
+calc.pricelist.empty: Seleccione al menos un artículo e ingrese una cantidad.
+calc.pricelist.message_title: Estimado de la lista de precios
+meta.calculator_pricelist: 'Calculadora de costos en línea %in% %city%: seleccione servicios de la lista de precios e ingrese cantidades para un estimado al instante.'
+meta.calculator: 'Calculadora de costos en línea %in% %city%: seleccione el tipo de trabajo, área y opciones adicionales para obtener el precio estimado al instante.'
+meta.district: '%district%, %cityNom%: servicios a domicilio. Precios claros antes de empezar el trabajo.'
+meta.about: 'Sobre la empresa: quiénes somos, cómo trabajamos %in% %city% y por qué los clientes confían en nosotros.'
+meta.privacy: 'Datos que recopila el sitio web, fines de uso, compartición y opciones de eliminación. Política de privacidad.'
+meta.terms: 'Cómo hacer un pedido, desglose de precios, condiciones de pago y cobertura de garantía. Términos del servicio.'
+title.catalog: 'Servicios %in% %city% - lista completa y precios'
+title.blog: 'Blog - %cityNom%'
+title.about: 'Sobre la empresa - %cityNom%'
+title.contacts: 'Contacto %in% %city%'
+title.reviews: 'Reseñas de clientes sobre %site%'
+title.reviews_city: 'Reseñas de clientes sobre %site% %in% %city%'
+title.district: '%district% - nuestros servicios, %cityNom%'
+reviews.rating: 'Calificación promedio %avg% de 5 según %count% reseñas'
+reviews.count: '%count% reseña|%count% reseñas'
+reviews.all: 'Todas las reseñas'
+reviews.more: Leer más
+reviews.less: Mostrar menos
+reviews.prev: Reseñas anteriores
+reviews.next: Reseñas siguientes
+title.district_long: '%district% - servicios, %cityNom%'
+blog.h1: Blog
+blog.page_suffix: ' - página %page%'
+blog.pagination: 'Páginas del blog'
+blog.prev: '← Más recientes'
+blog.next: 'Más antiguas →'
+reviews.h1: 'Reseñas de clientes sobre %site%'
+reviews.h1_city: 'Reseñas de clientes sobre %site% %in% %city%'
+district.official_title: 'Zonas de %cityGen%'
+district.suburbs_title: 'Alrededores y zonas cercanas'
+district.all_link: 'Todas las zonas'
+district.inside_title: 'Barrios: %group%'
+district.nearby_title: 'Cerca en la zona: %group%'
+district.parent_link: 'Zona administrativa'
+district.service_title: 'Atendemos todas las zonas de %cityGen%'
+district.faq_title: 'Preguntas frecuentes'
+title.district_b: '%district%: servicio a domicilio - %cityNom%'
+title.district_c: 'Servicios - %district%, %cityNom%'
+district.h1_a: 'Servicios - %district%'
+district.h1_b: 'Servicio a domicilio - %district%'
+district.h1_c: 'Nuestros servicios - %district%, %cityNom%'
+meta.district_b: '%district%, %cityNom%: servicio a domicilio, precios claros antes de empezar el trabajo, pago al finalizar.'
+meta.district_c: 'Reserve servicios en %district%, %cityNom%. Visita a domicilio a su conveniencia, precios claros desde el inicio.'
+district.contains: 'Incluye barrios'
+district.areas_title: 'Categorías de trabajo'
+district.area_home_title: ''
+district.area_home_text: ''
+district.area_commercial_title: ''
+district.area_commercial_text: ''
+district.area_textile_title: ''
+district.area_textile_text: ''
+district.area_extra_title: ''
+district.area_extra_text: ''
+district.also_here_a: '%group% - también trabajamos aquí:'
+district.also_here_b: 'También atendemos zonas cercanas:'
+district.also_here_c: 'Los mismos técnicos atienden:'
+footer.copyright: 'Todos los materiales del sitio web están protegidos por ley.'
+works.title: 'Nuestro trabajo'
+works.before: 'Antes'
+works.after: 'Después'
+sitemap.catalog: 'Servicios'
+sitemap.pages: 'Páginas'
+sitemap.sections: 'Secciones del sitio'

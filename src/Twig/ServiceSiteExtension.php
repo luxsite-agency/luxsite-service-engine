@@ -263,6 +263,9 @@ final class ServiceSiteExtension extends AbstractExtension
         if ($locale === 'en') {
             return 'in';
         }
+        if ($locale === 'es') {
+            return 'en';
+        }
         if ($locale !== 'uk') {
             return preg_match('/^(В[^аеёиоуыэюяАЕЁИОУЫЭЮЯ]|Ф[^аеёиоуыэюя]|Льв|Мн)/u', $name) === 1 ? 'во' : 'в';
         }

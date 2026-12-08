@@ -24,7 +24,8 @@ use Twig\Environment;
  * root_slugs, App\ServiceSite\RootSlugs): інакше роутер іде далі — до каталогу (root/slug), legacy-301 чи 404.
  * Пріоритет 5: після фіксованих сторінок (10), перед каталогом (0). З app.pages: false умова завжди хибна.
  * Шаблон сторінки (ServicePage::template): page — текст; hub — ще й картки обраних послуг (hubItems, порядок каталогу,
- * лише видимі в місті); sitemap — ще й HTML-карта (HtmlSitemap); form:<ключ> — ще й форма services/page/form/<ключ>.
+ * лише видимі в місті); sitemap — ще й HTML-карта (HtmlSitemap); form:<ключ> — ще й форма services/page/form/<ключ>;
+ * view:<ключ> — уся сторінка шаблоном паку services/page/view/<ключ>.html.twig.
  * noindex сторінки або батька — meta robots і X-Robots-Tag «noindex, follow».
  */
 final class ServicePageController extends AbstractController
@@ -77,7 +78,12 @@ final class ServicePageController extends AbstractController
                 $pageForm = $this->renderView($form, ['site' => $site, 'city' => $city, 'page' => $page, 'locale' => $locale]);
             }
         }
-        $response = $this->render('services/page/show.html.twig', [
+        // свій шаблон сторінки view:<ключ> — з паку (services/page/view/<ключ>.html.twig, ті самі змінні); нема файлу — звичайний
+        $view = 'services/page/show.html.twig';
+        if (($viewKey = $page->viewKey()) !== null && $this->twig->getLoader()->exists('services/page/view/' . $viewKey . '.html.twig')) {
+            $view = 'services/page/view/' . $viewKey . '.html.twig';
+        }
+        $response = $this->render($view, [
             'site' => $site,
             'city' => $city,
             'page' => $page,
