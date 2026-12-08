@@ -1,0 +1,3 @@
+{% extends 'services/page/show.html.twig' %}
+{% block page_extra %}<form id="calc-form" data-locale="{{ locale }}"><input name="aww" type="number"></form>{% endblock %}
+{% block javascripts %}{{ parent() }}<script src="/assets/calc.{{ locale }}.js" defer></script>{% endblock %}

@@ -4,6 +4,9 @@
 
 ## Невипущене
 
+- **Свій шаблон окремої сторінки: `template: view:<ключ>`.** Сторінку `app.pages` рендерить `services/page/view/<ключ>.html.twig`
+  паку (калькулятор, свій JS) з тими самими змінними; нема файлу — звичайна сторінка. Seed, адмінка й REST приймають `view:`. Дія: нема.
+
 - **Карта на кожну мову і robots.txt шаблоном.** `app.sitemap_split_locales: true` — `/sitemap.xml` стає індексом `/sitemap-<мова>.xml`
   (адреси мови + `xhtml:link` усіх мов). Записи карти несуть `route` і `record` — пак у своєму `sitemap.xml.twig` бере lastmod/priority з полів сторінки.
   `robots.txt` рендериться шаблоном `services/robots.txt.twig` (байти ті самі); пак може задати свої правила, noindex міста — як і було `Disallow: /`.

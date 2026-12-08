@@ -49,7 +49,7 @@ use Vich\UploaderBundle\Storage\StorageInterface;
  *   team: [{city, name_uk, role_uk?, desc_uk?, position?}]
  *   posts: [{slug, title_uk, lead_uk?, desc_uk?, meta_title_uk?, meta_desc_uk?, published?: YYYY-MM-DD}]
  *   pages: [{slug, slug_ru?, slug_en?, parent?: slug, title_uk, title_ru?, title_en?, h1_uk?, lead_uk?, desc_uk? (або body_uk?), meta_title_uk?,
- *            meta_desc_uk?, template?: page|hub|sitemap|form:<ключ>, items?: [slug послуги] (hub), noindex?, in_sitemap?,
+ *            meta_desc_uk?, template?: page|hub|sitemap|form:<ключ>|view:<ключ>, items?: [slug послуги] (hub), noindex?, in_sitemap?,
  *            position?, footer?: bool, active?: bool, hidden_cities?: [slug],
  *            extra?: {<ключ app.custom_fields.page>: значення | {uk?, ru?, en?}},
  *            cover?: файл | {file, alt?}, gallery?: [{file, caption? (= caption_uk), caption_ru?, caption_en?, position?}]}]
@@ -421,7 +421,7 @@ final class SiteSeedCommand
         if (\array_key_exists('template', $d)) {
             $page->setTemplate($d['template'] !== null ? (string) $d['template'] : null);
             if (preg_match(ServicePage::TEMPLATE_PATTERN, $page->getTemplate()) !== 1) {
-                throw new \RuntimeException(sprintf('pages: невідомий шаблон «%s» (сторінка %s): page, hub, sitemap або form:<ключ>', $page->getTemplate(), $d['slug']));
+                throw new \RuntimeException(sprintf('pages: невідомий шаблон «%s» (сторінка %s): page, hub, sitemap, form:<ключ> або view:<ключ>', $page->getTemplate(), $d['slug']));
             }
         }
         if (isset($d['noindex'])) {
