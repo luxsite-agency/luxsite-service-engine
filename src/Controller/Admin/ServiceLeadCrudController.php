@@ -125,7 +125,7 @@ class ServiceLeadCrudController extends AbstractCrudController
                 . 'Порожній - ще в черзі, крон спробує ще раз протягом 10 хвилин (якщо CRM підключено).'
             );
         yield TextField::new('crmSystem', 'CRM')->hideOnIndex()->setFormTypeOption('disabled', true)
-            ->setHelp('У яку CRM пішла заявка: pipedrive, bitrix24. Порожньо - ще не відправлялась.');
+            ->setHelp('У яку CRM пішла заявка: pipedrive, bitrix24. Порожньо - ще не відправлялась. site_receiver - заявка з форми сайту через приймач, у CRM не йде.');
         yield DateTimeField::new('crmSyncedAt', 'У CRM')->hideOnIndex()->setFormTypeOption('disabled', true)
             ->setHelp('Коли саме заявка пішла в CRM.');
         yield TextField::new('crmError', 'Помилка CRM')->hideOnIndex()->setFormTypeOption('disabled', true)
