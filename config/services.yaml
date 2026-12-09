@@ -17,6 +17,11 @@ parameters:
     env(MAIL_FROM): ''
     # Токен приймача статей content-studio (satellit); порожньо = приймач вимкнений. Прод: .env.local
     env(STUDIO_API_TOKEN): ''
+    # Хости content-studio (StudioInlineImages): картинки з них у тексті статті приймач качає до себе, а адреса, що лишилась
+    # у тексті, — 422. «*.host» — будь-який піддомен; хост самого сайту студією не вважається. Хост панелі, з якої
+    # публікує сайт, — STUDIO_HOSTS у .env.local сайту (через кому) або app.studio_hosts у паку.
+    app.studio_hosts: ['lingualcloud.com', '*.lingualcloud.com']
+    env(STUDIO_HOSTS): ''
     # Pipedrive (CRM клієнта/партнера): порожній токен = інтеграція вимкнена,
     # щоб dev, локальний стек і сайти без CRM не створювали лідів у чужому акаунті
     env(PIPEDRIVE_API_TOKEN): ''
@@ -299,6 +304,13 @@ services:
     # Фото через admin API за URL (ImageFetcher): окремий клієнт, щоб у тестах підмінити MockHttpClient-ом
     app.image_http_client:
         alias: http_client
+    # Картинки в тексті статей content-studio (StudioInlineImages): окремий клієнт, щоб у тестах підмінити MockHttpClient-ом
+    app.studio_http_client:
+        alias: http_client
+    app.studio_image_fetcher:
+        class: App\AdminApi\ImageFetcher
+        arguments:
+            $http: '@app.studio_http_client'
     app.theme_lock_store:
         class: Symfony\Component\Lock\Store\FlockStore
         arguments: ['%kernel.project_dir%/var/theme']
@@ -337,12 +349,21 @@ when@test:
     services:
         App\Tests\Support\ThemeSmokeMock: ~
         App\Tests\Support\ImageFetchMock: ~
+        App\Tests\Support\StudioImageMock: ~
+        App\Tests\Support\HostResolverStub: ~
         app.image_http_client:
             class: Symfony\Component\HttpClient\MockHttpClient
             arguments: ['@App\Tests\Support\ImageFetchMock']
         app.theme_http_client:
             class: Symfony\Component\HttpClient\MockHttpClient
             arguments: ['@App\Tests\Support\ThemeSmokeMock']
+        # картинки в тексті статей content-studio (StudioInlineImages): мережа — tests/Support/StudioImageMock.php
+        app.studio_http_client:
+            class: Symfony\Component\HttpClient\MockHttpClient
+            arguments: ['@App\Tests\Support\StudioImageMock']
+        app.studio_image_fetcher:
+            class: App\AdminApi\ImageFetcher
+            arguments: ['@app.studio_http_client', '@App\Tests\Support\HostResolverStub']
         # фейковий Telegram для приймача /__lead і /__visit (tests/Support/TelegramFake.php)
         App\Tests\Support\TelegramFake:
             public: true
