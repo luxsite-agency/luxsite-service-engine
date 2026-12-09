@@ -48,6 +48,11 @@ parameters:
     # services, districts — індекси /services/ і /districts/: false (404) для сайту без каталогу чи районів
     app.fixed_pages: { faq: true, contacts: true, reviews: true, privacy: true, terms: true, services: true, districts: true }
     app.pages: false
+    # Приймач POST /__lead (форми) і /__visit (звіти visit.js) сайту, що переїхав з воркера (SiteReceiverController):
+    # false — вимкнено (404); { default_next: '/consultation/?sent=1' } — увімкнено, 303 на _next свого домену чи default_next.
+    # Канали заявки окремо: store (ServiceLead, типово true), telegram (заявки й візити; TELEGRAM_BOT_TOKEN і TELEGRAM_CHAT_ID
+    # у .env.local; типово true), email (лист лише на lead_emails міста, типово false).
+    app.site_receiver: false
     # Облік джерел (EventSubscriber/SourceStatsSubscriber, адмінка → SEO → «Джерела трафіку»): денні лічильники переходів
     # з пошуку, AI-чатів, інших сайтів, utm_source і читань AI-асистентами. false — вимкнено; { timezone: 'America/New_York',
     # days: 400 } — день за часовим поясом сайту, зберігати N днів (app:source-stats:prune, cron).
@@ -276,6 +281,12 @@ services:
 
     # HTTP-клієнт конекторів CRM без логера: у URL Pipedrive - api_token, у URL Bitrix24 - токен вебхука, а
     # fingers_crossed на проді при першій же помилці скидає в журнал буфер з «Request: POST <url>».
+    # приймач POST /__lead і /__visit (SiteReceiverController): HTTP-клієнт без логера — токен бота в URL
+    app.site_receiver_http_client:
+        class: Symfony\Contracts\HttpClient\HttpClientInterface
+        factory: ['Symfony\Component\HttpClient\HttpClient', 'create']
+        autoconfigure: false
+
     app.crm_http_client:
         class: Symfony\Contracts\HttpClient\HttpClientInterface
         factory: ['Symfony\Component\HttpClient\HttpClient', 'create']
@@ -332,3 +343,9 @@ when@test:
         app.theme_http_client:
             class: Symfony\Component\HttpClient\MockHttpClient
             arguments: ['@App\Tests\Support\ThemeSmokeMock']
+        # фейковий Telegram для приймача /__lead і /__visit (tests/Support/TelegramFake.php)
+        App\Tests\Support\TelegramFake:
+            public: true
+        app.site_receiver_http_client:
+            class: Symfony\Component\HttpClient\MockHttpClient
+            arguments: ['@App\Tests\Support\TelegramFake']
