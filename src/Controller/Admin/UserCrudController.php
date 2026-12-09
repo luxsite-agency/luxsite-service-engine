@@ -83,15 +83,15 @@ class UserCrudController extends AbstractCrudController
             ])
             ->allowMultipleChoices();
         yield BooleanField::new('active', 'Активний');
-        // бренди для API, MCP і студії (22.10.2026); CRUD адмінки цим не обмежується
+        // бренди для API, MCP і студії (22.10.2026), з 07.12.2026 — і для розділів адмінки (не адміну; AdminSiteScope)
         $choices = [];
         foreach ($this->sites->findAllActive() as $site) {
             $choices[$site->getName() . ' (' . $site->getSlug() . ')'] = $site->getSlug();
         }
         if (\count($choices) > 1) {
-            yield ChoiceField::new('sites', 'Бренди (API, студія)')->hideOnIndex()
+            yield ChoiceField::new('sites', 'Сайти')
                 ->setChoices($choices)->allowMultipleChoices()->renderExpanded()
-                ->setHelp('Порожньо — усі бренди. Обмежує токени користувача (REST, MCP, студію): токен не дасть більше брендів, ніж тут. Розділи адмінки цим не обмежуються.');
+                ->setHelp('Порожньо — усі сайти. Модератор бачить в адмінці лише позначені сайти: їхні міста, вміст, заявки, редиректи. Обмежує й токени користувача (REST, MCP, студію). Адміна не обмежує в адмінці.');
         }
     }
 

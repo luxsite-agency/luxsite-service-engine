@@ -46,7 +46,20 @@ class DashboardController extends AbstractDashboardController
             }
         }
 
-        return $this->render('admin/dashboard.html.twig', ['google_warnings' => $google, 'admin_title' => $this->branding->title()]);
+        // «Ваші сайти» — не адміну: сайти, з якими він працює (межа AdminSiteScope), з посиланням на картку й сайт
+        $mine = [];
+        if (!$this->isGranted('ROLE_ADMIN')) {
+            foreach ($this->sites->findBy([], ['name' => 'ASC']) as $site) {
+                $mine[] = [
+                    'name' => $site->getName(),
+                    'domain' => $site->getApexDomain(),
+                    'active' => $site->isActive(),
+                    'url' => $this->adminUrls->unsetAll()->setController(ServiceSiteCrudController::class)->setAction('edit')->setEntityId($site->getId())->generateUrl(),
+                ];
+            }
+        }
+
+        return $this->render('admin/dashboard.html.twig', ['google_warnings' => $google, 'admin_title' => $this->branding->title(), 'my_sites' => $mine]);
     }
 
     public function configureDashboard(): Dashboard
@@ -122,11 +135,12 @@ class DashboardController extends AbstractDashboardController
         yield MenuItem::linkTo(AdminApiTokenCrudController::class, 'API-токени', 'fa fa-key')
             ->setPermission('ROLE_MODERATOR');
 
-        yield MenuItem::section('Мережа')->setPermission('ROLE_ADMIN');
+        // модератору — лише свої сайти й міста (AdminSiteScope), без створення й видалення (07.12.2026)
+        yield MenuItem::section('Мережа')->setPermission('ROLE_MODERATOR');
         yield MenuItem::linkTo(ServiceSiteCrudController::class, $this->branding->singleSite() ? 'Сайт' : 'Сайти-бренди', 'fa fa-briefcase')
-            ->setPermission('ROLE_ADMIN');
+            ->setPermission('ROLE_MODERATOR');
         yield MenuItem::linkTo(ServiceCityCrudController::class, 'Міста сервісів', 'fa fa-location-dot')
-            ->setPermission('ROLE_ADMIN');
+            ->setPermission('ROLE_MODERATOR');
 
         yield MenuItem::section('Налаштування')->setPermission('ROLE_ADMIN');
         yield MenuItem::linkTo(SiteSettingCrudController::class, t('menu.settings', [], 'admin'), 'fa fa-sliders')

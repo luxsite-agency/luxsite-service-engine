@@ -20,6 +20,11 @@ doctrine:
                 dir: '%kernel.project_dir%/src/Entity'
                 prefix: 'App\Entity'
                 alias: App
+        filters:
+            # межа сайтів для модератора в адмінці; вмикає App\Security\AdminSiteScope лише на /admin
+            site_scope:
+                class: App\Doctrine\SiteScopeFilter
+                enabled: false
 
 when@test:
     doctrine:
