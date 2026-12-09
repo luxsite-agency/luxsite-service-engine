@@ -48,6 +48,8 @@ final class LiveThemePolicy
         // сторінки app.pages, мови розгортання й бренду, контентний сайт (stage/satellites); sv_layout — лише ім'я шаблону
         'footer_pages', 'sv_categories', 'sv_category_posts', 'sv_date', 'sv_default_locale', 'sv_hreflangs', 'sv_layout', 'sv_locale', 'sv_locale_code', 'sv_locales', 'sv_thumbs',
         'sv_path_locale',
+        // NewsLight (09.12.2026): популярні статті, сусідні статті, маяк переглядів
+        'sv_adjacent_posts', 'sv_popular_posts', 'sv_view_beacon',
     ];
 
     /** Тести. Поза списком: constant. */
@@ -98,6 +100,10 @@ final class LiveThemePolicy
         'aboutFor', 'active', 'author', 'brandName', 'existsIn', 'images', 'path', 'urls',
         // теги статей контентного сайту (24.10.2026): лише читання активних тегів мовою сторінки
         'tagsIn',
+        // рубрики статті мовою сторінки: основна + додаткові (NewsLight); prev/next — ключі масиву sv_adjacent_posts, x['prev']
+        'categoriesIn', 'extraCategoriesIn',
+        // лічильник переглядів статті мовою: post.views(locale), лише читання
+        'views',
         // RSS контентного сайту в <head> (25.10.2026)
         'isContent',
         // дата змістовного оновлення статті (25.10.2026): dateModified і «Updated» замість технічного updatedAt

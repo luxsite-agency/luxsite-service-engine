@@ -22,3 +22,8 @@ framework:
             policy: sliding_window
             limit: 10
             interval: '60 minutes'
+        # POST /_/pv/<id>?l=<мова> — перегляд статті: один відвідувач (IP) раз на добу на статтю й мову (ключ <id>|<мова>|<IP>)
+        post_view_visitor:
+            policy: sliding_window
+            limit: 1
+            interval: '1 day'

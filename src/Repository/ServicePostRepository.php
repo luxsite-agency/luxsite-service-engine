@@ -168,8 +168,109 @@ class ServicePostRepository extends ServiceEntityRepository
         foreach ($rows as $row) {
             $out[(int) $row['cat']] = (int) $row['n'];
         }
+        // додаткові рубрики: стаття, в якої додаткова збігається з основною, двічі не рахується
+        $extra = $this->published($site, $locale)
+            ->select('c.id AS cat, COUNT(p.id) AS n')
+            ->innerJoin('p.extraCategories', 'c')
+            ->andWhere('p.category IS NULL OR p.category <> c')
+            ->groupBy('c.id')
+            ->getQuery()->getArrayResult();
+        foreach ($extra as $row) {
+            $out[(int) $row['cat']] = ($out[(int) $row['cat']] ?? 0) + (int) $row['n'];
+        }
 
         return $out;
+    }
+
+    /**
+     * Id рубрик, у яких є опубліковані статті мовою $locale як додаткові (ServicePost::$extraCategories): один запит для sitemap.
+     *
+     * @return list<int>
+     */
+    public function findExtraCategoryIds(ServiceSite $site, string $locale): array
+    {
+        $rows = $this->published($site, $locale)
+            ->select('DISTINCT c.id AS cat')
+            ->innerJoin('p.extraCategories', 'c')
+            ->getQuery()->getArrayResult();
+
+        return array_map(static fn (array $row): int => (int) $row['cat'], $rows);
+    }
+
+    /**
+     * Попередня (старіша) й наступна (новіша) опублікована стаття бренду мовою $locale за датою публікації (при рівній
+     * даті — за id). Немає сусіда — null.
+     *
+     * @return array{prev: ?ServicePost, next: ?ServicePost}
+     */
+    public function findAdjacent(ServiceSite $site, ServicePost $post, string $locale): array
+    {
+        $at = $post->getPublishedAt();
+        if ($at === null || $post->getId() === null) {
+            return ['prev' => null, 'next' => null];
+        }
+        $find = function (bool $older) use ($site, $post, $locale, $at): ?ServicePost {
+            $dir = $older ? 'DESC' : 'ASC';
+
+            return $this->published($site, $locale)
+                ->andWhere($older ? '(p.publishedAt < :at OR (p.publishedAt = :at AND p.id < :id))' : '(p.publishedAt > :at OR (p.publishedAt = :at AND p.id > :id))')
+                ->setParameter('at', $at)->setParameter('id', $post->getId())
+                ->orderBy('p.publishedAt', $dir)->addOrderBy('p.id', $dir)
+                ->setMaxResults(1)
+                ->getQuery()->getOneOrNullResult();
+        };
+
+        return ['prev' => $find(true), 'next' => $find(false)];
+    }
+
+    /** Колонка лічильника переглядів мовою; невідома мова — null */
+    public static function viewsColumn(string $locale): ?string
+    {
+        return match ($locale) {
+            'uk' => 'views_uk',
+            'ru' => 'views_ru',
+            'en' => 'views_en',
+            default => null,
+        };
+    }
+
+    /** +1 до лічильника переглядів статті мовою (атомарно); false — невідома мова */
+    public function hit(int $postId, string $locale): bool
+    {
+        $column = self::viewsColumn($locale);
+        if ($column === null) {
+            return false;
+        }
+        $this->getEntityManager()->getConnection()->executeStatement(sprintf('UPDATE service_post SET %1$s = %1$s + 1 WHERE id = ?', $column), [$postId]);
+
+        return true;
+    }
+
+    /**
+     * Найпопулярніші статті бренду мовою $locale за переглядами цією мовою за весь час; статті без переглядів у вибірку
+     * не потрапляють.
+     *
+     * @return ServicePost[]
+     */
+    public function findPopular(ServiceSite $site, string $locale, int $limit): array
+    {
+        $field = match ($locale) {
+            'ru' => 'p.viewsRu',
+            'en' => 'p.viewsEn',
+            default => 'p.viewsUk',
+        };
+
+        return $this->published($site, $locale)
+            ->andWhere($field . ' > 0')
+            ->orderBy($field, 'DESC')->addOrderBy('p.publishedAt', 'DESC')->addOrderBy('p.id', 'DESC')
+            ->setMaxResults(max(1, $limit))
+            ->getQuery()->getResult();
+    }
+
+    /** Опублікована стаття за id в межах бренду (маяк переглядів) */
+    public function findOnePublishedById(ServiceSite $site, int $id): ?ServicePost
+    {
+        return $this->published($site, null)->andWhere('p.id = :id')->setParameter('id', $id)->setMaxResults(1)->getQuery()->getOneOrNullResult();
     }
 
     /**
@@ -193,7 +294,8 @@ class ServicePostRepository extends ServiceEntityRepository
             $qb->andWhere(':tag MEMBER OF p.tags')->setParameter('tag', $tag);
         }
         if ($category !== null) {
-            $qb->andWhere('p.category = :cat')->setParameter('cat', $category);
+            // основна рубрика або додаткова (ServicePost::$extraCategories)
+            $qb->andWhere('(p.category = :cat OR :cat MEMBER OF p.extraCategories)')->setParameter('cat', $category);
         }
         if ($author !== null) {
             $qb->andWhere('p.author = :author')->setParameter('author', $author);

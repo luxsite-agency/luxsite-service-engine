@@ -47,4 +47,11 @@
     {% endif %}
     {% if post.loc('lead', locale) %}<p><strong>{{ post.loc('lead', locale)|striptags }}</strong></p>{% endif %}
     {% if post.loc('desc', locale) %}<div>{{ post.loc('desc', locale)|raw }}</div>{% endif %}
+    {% if prev_post or next_post %}
+    <nav class="post-nav" aria-label="{{ 'nav.blog'|trans({}, 'servicesite') }}">
+        {% if prev_post %}<a class="post-nav-prev" rel="prev" href="{{ path('sv_blog_post', {slug: prev_post.slug(locale)}) }}">← {{ prev_post.loc('title', locale) }}</a>{% endif %}
+        {% if next_post %}<a class="post-nav-next" rel="next" href="{{ path('sv_blog_post', {slug: next_post.slug(locale)}) }}">{{ next_post.loc('title', locale) }} →</a>{% endif %}
+    </nav>
+    {% endif %}
+    {{ sv_view_beacon(post) }}
 {% endblock %}
