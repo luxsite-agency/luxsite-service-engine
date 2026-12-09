@@ -113,6 +113,8 @@
         {% if catalog_url_scheme != 'root' %}<a href="{{ path('sv_services') }}">{{ 'catalog.title'|trans({}, 'servicesite') }}</a> →{% endif %}
         {# у nested/root у категорії є сторінка — крихта активна; у flat сторінки нема -#}
         {% if catalog_url_scheme in ['nested', 'root'] and category.landing %}<a href="{{ path('sv_category', {category: category.slug(locale)}) }}">{{ category.loc('title', locale) }}</a>{% else %}<span>{{ category.loc('title', locale) }}</span>{% endif %} →
+        {# дочірня послуга: батьківська в крихтах -#}
+        {% if parent|default(null) %}<a href="{{ service_path(parent, locale) }}">{{ parent.loc('name', locale) ?: parent.loc('title', locale) }}</a> →{% endif %}
         {{ ov(txt, item, 'title', locale) }}
     </nav>
     <div class="hero">
@@ -222,6 +224,17 @@
     {% include 'services/partials/_faq.html.twig' with {faq: serviceFaq is defined ? serviceFaq : ((txt and txt.loc('faq', locale)) ? txt.loc('faq', locale) : (item.loc('faq', locale) ?? []))} %}
 
     {% include 'services/partials/_lead_form.html.twig' %}
+
+    {% if children|default([]) is not empty %}
+    <section class="block">
+        <p class="block-title">{{ 'catalog.children_title'|trans({}, 'servicesite') }}</p>
+        <div class="chips">
+            {% for child in children %}
+            <a href="{{ service_path(child, locale) }}">{{ child.loc('name', locale) ?: child.loc('title', locale) }}</a>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
 
     {% if related is not empty %}
     <section class="block">
