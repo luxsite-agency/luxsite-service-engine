@@ -26,7 +26,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 MARK = "test-gate pre-push"
 CONFIG = "testgate.json"
 
@@ -355,12 +355,13 @@ def check(repo, base=None, head=None, branch=None):
     if branch is None:
         branch = git(repo, "rev-parse", "--abbrev-ref", tip, check=False).strip() or tip[:10]
 
-    changed = []
+    changed, deleted = [], []
     args = ["diff", "--name-status", "-M", mb] + ([head] if head else [])
     for row in git(repo, *args).split("\n"):
         cols = row.split("\t")
-        if len(cols) >= 2 and not cols[0].startswith("D"):
-            changed.append((cols[0][0], cols[-1]))
+        if len(cols) >= 2:
+            # видалений файл коду - теж зміна поведінки; видалений тест тестом гілки не рахується
+            (deleted if cols[0].startswith("D") else changed).append((cols[0][0], cols[-1]))
     untracked = set()
     if not head:
         untracked = {p for p in git(repo, "ls-files", "--others", "--exclude-standard").split("\n") if p}
@@ -369,6 +370,10 @@ def check(repo, base=None, head=None, branch=None):
     kinds = {"test": [], "hard": [], "soft": [], "other": []}
     for _, path in changed:
         kinds[kind_of(path, cfg)].append(path)
+    for _, path in deleted:
+        kind = kind_of(path, cfg)
+        if kind != "test":
+            kinds[kind].append(path)
 
     touched, new_count = [], 0
     for path in kinds["test"]:
@@ -399,7 +404,8 @@ def check(repo, base=None, head=None, branch=None):
         elif touched and not good:
             violations.append(("no-action-test", "жоден зачеплений тест не робить дію з перевіркою наслідку"))
         elif not touched:
-            warnings.append("файли тестів змінено, але жодної тестової функції не зачеплено")
+            # коментар, фікстура чи імпорт у файлі тестів зміну коду не покривають
+            violations.append(("no-touched-test", "файли тестів змінено, але жодної тестової функції не зачеплено"))
         if re.search(cfg["fix_branch"], branch or "", re.I) and kinds["test"] and not new_count:
             violations.append(("fix-without-test", "гілка-виправлення без нового тесту, що відтворює баг"))
     elif kinds["soft"] and not kinds["test"]:
@@ -593,10 +599,11 @@ def run_hook(repo, remote, stdin_text):
         cols = row.split()
         if len(cols) < 4:
             continue
-        local_ref, local_sha = cols[0], cols[1]
-        if set(local_sha) == {"0"} or not local_ref.startswith("refs/heads/"):
+        local_sha, remote_ref = cols[1], cols[2]
+        # гілку беремо з того, куди пушимо: `git push origin HEAD:refs/heads/x` чи `<sha>:x` дають local ref не refs/heads/
+        if set(local_sha) == {"0"} or not remote_ref.startswith("refs/heads/"):
             continue
-        branch = local_ref[len("refs/heads/"):]
+        branch = remote_ref[len("refs/heads/"):]
         if branch == default:
             continue
         res = check(repo, head=local_sha, branch=branch)

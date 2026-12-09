@@ -104,6 +104,25 @@ class CheckRules(RepoCase):
         self.assertEqual(["no-tests"], codes)
         self.assertFalse(res["ok"])
 
+    def test_deleting_code_without_tests_is_violation(self):
+        # видалення файлу коду змінює поведінку так само, як правка (codex review 09.12.2026)
+        self.branch("feat/drop-lead")
+        self.git("rm", "-q", "src/Lead.php")
+        self.commit("drop lead")
+        codes, res = self.codes()
+        self.assertEqual(["no-tests"], codes)
+        self.assertEqual(1, res["files"]["hard"])
+
+    def test_test_file_edit_without_touching_a_test_is_violation(self):
+        # лише коментар у файлі тестів не покриває зміну коду (codex review 09.12.2026)
+        self.branch("feat/lead")
+        self.write("src/Lead.php", "<?php class Lead { public $name; }\n")
+        self.write("tests/PageTest.php", PHP_SMOKE.replace("<?php\n", "<?php\n// TODO: тест на заявку\n", 1))
+        self.commit("lead name, comment in test")
+        codes, res = self.codes()
+        self.assertEqual(["no-touched-test"], codes)
+        self.assertFalse(res["ok"])
+
     def test_code_with_action_test_passes(self):
         self.branch("feat/lead")
         self.write("src/Lead.php", "<?php class Lead { public $name; }\n")
@@ -317,6 +336,21 @@ class HookAndRun(RepoCase):
                                      stdin_text="refs/heads/main %s refs/heads/main %s\n" % (main_sha, zero))[0])
         self.assertEqual(0, self.cli("hook", "origin", "url",
                                      stdin_text="(delete) %s refs/heads/feat/lead %s\n" % (zero, sha))[0])
+
+    def test_hook_checks_push_of_raw_sha_or_head_to_branch(self):
+        # git push origin HEAD:refs/heads/x чи <sha>:refs/heads/x - local ref не refs/heads/ (codex review 09.12.2026)
+        self.branch("feat/lead")
+        self.write("src/Lead.php", "<?php class Lead { public $name; }\n")
+        self.commit("lead name")
+        sha = self.git("rev-parse", "HEAD").strip()
+        zero = "0" * 40
+        for local in ("HEAD", sha):
+            code, text = self.cli("hook", "origin", "url", stdin_text="%s %s refs/heads/feat/x %s\n" % (local, sha, zero))
+            self.assertEqual(1, code, local)
+            self.assertIn("пуш зупинено", text)
+        # тег і пуш у main - як і раніше, не перевіряємо
+        self.assertEqual(0, self.cli("hook", "origin", "url", stdin_text="HEAD %s refs/tags/v1 %s\n" % (sha, zero))[0])
+        self.assertEqual(0, self.cli("hook", "origin", "url", stdin_text="HEAD %s refs/heads/main %s\n" % (sha, zero))[0])
 
     def test_install_hook_runs_on_real_push_and_respects_foreign_hook(self):
         origin = Path(tempfile.mkdtemp(prefix="tg-origin-"))
