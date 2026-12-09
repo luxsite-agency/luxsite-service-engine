@@ -44,6 +44,8 @@ catalog.all_in_category: Todos los servicios de la categoría
 catalog.prices_title: Precios
 catalog.prices_title_full: Cuánto cuesta %service% %in% %city%
 catalog.related_title: Otros servicios de la categoría
+catalog.children_title: Más en esta sección
+catalog.siblings_title: Otras páginas de la sección
 catalog.specs_title: Especificaciones
 catalog.price_free_text: Precio a consultar
 catalog.uah: UAH

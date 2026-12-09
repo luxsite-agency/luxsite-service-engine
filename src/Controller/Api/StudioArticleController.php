@@ -391,7 +391,7 @@ final class StudioArticleController extends AbstractController
             foreach ($langs as $l) {
                 $title = (string) $it->loc('title', $l);
                 $cat = method_exists($it, 'getCategory') ? $it->getCategory() : null;
-                $push('service', $l, $url('sv_service', ['slug' => $it->slug($l), 'category' => $cat?->slug($l) ?? ''], $l), $title, $it->loc('lead', $l), [$title, $it->loc('tabTitle', $l)], 2);
+                $push('service', $l, $url('sv_service', ['slug' => ($it->getParent() !== null ? $it->getParent()->slug($l) . '/' : '') . $it->slug($l), 'category' => $cat?->slug($l) ?? ''], $l), $title, $it->loc('lead', $l), [$title, $it->loc('tabTitle', $l)], 2);
             }
         }
         foreach ($em->getRepository(\App\Entity\ServiceCategory::class)->findBy(['site' => $site]) as $c) {

@@ -54,7 +54,7 @@ final class HtmlSitemap
     {
         $catalog = [];
         $categoryPages = $this->catalogUrls->hasCategoryPages();
-        foreach ($this->items->findActiveBySite($site, $city) as $item) {
+        foreach ($this->items->findActiveBySite($site, $city, true) as $item) {
             $cat = $item->getCategory();
             if ($item->isNoindex()) {
                 continue;
