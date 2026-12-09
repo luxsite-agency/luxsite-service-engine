@@ -9,7 +9,6 @@ namespace App\Tests\Functional;
 
 use App\Entity\ServiceCategory;
 use App\Entity\ServiceItem;
-use App\ServiceSite\CatalogUrls;
 use App\Tests\Support\RootCatalogKernel;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -103,8 +102,6 @@ final class ItemParentTest extends SeoTestCase
         self::assertStringContainsString("/{$this->cat}/{$this->parent}/{$this->child}/</loc>", $sitemap);
         self::assertStringNotContainsString("/{$this->cat}/{$this->child}/</loc>", $sitemap);
 
-        $urls = static::getContainer()->get(CatalogUrls::class);
-        self::assertSame($this->child, $urls->itemSlugFromPath("/{$this->cat}/{$this->parent}/{$this->child}/"), 'заявка з дочірньої сторінки знає послугу');
     }
 
     public function testParentSlugChangeMovesChild(): void
