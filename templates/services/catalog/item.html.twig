@@ -15,7 +15,7 @@
         {'name': 'common.breadcrumb_home'|trans({}, 'servicesite'), 'url': url('sv_home', {_locale: locale})},
     ]|merge(catalog_url_scheme not in ['root', 'slug'] ? [{'name': 'catalog.title'|trans({}, 'servicesite'), 'url': url('sv_services', {_locale: locale})}] : [])|merge(catalog_url_scheme in ['nested', 'root', 'slug'] and category.landing
         ? [{'name': category.loc('title', locale), 'url': url('sv_category', {category: category.slug(locale), _locale: locale})}]
-        : [])|merge([
+        : [])|merge(parent|default(null) ? [{'name': parent.loc('name', locale) ?: parent.loc('title', locale), 'url': absolute_url(service_path(parent, locale))}] : [])|merge([
         {'name': ov(override|default(null), item, 'title', locale)},
     ])) }}
     {% set offers = [] %}
@@ -113,6 +113,8 @@
         {% if catalog_url_scheme not in ['root', 'slug'] %}<a href="{{ path('sv_services') }}">{{ 'catalog.title'|trans({}, 'servicesite') }}</a> →{% endif %}
         {# у nested/root/slug у категорії є сторінка — крихта активна; у flat сторінки нема -#}
         {% if catalog_url_scheme in ['nested', 'root', 'slug'] and category.landing %}<a href="{{ path('sv_category', {category: category.slug(locale)}) }}">{{ category.loc('title', locale) }}</a>{% else %}<span>{{ category.loc('title', locale) }}</span>{% endif %} →
+        {# дочірня послуга: батьківська в крихтах -#}
+        {% if parent|default(null) %}<a href="{{ service_path(parent, locale) }}">{{ parent.loc('name', locale) ?: parent.loc('title', locale) }}</a> →{% endif %}
         {{ ov(txt, item, 'title', locale) }}
     </nav>
     <div class="hero">
@@ -223,9 +225,20 @@
 
     {% include 'services/partials/_lead_form.html.twig' %}
 
+    {% if children|default([]) is not empty %}
+    <section class="block">
+        <p class="block-title">{{ 'catalog.children_title'|trans({}, 'servicesite') }}</p>
+        <div class="chips">
+            {% for child in children %}
+            <a href="{{ service_path(child, locale) }}">{{ child.loc('name', locale) ?: child.loc('title', locale) }}</a>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
     {% if related is not empty %}
     <section class="block">
-        <p class="block-title">{{ 'catalog.related_title'|trans({}, 'servicesite') }}</p>
+        <p class="block-title">{{ (parent|default(null) ? 'catalog.siblings_title' : 'catalog.related_title')|trans({}, 'servicesite') }}</p>
         <div class="chips">
             {% for rel in related %}
             <a href="{{ service_path(rel, locale) }}">{{ rel.loc('title', locale) }}</a>

@@ -61,8 +61,20 @@ final class SitemapController extends AbstractController
         priority: 10,
         condition: "request.attributes.has('service_city')",
     )]
-    public function sitemap(Request $request): Response
+    // app.sitemap_split_locales: /sitemap.xml — індекс, тут — карта однієї мови розгортання; вимкнено чи чужа мова — 404
+    #[Route(
+        path: '/sitemap-{lang}.xml',
+        name: 'sv_sitemap_locale',
+        requirements: ['lang' => '[a-z]{2}'],
+        priority: 10,
+        condition: "request.attributes.has('service_city')",
+    )]
+    public function sitemap(Request $request, ?string $lang = null): Response
     {
+        $mapLocales = $this->sitemapLocales();
+        if ($lang !== null && ($mapLocales === null || !\in_array($lang, $mapLocales, true))) {
+            throw $this->createNotFoundException('Карти цієї мови нема.');
+        }
         $site = $this->serviceSite($request);
         $city = $this->serviceCity($request);
         // місто в розробці карти сайту не має взагалі
@@ -83,7 +95,8 @@ final class SitemapController extends AbstractController
             }
             $urls = $this->altUrls($route, $params, $content);
             if ($urls !== []) {
-                $entries[] = ['urls' => $urls, 'lastmod' => $lastmod];
+                // route і record — для шаблону паку (свої lastmod/priority за полями запису); record головної й розділів — null
+                $entries[] = ['urls' => $urls, 'lastmod' => $lastmod, 'route' => $route, 'record' => $content];
             }
         };
 
@@ -106,10 +119,13 @@ final class SitemapController extends AbstractController
         // у схемах nested, root і slug у карті є й сторінки категорій
         // послуги, що надаються в цьому місті (sitemap — на хост міста); категорії без них — поза картою
         // послуги з noindex (сторінки без власного змісту) живі, але в карті їм не місце
-        $siteItems = array_values(array_filter($this->items->findActiveBySite($site, $city), static fn ($i): bool => !$i->isNoindex()));
+        $siteItems = array_values(array_filter($this->items->findActiveBySite($site, $city, true), static fn ($i): bool => !$i->isNoindex()));
         $catsWithItems = [];
         foreach ($siteItems as $item) {
-            $catsWithItems[$item->getCategory()->getId()] = true;
+            if ($item->getParent() === null) {
+                // сторінку категорії будують послуги верхнього рівня; самі дочірні її не тримають
+                $catsWithItems[$item->getCategory()->getId()] = true;
+            }
         }
         // список послуг: найновіша зміна послуг, їхніх міських текстів і категорій
         $servicesDate = null;
@@ -203,12 +219,46 @@ final class SitemapController extends AbstractController
             }
         }
 
-        $response = $this->render('services/sitemap.xml.twig', ['entries' => $entries]);
+        if ($mapLocales !== null && $lang === null) {
+            // індекс: карта кожної мови, в якій є адреси; lastmod — найновіший серед її адрес
+            $maps = [];
+            foreach ($mapLocales as $l) {
+                $has = false;
+                $date = null;
+                foreach ($entries as $e) {
+                    if (isset($e['urls'][$l])) {
+                        $has = true;
+                        $date = $newest($date, $e['lastmod']);
+                    }
+                }
+                if ($has) {
+                    $maps[] = ['loc' => $request->getSchemeAndHttpHost() . '/sitemap-' . $l . '.xml', 'lastmod' => $date, 'locale' => $l];
+                }
+            }
+            $response = $this->render('services/sitemap-index.xml.twig', ['sitemaps' => $maps, 'entries' => $entries]);
+        } else {
+            $response = $this->render('services/sitemap.xml.twig', ['entries' => $entries, 'sitemapLocale' => $lang]);
+        }
         $response->headers->set('Content-Type', 'application/xml; charset=UTF-8');
         $response->setPublic();
         $response->setMaxAge(3600);
 
         return $response;
+    }
+
+    /**
+     * Мови окремих карт (app.sitemap_split_locales) — мови розгортання, ru лише в ru_mode full; null — одна карта на всі мови.
+     *
+     * @return list<string>|null
+     */
+    private function sitemapLocales(): ?array
+    {
+        if (!$this->getParameter('app.sitemap_split_locales')) {
+            return null;
+        }
+        $full = $this->getParameter('app.ru_mode') === 'full';
+
+        return array_values(array_filter($this->container->get(SiteLocales::class)->deployment(), static fn (string $l): bool => $l !== 'ru' || $full));
     }
 
     /**
@@ -240,7 +290,7 @@ Disallow: /
 ", 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
         }
 
-        $lines = [
+        $rules = [
             'User-agent: *',
             'Allow: /',
             'Disallow: /lead',
@@ -248,12 +298,15 @@ Disallow: /
             ...array_map(fn (string $l): string => 'Disallow: ' . $this->generateUrl('sv_thanks', ['_locale' => $l]), $this->container->get(SiteLocales::class)->deployment()),
             'Disallow: /connect/',
             'Disallow: /login',
-            '',
-            'Sitemap: ' . $request->getSchemeAndHttpHost() . '/sitemap.xml',
-            '',
         ];
+        $sitemaps = [$request->getSchemeAndHttpHost() . '/sitemap.xml'];
+        foreach ($this->sitemapLocales() ?? [] as $l) {
+            $sitemaps[] = $request->getSchemeAndHttpHost() . '/sitemap-' . $l . '.xml';
+        }
 
-        $response = new Response(implode("\n", $lines), 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+        // шаблон: пак може задати свої правила (templates/services/robots.txt.twig); гілки вище (адмінка, noindex) він не перекриває
+        $response = $this->render('services/robots.txt.twig', ['rules' => $rules, 'sitemaps' => $sitemaps]);
+        $response->headers->set('Content-Type', 'text/plain; charset=UTF-8');
         $response->setPublic();
         $response->setMaxAge(3600);
 

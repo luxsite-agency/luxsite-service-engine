@@ -22,7 +22,7 @@ final class FixedPagesTest extends SeoTestCase
             foreach (['/faq/', '/reviews/', '/terms-of-service/'] as $path) {
                 self::assertSame(404, $this->http('GET', 'https://' . $this->apex . $prefix . $path)->getStatusCode());
             }
-            foreach (['/contacts/' => '/our-office/', '/privacy-policy/' => '/legal/'] as $path => $target) {
+            foreach (['/contacts/' => '/our-office/', '/privacy-policy/' => '/legal/', '/about/' => '/team/'] as $path => $target) {
                 $response = $this->http('GET', 'https://' . $this->apex . $prefix . $path);
                 self::assertSame(301, $response->getStatusCode());
                 self::assertSame($prefix . $target, $response->headers->get('Location'));

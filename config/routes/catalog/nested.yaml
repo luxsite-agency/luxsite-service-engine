@@ -10,5 +10,5 @@ sv_category:
 sv_service:
     path: { uk: '/services/{category}/{slug}/', ru: '/ru/services/{category}/{slug}/' }
     controller: App\Controller\Services\CatalogController::item
-    requirements: { category: '[a-z0-9-]+', slug: '[a-z0-9-]+' }
+    requirements: { category: '[a-z0-9-]+', slug: '[a-z0-9-]+(?:/[a-z0-9-]+)?' }
     condition: "request.attributes.has('service_city')"

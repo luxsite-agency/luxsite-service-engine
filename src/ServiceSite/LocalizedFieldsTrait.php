@@ -12,7 +12,7 @@ namespace App\ServiceSite;
  * (ru-контент частковий; порожнє ru-поле віддає українське значення).
  * Виняток — SEO-поля metaTitle/metaDesc: порожнє ru = null, і шаблон підставляє свій дефолт мовою сторінки;
  * український title/description на /ru/ гірший за згенерований (10.2026, паритет із Joomla-джерелом).
- * en (22.10.2026) — без фолбеку: англійська сторінка не показує український текст; сутність без колонки *En
+ * en (22.10.2026) і es (02.12.2026, SiteLocales::OWN_CONTENT) — без фолбеку: англійська сторінка не показує український текст; сутність без колонки *En
  * віддає null. Порожній англійський слаг каталогу бере uk-слаг лише для адреси; статті вимагають власного en-слага.
  */
 trait LocalizedFieldsTrait
@@ -20,7 +20,7 @@ trait LocalizedFieldsTrait
     /** Поля без фолбеку ru→uk */
     private const LOC_NO_FALLBACK = ['metaTitle', 'metaDesc'];
     /** Суфікс властивості за мовою; невідома мова — як uk (так було до en) */
-    private const LOC_SUFFIX = ['uk' => 'Uk', 'ru' => 'Ru', 'en' => 'En'];
+    private const LOC_SUFFIX = ['uk' => 'Uk', 'ru' => 'Ru', 'en' => 'En', 'es' => 'Es'];
 
     public function loc(string $property, string $locale): mixed
     {
@@ -28,7 +28,7 @@ trait LocalizedFieldsTrait
 
         $empty = $value === null || $value === '' || $value === [];
         // слаг — адреса, а не текст: порожній *En бере українську (латинську) частину
-        if ($empty && $property === 'slug' && $locale === 'en' && $this->englishSlugFallsBack()) {
+        if ($empty && $property === 'slug' && \in_array($locale, SiteLocales::OWN_CONTENT, true) && $this->englishSlugFallsBack()) {
             return $this->locRaw($property, 'uk');
         }
         if ($locale === 'ru' && $empty && $this->locFallsBack($property)) {
@@ -45,7 +45,7 @@ trait LocalizedFieldsTrait
      */
     public function translatedIn(string $locale): bool
     {
-        if ($locale !== 'en') {
+        if (!\in_array($locale, SiteLocales::OWN_CONTENT, true)) {
             return true;
         }
         foreach (['title', 'name'] as $property) {

@@ -6,7 +6,7 @@
 #   ref  — тег/коміт рушія (типово engine з реєстру, далі HEAD); деплоїться закомічене, не робоча копія.
 #   пак  — --pack, або SITE_PACK, або pack (локальний шлях) з реєстру, або клон repo (owner/name на GitHub).
 # Локально: git archive рушія + з паку config/parameters.yaml → config/site/parameters.local.yaml, themes/<key>/ →
-# public/themes/<key>/, translations/*.yaml → translations/site/, templates/ (свій дизайн) → templates/site/; файл SITE_RELEASE (версії) → на сервер у
+# public/themes/<key>/, translations/*.yaml → translations/site/, templates/ (свій дизайн) → templates/site/, public/ (корінь сайту) → public/; файл SITE_RELEASE (версії) → на сервер у
 # <path>/releases/<тег>, тег = <sha рушія 12>-<хеш паку 8>. На сервері (bin/site.d/_remote.sh deploy): shared
 # (.env.local, media, log) → composer install у релізі → бекап БД → міграції → cache:warmup → smoke (ядро Symfony) →
 # перемикання current (+ скидання php-fpm) → перевірка через nginx; провал після перемикання — відкат на попередній тег.
@@ -60,7 +60,10 @@ pack="$(cd "$pack" && pwd)"
 [ -d "$pack/themes/$key" ] || warn "у паку нема themes/$key/ — тема лише з параметрів"
 pack_git="$(git -C "$pack" rev-parse --short=12 HEAD 2>/dev/null || echo -)"
 [ "$pack_git" != - ] && [ -n "$(git -C "$pack" status --porcelain 2>/dev/null)" ] && pack_git="$pack_git+dirty"
-pack_hash="$(cd "$pack" && { find config/parameters.yaml "themes/$key" translations templates -type f 2>/dev/null || true; } | LC_ALL=C sort | xargs -r sha256sum | sha256sum | cut -c1-8)"
+# site.yaml — у хеші лише з static_immutable (міняє nginx релізу): інакше зміна ключа дала б той самий тег, і upload лишив би старий реліз
+pack_hash_files=(config/parameters.yaml "themes/$key" translations templates public)
+grep -q '^static_immutable:' "$pack/site.yaml" 2>/dev/null && pack_hash_files+=(site.yaml)
+pack_hash="$(cd "$pack" && { find "${pack_hash_files[@]}" -type f 2>/dev/null || true; } | LC_ALL=C sort | xargs -r sha256sum | sha256sum | cut -c1-8)"
 tag="$sha-$pack_hash"
 log "сайт $key: рушій $sha ($ref), пак $pack ($pack_git) → тег $tag, сервер $(ssh_dest):$S_PATH ($S_RUNTIME)"
 
@@ -84,6 +87,29 @@ fi
 if ls "$pack"/translations/*.yaml >/dev/null 2>&1; then cp -a "$pack"/translations/*.yaml "$ctx/translations/site/"; fi
 # свій дизайн: templates/ паку → templates/site/ рушія (Twig шукає там першим; на сервері lint:twig перед smoke)
 if [ -d "$pack/templates" ]; then cp -a "$pack/templates/." "$ctx/templates/site/"; fi
+# корінь сайту: public/ паку → public/ релізу (/assets/*, llms.txt, іконки); validate уже відкинув файли рушія й не-статику
+if [ -d "$pack/public" ]; then
+    cp -a "$pack/public/." "$ctx/public/"
+    log "корінь сайту з паку: $(find "$pack/public" -type f | wc -l | tr -d ' ') файл. → public/"
+fi
+# site.yaml static_immutable: префікси, де статика без ?v= теж immutable — у map nginx релізу (стенд traefik, docker-прод edge);
+# validate уже перевірив формат. FastPanel-прод має свій nginx — там правило вручну (docs/site-pack.md).
+immut="$("${SITE_PYTHON:-python3}" - "$pack/site.yaml" "$ctx/docker/nginx/traefik.conf" "$ctx/docker/nginx/edge.conf" <<'PY'
+import sys, yaml
+prefixes = [str(p) for p in (yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}).get("static_immutable") or []]
+if not prefixes:
+    sys.exit(0)
+lines = "".join("    ~^" + p.replace(".", "\\.") + ' "public, max-age=31536000, immutable";\n' for p in prefixes)
+for conf in sys.argv[2:]:
+    t = open(conf, encoding="utf-8").read()
+    mark = "    # @pack-static-immutable\n"
+    if t.count(mark) != 1:
+        sys.exit(f"{conf}: нема позначки @pack-static-immutable — рушій цього коміту static_immutable не підтримує")
+    open(conf, "w", encoding="utf-8").write(t.replace(mark, mark + lines))
+print(" ".join(prefixes))
+PY
+)" || die "static_immutable: не вдалося вписати в nginx релізу"
+[ -z "$immut" ] || log "статика без ?v=, immutable (site.yaml static_immutable): $immut"
 rm -rf "$ctx/local" "$ctx/.github" "$ctx/tests"
 {
     echo "key=$key"

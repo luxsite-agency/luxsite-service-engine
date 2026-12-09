@@ -39,7 +39,7 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 #[AsDoctrineListener(event: Events::postFlush)]
 final class AutoRedirects
 {
-    /** @var array<int, array{0: object, 1: array{uk: string, ru: string, en: string}|null, 2: list<array{0: ServiceItem|ServicePage, 1: array{uk: string, ru: string, en: string}}>}> null — вставка */
+    /** @var array<int, array{0: object, 1: array{uk: string, ru: string, en: string, es: string}|null, 2: list<array{0: ServiceItem|ServicePage, 1: array{uk: string, ru: string, en: string, es: string}}>}> null — вставка */
     private array $changed = [];
 
     public function __construct(
@@ -65,25 +65,33 @@ final class AutoRedirects
                 continue;
             }
             $set = $uow->getEntityChangeSet($entity);
-            if (!\array_key_exists('slugUk', $set) && !\array_key_exists('slugRu', $set) && !\array_key_exists('slugEn', $set)) {
+            if (!\array_key_exists('slugUk', $set) && !\array_key_exists('slugRu', $set) && !\array_key_exists('slugEn', $set) && !\array_key_exists('slugEs', $set)) {
                 continue;
             }
             $oldUk = (string) ($set['slugUk'][0] ?? $entity->getSlugUk());
             $oldRu = \array_key_exists('slugRu', $set) ? $set['slugRu'][0] : $entity->getSlugRu();
-            $oldEn = \array_key_exists('slugEn', $set) ? $set['slugEn'][0] : $entity->getSlugEn();
-            $old = ['uk' => $oldUk, 'ru' => \is_string($oldRu) && $oldRu !== '' ? $oldRu : $oldUk,
-                'en' => $entity instanceof ServicePost ? (string) $oldEn : (\is_string($oldEn) && $oldEn !== '' ? $oldEn : $oldUk)];
+            $old = ['uk' => $oldUk, 'ru' => \is_string($oldRu) && $oldRu !== '' ? $oldRu : $oldUk];
+            foreach (['en' => 'slugEn', 'es' => 'slugEs'] as $l => $prop) {
+                $oldOwn = \array_key_exists($prop, $set) ? $set[$prop][0] : $entity->{'get' . ucfirst($prop)}();
+                $old[$l] = $entity instanceof ServicePost ? (string) $oldOwn : (\is_string($oldOwn) && $oldOwn !== '' ? $oldOwn : $oldUk);
+            }
             $items = [];
             if ($entity instanceof ServiceCategory && $this->catalogUrls->isNested()) {
                 // послуги категорії переїжджають разом з нею; їхні slug беремо як є (якщо змінюються в тому ж flush — своїм записом)
                 foreach ($em->getRepository(ServiceItem::class)->findBy(['category' => $entity]) as $item) {
-                    $items[] = [$item, ['uk' => $item->slug('uk'), 'ru' => $item->slug('ru'), 'en' => $item->slug('en')]];
+                    $items[] = [$item, ['uk' => $item->slug('uk'), 'ru' => $item->slug('ru'), 'en' => $item->slug('en'), 'es' => $item->slug('es')]];
+                }
+            }
+            if ($entity instanceof ServiceItem && !$this->catalogUrls->isSlug()) {
+                // дочірні послуги переїжджають разом з батьківською; їхні slug — як є
+                foreach ($entity->getChildren() as $child) {
+                    $items[] = [$child, ['uk' => $child->slug('uk'), 'ru' => $child->slug('ru'), 'en' => $child->slug('en'), 'es' => $child->slug('es')]];
                 }
             }
             if ($entity instanceof ServicePage) {
                 // дочірні сторінки переїжджають разом з батьком; їхні slug — як є
                 foreach ($entity->getChildren() as $child) {
-                    $items[] = [$child, ['uk' => $child->slug('uk'), 'ru' => $child->slug('ru'), 'en' => $child->slug('en')]];
+                    $items[] = [$child, ['uk' => $child->slug('uk'), 'ru' => $child->slug('ru'), 'en' => $child->slug('en'), 'es' => $child->slug('es')]];
                 }
             }
             $this->changed[spl_object_id($entity)] ??= [$entity, $old, $items];
@@ -129,6 +137,18 @@ final class AutoRedirects
                     }
                 }
             }
+            if ($old !== null && $entity instanceof ServiceItem) {
+                foreach ($items as [$child, $childSlugs]) {
+                    foreach ($this->siteLocales?->enabled($site) ?? ['uk', 'ru'] as $locale) {
+                        $categorySlug = $entity->getCategory()?->slug($locale) ?? '';
+                        $new = $this->itemPath($child, $locale, $categorySlug, $childSlugs[$locale], $entity->slug($locale));
+                        $oldPath = $this->itemPath($child, $locale, $categorySlug, $childSlugs[$locale], $old[$locale]);
+                        if ($new !== null && $oldPath !== null && $oldPath !== $new) {
+                            $batches[$key][2][] = [$oldPath, $new];
+                        }
+                    }
+                }
+            }
             if ($old !== null && $entity instanceof ServiceCategory) {
                 foreach ($items as [$item, $itemSlugs]) {
                     foreach ($this->siteLocales?->enabled($site) ?? ['uk', 'ru'] as $locale) {
@@ -162,7 +182,7 @@ final class AutoRedirects
 
         return match (true) {
             $entity instanceof ServiceItem => $this->itemPath($entity, $locale, $entity->getCategory()?->slug($locale) ?? '', $slug),
-            $entity instanceof ServiceCategory => ($this->catalogUrls->isNested() || ($locale === 'en' && $this->catalogUrls->isSlug()))
+            $entity instanceof ServiceCategory => ($this->catalogUrls->isNested() || (\in_array($locale, SiteLocales::OWN_CONTENT, true) && $this->catalogUrls->isSlug()))
                 ? $this->generate('sv_category', ['category' => $slug, '_locale' => $locale]) : null,
             $entity instanceof ServiceDistrict => $this->generate('sv_district', ['slug' => $slug, '_locale' => $locale]),
             $entity instanceof ServicePost => $this->generate('sv_blog_post', ['slug' => $slug, '_locale' => $locale]),
@@ -182,8 +202,12 @@ final class AutoRedirects
         return $this->generate('sv_page', ['path' => ($parent !== null ? $parent->slug($locale) . '/' : '') . $slug, '_locale' => $locale]);
     }
 
-    private function itemPath(ServiceItem $item, string $locale, string $categorySlug, string $slug): ?string
+    /** @param string|null $parentSlug slug батьківської, якщо він інший за поточний (стара адреса дочірньої) */
+    private function itemPath(ServiceItem $item, string $locale, string $categorySlug, string $slug, ?string $parentSlug = null): ?string
     {
+        if (!$this->catalogUrls->isSlug() && ($parent = $item->getParent()) !== null) {
+            $slug = ($parentSlug ?? $parent->slug($locale)) . '/' . $slug;
+        }
         $params = ['slug' => $slug, '_locale' => $locale];
         if ($this->catalogUrls->isNested()) {
             if ($categorySlug === '') {
