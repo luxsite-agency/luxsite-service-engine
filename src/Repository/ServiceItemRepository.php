@@ -25,15 +25,17 @@ class ServiceItemRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param ServiceCity|null $city місто: без послуг, що в ньому не надаються (ServiceItem.hiddenCities)
+     * @param ServiceCity|null $city         місто: без послуг, що в ньому не надаються (ServiceItem.hiddenCities)
+     * @param bool             $withChildren разом із дочірніми (ServiceItem.parent); типово — лише верхній рівень
      *
      * @return ServiceItem[]
      */
-    public function findActiveByCategory(ServiceCategory $category, ?ServiceCity $city = null): array
+    public function findActiveByCategory(ServiceCategory $category, ?ServiceCity $city = null, bool $withChildren = false): array
     {
         $qb = $this->createQueryBuilder('i')
             ->where('i.category = :cat')->setParameter('cat', $category)
             ->andWhere('i.active = true')
+            ->andWhere($withChildren ? '1 = 1' : 'i.parent IS NULL')
             ->orderBy('i.position', 'ASC')
             ->addOrderBy('i.id', 'ASC');
         if ($city !== null) {
@@ -46,20 +48,41 @@ class ServiceItemRepository extends ServiceEntityRepository
     /**
      * Всі послуги сайту з категоріями (головна, каталог, sitemap, райони, футер).
      *
-     * @param ServiceCity|null $city місто: без послуг, що в ньому не надаються (ServiceItem.hiddenCities)
+     * @param ServiceCity|null $city         місто: без послуг, що в ньому не надаються (ServiceItem.hiddenCities)
+     * @param bool             $withChildren разом із дочірніми (sitemap, HTML-карта); типово — лише верхній рівень
      *
      * @return ServiceItem[]
      */
-    public function findActiveBySite(ServiceSite $site, ?ServiceCity $city = null): array
+    public function findActiveBySite(ServiceSite $site, ?ServiceCity $city = null, bool $withChildren = false): array
     {
         $qb = $this->createQueryBuilder('i')
             ->addSelect('c')
             ->join('i.category', 'c')
             ->where('i.site = :site')->setParameter('site', $site)
             ->andWhere('i.active = true')
+            ->andWhere($withChildren ? '1 = 1' : 'i.parent IS NULL')
             ->andWhere('c.active = true')
             ->orderBy('c.position', 'ASC')
             ->addOrderBy('i.position', 'ASC')
+            ->addOrderBy('i.id', 'ASC');
+        if ($city !== null) {
+            $qb->andWhere(':city NOT MEMBER OF i.hiddenCities')->setParameter('city', $city);
+        }
+
+        return $qb->getQuery()->getResult();
+    }
+
+    /**
+     * Активні дочірні послуги (ServiceItem.parent) — блок на сторінці батьківської й «сусідні» на сторінці дочірньої.
+     *
+     * @return ServiceItem[]
+     */
+    public function findActiveChildren(ServiceItem $parent, ?ServiceCity $city = null): array
+    {
+        $qb = $this->createQueryBuilder('i')
+            ->where('i.parent = :parent')->setParameter('parent', $parent)
+            ->andWhere('i.active = true')
+            ->orderBy('i.position', 'ASC')
             ->addOrderBy('i.id', 'ASC');
         if ($city !== null) {
             $qb->andWhere(':city NOT MEMBER OF i.hiddenCities')->setParameter('city', $city);

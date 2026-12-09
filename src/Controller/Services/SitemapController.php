@@ -119,10 +119,13 @@ final class SitemapController extends AbstractController
         // у схемах nested, root і slug у карті є й сторінки категорій
         // послуги, що надаються в цьому місті (sitemap — на хост міста); категорії без них — поза картою
         // послуги з noindex (сторінки без власного змісту) живі, але в карті їм не місце
-        $siteItems = array_values(array_filter($this->items->findActiveBySite($site, $city), static fn ($i): bool => !$i->isNoindex()));
+        $siteItems = array_values(array_filter($this->items->findActiveBySite($site, $city, true), static fn ($i): bool => !$i->isNoindex()));
         $catsWithItems = [];
         foreach ($siteItems as $item) {
-            $catsWithItems[$item->getCategory()->getId()] = true;
+            if ($item->getParent() === null) {
+                // сторінку категорії будують послуги верхнього рівня; самі дочірні її не тримають
+                $catsWithItems[$item->getCategory()->getId()] = true;
+            }
         }
         // список послуг: найновіша зміна послуг, їхніх міських текстів і категорій
         $servicesDate = null;

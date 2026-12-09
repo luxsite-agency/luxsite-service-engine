@@ -82,6 +82,12 @@ final class AutoRedirects
                     $items[] = [$item, ['uk' => $item->slug('uk'), 'ru' => $item->slug('ru'), 'en' => $item->slug('en'), 'es' => $item->slug('es')]];
                 }
             }
+            if ($entity instanceof ServiceItem && !$this->catalogUrls->isSlug()) {
+                // дочірні послуги переїжджають разом з батьківською; їхні slug — як є
+                foreach ($entity->getChildren() as $child) {
+                    $items[] = [$child, ['uk' => $child->slug('uk'), 'ru' => $child->slug('ru'), 'en' => $child->slug('en'), 'es' => $child->slug('es')]];
+                }
+            }
             if ($entity instanceof ServicePage) {
                 // дочірні сторінки переїжджають разом з батьком; їхні slug — як є
                 foreach ($entity->getChildren() as $child) {
@@ -125,6 +131,18 @@ final class AutoRedirects
                     foreach ($this->siteLocales?->enabled($site) ?? ['uk', 'ru'] as $locale) {
                         $new = $this->generate('sv_page', ['path' => $entity->slug($locale) . '/' . $child->slug($locale), '_locale' => $locale]);
                         $oldPath = $this->generate('sv_page', ['path' => $old[$locale] . '/' . $childSlugs[$locale], '_locale' => $locale]);
+                        if ($new !== null && $oldPath !== null && $oldPath !== $new) {
+                            $batches[$key][2][] = [$oldPath, $new];
+                        }
+                    }
+                }
+            }
+            if ($old !== null && $entity instanceof ServiceItem) {
+                foreach ($items as [$child, $childSlugs]) {
+                    foreach ($this->siteLocales?->enabled($site) ?? ['uk', 'ru'] as $locale) {
+                        $categorySlug = $entity->getCategory()?->slug($locale) ?? '';
+                        $new = $this->itemPath($child, $locale, $categorySlug, $childSlugs[$locale], $entity->slug($locale));
+                        $oldPath = $this->itemPath($child, $locale, $categorySlug, $childSlugs[$locale], $old[$locale]);
                         if ($new !== null && $oldPath !== null && $oldPath !== $new) {
                             $batches[$key][2][] = [$oldPath, $new];
                         }
@@ -184,8 +202,12 @@ final class AutoRedirects
         return $this->generate('sv_page', ['path' => ($parent !== null ? $parent->slug($locale) . '/' : '') . $slug, '_locale' => $locale]);
     }
 
-    private function itemPath(ServiceItem $item, string $locale, string $categorySlug, string $slug): ?string
+    /** @param string|null $parentSlug slug батьківської, якщо він інший за поточний (стара адреса дочірньої) */
+    private function itemPath(ServiceItem $item, string $locale, string $categorySlug, string $slug, ?string $parentSlug = null): ?string
     {
+        if (!$this->catalogUrls->isSlug() && ($parent = $item->getParent()) !== null) {
+            $slug = ($parentSlug ?? $parent->slug($locale)) . '/' . $slug;
+        }
         $params = ['slug' => $slug, '_locale' => $locale];
         if ($this->catalogUrls->isNested()) {
             if ($categorySlug === '') {
