@@ -122,10 +122,15 @@ final class BlogController extends AbstractController
             array_flip(array_filter($this->container->get(\App\ServiceSite\SiteLocales::class)->enabled($site), $post->existsIn(...))),
         );
 
+        // попередня (старіша) й наступна (новіша) стаття бренду мовою сторінки; немає — null (NewsLight)
+        $adjacent = $this->posts->findAdjacent($site, $post, $request->getLocale());
+
         return $this->render($site->isContent() ? 'services/content/post.html.twig' : 'services/blog/show.html.twig', [
             'site' => $site,
             'city' => $city,
             'post' => $post,
+            'prev_post' => $adjacent['prev'],
+            'next_post' => $adjacent['next'],
             'related' => $site->isContent() ? $this->posts->findRelated($site, $post, $request->getLocale(), 3) : [],
             'altUrls' => $altUrls,
             'canonicalUrls' => $this->apexUrls($altUrls, $city, $this->cities->findActiveApex($site)),

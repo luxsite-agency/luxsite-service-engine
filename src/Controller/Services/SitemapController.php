@@ -207,6 +207,10 @@ final class SitemapController extends AbstractController
                     $withPosts['author'][$post->getAuthor()->getId()] = true;
                 }
             }
+            // рубрики, де стаття лише додаткова: один запит замість ледачого читання колекції кожної статті
+            foreach ($this->posts->findExtraCategoryIds($site, $default) as $extraId) {
+                $withPosts['cat'][$extraId] = true;
+            }
             foreach ($this->postCategories->findActiveBySite($site, $default) as $c) {
                 if (isset($withPosts['cat'][$c->getId()])) {
                     $add('sv_blog_category', static fn (string $l): array => ['slug' => $c->slug($l) ?: '-'], null, $c->existsIn(...));

@@ -123,6 +123,9 @@ class ServicePostCrudController extends AbstractCrudController
         yield FormField::addFieldset('Рубрика, теги й автор');
         yield AssociationField::new('category', 'Рубрика')->hideOnIndex()->setColumns(6)
             ->setHelp('Контентний сайт: рубрика блогу того самого бренду. Сервісним сайтам не потрібна.');
+        yield AssociationField::new('extraCategories', 'Додаткові рубрики')->hideOnIndex()->setColumns(6)->autocomplete()
+            ->setFormTypeOption('by_reference', false)
+            ->setHelp('Стаття теж показується в цих рубриках. Адреса, крихти й JSON-LD — від основної рубрики. Основну тут не вибирати.');
         yield AssociationField::new('author', 'Автор')->hideOnIndex()->setColumns(6)
             ->setHelp('Контентний сайт: підпис статті й сторінка автора.');
         yield BooleanField::new('featured', 'Обрана')->hideOnIndex()->setColumns(6)

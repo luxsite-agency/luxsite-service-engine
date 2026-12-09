@@ -72,6 +72,8 @@ final class ServiceSiteExtension extends AbstractExtension
     private array $categoryCache = [];
     /** @var array<string, array<int, int>> кількість статей у рубриках: «<id сайту>:<мова>» → [id рубрики → кількість] */
     private array $categoryCountCache = [];
+    /** @var array<string, list<\App\Entity\ServicePost>> популярні статті на запит: «<сайт>:<мова>:<ліміт>» */
+    private array $popularCache = [];
 
     public function getFunctions(): array
     {
@@ -109,6 +111,12 @@ final class ServiceSiteExtension extends AbstractExtension
             // блоки рубрик на головній новинного сайту: $limit найбільших рубрик бренду (за кількістю статей мовою сторінки)
             // по $perCategory свіжих статей — [{category, posts, count}]; порожні рубрики пропускаються
             new TwigFunction('sv_category_posts', $this->categoryPosts(...)),
+            // NewsLight (09.12.2026): sv_popular_posts(limit) — найпопулярніші статті бренду мовою сторінки за переглядами цією мовою
+            // за весь час (без переглядів — не потрапляють); sv_adjacent_posts(post) — {prev: старіша, next: новіша} або null;
+            // sv_view_beacon(post) — маяк лічильника переглядів (вставити в шаблон статті один раз)
+            new TwigFunction('sv_popular_posts', $this->popularPosts(...)),
+            new TwigFunction('sv_adjacent_posts', $this->adjacentPosts(...)),
+            new TwigFunction('sv_view_beacon', $this->viewBeacon(...), ['is_safe' => ['html']]),
             // мініатюри статей у списках (ServiceSite.listThumbs, адмінка → бренд, 25.10.2026): sv_thumbs('home') — головна,
             // sv_thumbs('lists') — стрічка, рубрика, тег, автор; без бренду — false
             new TwigFunction('sv_thumbs', fn (string $where): bool => (bool) $this->locales()->currentSite()?->showsThumbs($where)),
@@ -351,6 +359,46 @@ final class ServiceSiteExtension extends AbstractExtension
         }
 
         return $out;
+    }
+
+    /**
+     * Найпопулярніші статті поточного бренду мовою сторінки за переглядами цією мовою за весь час.
+     *
+     * @return list<\App\Entity\ServicePost>
+     */
+    public function popularPosts(int $limit = 5): array
+    {
+        $site = $this->locales()->currentSite();
+        if ($site === null || $site->getId() === null || $limit < 1) {
+            return [];
+        }
+        $locale = $this->locales()->current();
+        $key = $site->getId() . ':' . $locale . ':' . $limit;
+
+        return $this->popularCache[$key] ??= array_values($this->posts->findPopular($site, $locale, $limit));
+    }
+
+    /** @return array{prev: ?\App\Entity\ServicePost, next: ?\App\Entity\ServicePost} */
+    public function adjacentPosts(\App\Entity\ServicePost $post): array
+    {
+        $site = $this->locales()->currentSite();
+        if ($site === null || $site->getId() === null) {
+            return ['prev' => null, 'next' => null];
+        }
+
+        return $this->posts->findAdjacent($site, $post, $this->locales()->current());
+    }
+
+    /** Маяк лічильника переглядів: один POST на статтю за сесію браузера; ботів відсікає сервер (PostViewController) */
+    public function viewBeacon(\App\Entity\ServicePost $post): string
+    {
+        if ($post->getId() === null) {
+            return '';
+        }
+        $url = json_encode($this->urls->generate('sv_post_view', ['id' => $post->getId(), 'l' => $this->locales()->current()]), \JSON_UNESCAPED_SLASHES | \JSON_HEX_TAG | \JSON_HEX_AMP);
+
+        return '<script>(function(){var u=' . $url . ',k="svpv' . $post->getId() . '-' . $this->locales()->current() . '";try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}'
+            . 'if(navigator.sendBeacon){navigator.sendBeacon(u)}else if(window.fetch){fetch(u,{method:"POST",keepalive:true})}})();</script>';
     }
 
     /** @return list<ServicePostCategory> */

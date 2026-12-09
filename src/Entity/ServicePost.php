@@ -127,6 +127,19 @@ class ServicePost implements TimestampableInterface
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?ServicePostCategory $category = null;
 
+    /**
+     * Додаткові рубрики (09.12.2026, NewsLight): стаття показується в списку й лічильниках кожної своєї рубрики, але адреса,
+     * крихти, JSON-LD і «Related» ідуть від основної ($category). Основна в цьому наборі не зберігається.
+     *
+     * @var Collection<int, ServicePostCategory>
+     */
+    #[ORM\ManyToMany(targetEntity: ServicePostCategory::class)]
+    #[ORM\JoinTable(name: 'service_post_extra_categories')]
+    #[ORM\JoinColumn(name: 'post_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    #[ORM\InverseJoinColumn(name: 'category_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    #[ORM\OrderBy(['id' => 'ASC'])]
+    private Collection $extraCategories;
+
     #[ORM\ManyToOne(targetEntity: ServiceAuthor::class)]
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?ServiceAuthor $author = null;
@@ -177,9 +190,20 @@ class ServicePost implements TimestampableInterface
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $contentUpdatedAt = null;
 
+    /** Перегляди статті за весь час по мовах (09.12.2026, NewsLight «Popular»): пише ServicePostRepository::hit(), без IP і куки */
+    #[ORM\Column(type: Types::INTEGER, options: ['default' => 0])]
+    private int $viewsUk = 0;
+
+    #[ORM\Column(type: Types::INTEGER, options: ['default' => 0])]
+    private int $viewsRu = 0;
+
+    #[ORM\Column(type: Types::INTEGER, options: ['default' => 0])]
+    private int $viewsEn = 0;
+
     public function __construct()
     {
         $this->tags = new ArrayCollection();
+        $this->extraCategories = new ArrayCollection();
     }
 
     public function getId(): ?int
@@ -594,6 +618,118 @@ class ServicePost implements TimestampableInterface
         $this->category = $category;
 
         return $this;
+    }
+
+    /** Перегляди мовою (uk, ru, en); інша мова — 0 */
+    public function views(string $locale): int
+    {
+        return match ($locale) {
+            'uk' => $this->viewsUk,
+            'ru' => $this->viewsRu,
+            'en' => $this->viewsEn,
+            default => 0,
+        };
+    }
+
+    /** @return Collection<int, ServicePostCategory> */
+    public function getExtraCategories(): Collection
+    {
+        return $this->extraCategories;
+    }
+
+    public function addExtraCategory(ServicePostCategory $category): self
+    {
+        if (!$this->extraCategories->contains($category)) {
+            $this->extraCategories->add($category);
+        }
+
+        return $this;
+    }
+
+    public function removeExtraCategory(ServicePostCategory $category): self
+    {
+        $this->extraCategories->removeElement($category);
+
+        return $this;
+    }
+
+    /**
+     * Повна заміна додаткових рубрик (приймач студії, імпорт): [] — без додаткових.
+     *
+     * @param iterable<ServicePostCategory> $categories
+     */
+    public function replaceExtraCategories(iterable $categories): self
+    {
+        $keep = [];
+        foreach ($categories as $c) {
+            $keep[spl_object_id($c)] = $c;
+        }
+        foreach ($this->extraCategories->toArray() as $c) {
+            if (!isset($keep[spl_object_id($c)])) {
+                $this->extraCategories->removeElement($c);
+            }
+        }
+        foreach ($keep as $c) {
+            $this->addExtraCategory($c);
+        }
+
+        return $this;
+    }
+
+    /**
+     * Усі рубрики статті для показу мовою: основна першою, далі додаткові; лише активні й ті, що існують мовою
+     * (шаблони статті й картки: post.categoriesIn(locale)). Без повторів: додаткова, що збігається з основною, ігнорується.
+     *
+     * @return list<ServicePostCategory>
+     */
+    public function categoriesIn(string $locale): array
+    {
+        $out = [];
+        $seen = [];
+        foreach ([$this->category, ...$this->extraCategories->toArray()] as $c) {
+            if ($c === null || !$c->isActive() || !$c->existsIn($locale)) {
+                continue;
+            }
+            $key = $c->getId() ?? spl_object_id($c);
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $out[] = $c;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Додаткові рубрики для показу мовою: активні й наявні мовою, без основної (навіть якщо основна неактивна чи без
+     * перекладу): умова «показувати рядок рубрик» у шаблоні статті будується від цього списку, а не від позиції в categoriesIn().
+     *
+     * @return list<ServicePostCategory>
+     */
+    public function extraCategoriesIn(string $locale): array
+    {
+        $mainId = $this->category?->getId();
+        $out = [];
+        foreach ($this->extraCategories as $c) {
+            if (!$c->isActive() || !$c->existsIn($locale) || ($mainId !== null && $c->getId() === $mainId) || $c === $this->category) {
+                continue;
+            }
+            $out[] = $c;
+        }
+
+        return $out;
+    }
+
+    /** Додаткові рубрики статті: лише того самого бренду; основну повторювати не треба */
+    #[Assert\Callback]
+    public function validateExtraCategories(\Symfony\Component\Validator\Context\ExecutionContextInterface $context): void
+    {
+        foreach ($this->extraCategories as $c) {
+            if ($this->site !== null && $c->getSite()?->getId() !== $this->site->getId()) {
+                $context->buildViolation(sprintf('Рубрика «%s» — іншого бренду.', $c))->atPath('extraCategories')->addViolation();
+            }
+        }
     }
 
     public function getAuthor(): ?ServiceAuthor

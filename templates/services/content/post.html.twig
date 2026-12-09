@@ -62,6 +62,9 @@
         {% if post.imageName %}<img class="c-cover" src="/media/service_post/{{ post.imageName }}" alt="{{ post.imageAlt(locale) ?? post.loc('title', locale) }}" width="1200" height="675">{% endif %}
         {% if post.loc('lead', locale) %}<p><strong>{{ post.loc('lead', locale)|striptags }}</strong></p>{% endif %}
         {% if post.loc('desc', locale) %}<div class="c-text">{{ post.loc('desc', locale)|raw }}</div>{% endif %}
+        {% if post.extraCategoriesIn(locale) is not empty %}
+        <p class="c-cats">{% for c in post.categoriesIn(locale) %}<a href="{{ path('sv_blog_category', {slug: c.slug(locale)}) }}">{{ c.loc('title', locale) }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+        {% endif %}
         {% if _tags is not empty %}
         <p class="c-tags"><span>{{ 'blog.tags'|trans({}, 'servicesite') }}:</span>{% for t in _tags %} <a href="{{ path('sv_blog_tag', {slug: t.slug(locale)}) }}" rel="tag">{{ t.loc('title', locale) }}</a>{% endfor %}</p>
         {% endif %}
@@ -75,4 +78,11 @@
         </aside>
         {% endif %}
     </article>
+    {% if prev_post or next_post %}
+    <nav class="post-nav" aria-label="{{ 'nav.blog'|trans({}, 'servicesite') }}">
+        {% if prev_post %}<a class="post-nav-prev" rel="prev" href="{{ path('sv_blog_post', {slug: prev_post.slug(locale)}) }}">← {{ prev_post.loc('title', locale) }}</a>{% endif %}
+        {% if next_post %}<a class="post-nav-next" rel="next" href="{{ path('sv_blog_post', {slug: next_post.slug(locale)}) }}">{{ next_post.loc('title', locale) }} →</a>{% endif %}
+    </nav>
+    {% endif %}
+    {{ sv_view_beacon(post) }}
 {% endblock %}

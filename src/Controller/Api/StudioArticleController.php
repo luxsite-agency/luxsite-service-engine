@@ -191,6 +191,32 @@ final class StudioArticleController extends AbstractController
             }
         }
 
+        // Додаткові рубрики (NewsLight, 09.12.2026; лише контентні бренди): extra_category_slugs = [slug, …] — лише наявні рубрики
+        // бренду (слаг будь-якої мови); невідомий слаг → 422. Основна (category_slug) у наборі не зберігається. Поле є → набір
+        // замінюється повністю ([] — без додаткових); нема поля — не чіпаємо.
+        $extraCategories = null;
+        if ($site->isContent() && isset($data['extra_category_slugs'])) {
+            if (!\is_array($data['extra_category_slugs']) || !array_is_list($data['extra_category_slugs']) || \count($data['extra_category_slugs']) > 10) {
+                return $this->json(['error' => 'Невалідні дані.', 'fields' => ['extra_category_slugs' => 'Масив слагів, не більше 10.']], Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+            $extraCategories = [];
+            $brandCategories = $this->em->getRepository(ServicePostCategory::class)->findBy(['site' => $site]);
+            foreach ($data['extra_category_slugs'] as $raw) {
+                $want = strtolower(trim((string) $raw));
+                $found = null;
+                foreach ($brandCategories as $c) {
+                    if ($want !== '' && \in_array($want, [$c->getSlugUk(), $c->getSlugRu(), $c->getSlugEn()], true)) {
+                        $found = $c;
+                        break;
+                    }
+                }
+                if ($found === null) {
+                    return $this->json(['error' => 'Невалідні дані.', 'fields' => ['extra_category_slugs' => sprintf('Рубрики «%s» немає в бренду.', (string) $raw)]], Response::HTTP_UNPROCESSABLE_ENTITY);
+                }
+                $extraCategories[] = $found;
+            }
+        }
+
         // Теги (лише контентні бренди, як рубрики): tags = [{name, slug}, …] до TAGS_MAX — люди з прямою мовою (24.10.2026).
         // Набір тегів статті належить мові, якою його задано (ServicePost.studioTagsLang; перший PUT із тегами): PUT цією мовою
         // замінює набір повністю ([] — без тегів). PUT іншою мовою — переклад: лише дописує назву своєю мовою тегам, що вже є
@@ -278,6 +304,11 @@ final class StudioArticleController extends AbstractController
         if ($category !== null) {
             $post->setCategory($category);
         }
+        if ($extraCategories !== null) {
+            // основна рубрика (нова чи наявна) у додаткових не зберігається
+            $main = $post->getCategory();
+            $post->replaceExtraCategories(array_filter($extraCategories, static fn (ServicePostCategory $c): bool => $main === null || $c !== $main));
+        }
         if ($tags !== null) {
             $post->replaceTags($tags)->setStudioTagsLang($lang);
         }
@@ -294,6 +325,7 @@ final class StudioArticleController extends AbstractController
             'external_id' => $externalId,
             'created' => $created,
             'category' => $post->getCategory()?->slug($lang),
+            'extra_categories' => array_values(array_map(static fn (ServicePostCategory $c): string => $c->slug($lang) ?: (string) $c->getSlugUk(), $post->getExtraCategories()->toArray())),
             'tags' => array_values(array_map(static fn (ServicePostTag $t): string => $t->slug($lang), $post->getTags()->toArray())),
         ], $created ? Response::HTTP_CREATED : Response::HTTP_OK);
     }
