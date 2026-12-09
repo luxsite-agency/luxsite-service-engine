@@ -340,6 +340,13 @@ class ServiceItem implements TimestampableInterface
     {
         $parent = $this->parent;
         if ($parent === null) {
+            foreach ($this->children as $child) {
+                if ($this->category !== null && $child->getCategory() !== $this->category) {
+                    $context->buildViolation('У послуги є дочірні в попередній категорії: спершу перенесіть або відв’яжіть їх.')->atPath('category')->addViolation();
+                    break;
+                }
+            }
+
             return;
         }
         if ($parent === $this || ($this->id !== null && $parent->getId() === $this->id)) {

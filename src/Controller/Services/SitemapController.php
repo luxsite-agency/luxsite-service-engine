@@ -122,7 +122,10 @@ final class SitemapController extends AbstractController
         $siteItems = array_values(array_filter($this->items->findActiveBySite($site, $city, true), static fn ($i): bool => !$i->isNoindex()));
         $catsWithItems = [];
         foreach ($siteItems as $item) {
-            $catsWithItems[$item->getCategory()->getId()] = true;
+            if ($item->getParent() === null) {
+                // сторінку категорії будують послуги верхнього рівня; самі дочірні її не тримають
+                $catsWithItems[$item->getCategory()->getId()] = true;
+            }
         }
         // список послуг: найновіша зміна послуг, їхніх міських текстів і категорій
         $servicesDate = null;

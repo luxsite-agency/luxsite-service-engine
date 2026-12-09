@@ -216,7 +216,9 @@ final class CatalogController extends AbstractController
                 ),
                 static fn ($i) => $i->getId() !== $item->getId(),
             )),
-            'parent' => $item->getParent()?->isActive() ? $item->getParent() : null,
+            // у крихтах — лише жива сторінка батьківської (активна, є в цьому місті й цією мовою)
+            'parent' => ($p = $item->getParent()) !== null && $p->isActive() && $p->isAvailableIn($city)
+                && $this->container->get(\App\ServiceSite\SiteLocales::class)->has($p, $locale) ? $p : null,
             'children' => $this->container->get(\App\ServiceSite\SiteLocales::class)->only($this->items->findActiveChildren($item, $city)),
             'pageNoindex' => $item->isNoindex(),
             'altUrls' => $this->altUrls('sv_service', fn (string $l): array => $this->catalogUrls->itemParams($item, $l), $item),

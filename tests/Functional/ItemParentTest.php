@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Entity\ServiceCategory;
 use App\Entity\ServiceItem;
 use App\ServiceSite\CatalogUrls;
 use App\Tests\Support\RootCatalogKernel;
@@ -135,5 +136,30 @@ final class ItemParentTest extends SeoTestCase
         $parent->setParent(null);
         $other->setParent($child);
         self::assertGreaterThan(0, \count($validator->validate($other)), 'батьківська не може бути дочірньою: один рівень');
+        $other->setParent(null);
+
+        $category2 = (new ServiceCategory())->setSite($this->site())->setSlugUk('cat2-' . $this->s)->setTitleUk('Друга категорія')->setActive(true);
+        $em->persist($category2);
+        $parent->setCategory($category2);
+        self::assertGreaterThan(0, \count($validator->validate($parent)), 'батьківську не можна перенести в іншу категорію без дочірніх');
+    }
+
+    public function testParentHiddenInCity(): void
+    {
+        // батьківська не надається у філії: дочірня там жива, але без посилання на батьківську; категорії без послуг верхнього рівня в sitemap нема
+        $em = $this->em();
+        $parent = $em->find(ServiceItem::class, $this->itemId);
+        $parent->addHiddenCity($this->city($this->branchCityId));
+        $em->flush();
+        $em->clear();
+
+        $r = $this->http('GET', 'https://' . $this->branch . "/{$this->cat}/{$this->parent}/{$this->child}/");
+        self::assertSame(200, $r->getStatusCode());
+        self::assertStringNotContainsString('href="/' . $this->cat . '/' . $this->parent . '/"', (string) $r->getContent(), 'мертвої батьківської в крихтах нема');
+
+        $sitemap = (string) $this->http('GET', 'https://' . $this->branch . '/sitemap.xml')->getContent();
+        self::assertStringContainsString("/{$this->cat}/{$this->parent}/{$this->child}/</loc>", $sitemap, 'дочірня в карті є');
+        self::assertStringNotContainsString("/{$this->cat}/</loc>", $sitemap, 'категорія без послуг верхнього рівня — поза картою (її сторінка 404)');
+        self::assertSame(404, $this->http('GET', 'https://' . $this->branch . "/{$this->cat}/")->getStatusCode());
     }
 }
