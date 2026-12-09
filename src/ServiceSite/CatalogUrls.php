@@ -16,6 +16,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *  - flat:   /services/<послуга>/            → {slug}
  *  - nested: /services/<категорія>/<послуга>/ → {category, slug}
  *  - root:   /<категорія>/<послуга>/          → {category, slug} (як nested, без /services/)
+ * Дочірня послуга (ServiceItem.parent) у flat, nested і root: slug = «<батьківська>/<дочірня>» (маршрут приймає один «/»).
  *  - slug:   /<послуга>/ і /<категорія>/      → {slug} (як flat, від кореня; категорія — окрема сторінка /<категорія>/)
  * Єдине місце, де код знає про схему: шаблони беруть service_path(), контролери — itemParams().
  * Хто ще живе в корені сайту і чи не збігаються слаги — App\ServiceSite\RootSlugs.
@@ -135,11 +136,13 @@ final class CatalogUrls
         }
         if ($this->categoriesAtRoot()) {
             $want = $this->isSlug() ? 1 : 2;
-            if (\count($segments) !== $want || \in_array($segments[0], $this->reservedSegments(), true)) {
+            // root: /<категорія>/<послуга>/ або /<категорія>/<батьківська>/<дочірня>/
+            $ok = \count($segments) === $want || (!$this->isSlug() && \count($segments) === $want + 1);
+            if (!$ok || \in_array($segments[0], $this->reservedSegments(), true)) {
                 return null;
             }
 
-            return $segments[$want - 1];
+            return (string) end($segments);
         }
         $at = array_search('services', $segments, true);
 
@@ -150,6 +153,10 @@ final class CatalogUrls
     public function itemParams(ServiceItem $item, string $locale): array
     {
         $params = ['slug' => $item->slug($locale)];
+        // дочірня послуга: шлях батьківської перед власним slug (у схемі slug адреса лишається одним сегментом)
+        if (!$this->isSlug() && ($parent = $item->getParent()) !== null) {
+            $params['slug'] = $parent->slug($locale) . '/' . $params['slug'];
+        }
         if ($this->isNested()) {
             $params['category'] = $item->getCategory()->slug($locale);
         }

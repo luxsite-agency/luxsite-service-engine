@@ -95,6 +95,10 @@ class ServiceItemCrudController extends AbstractCrudController
         yield AssociationField::new('site', 'Сайт')->hideOnIndex()->setColumns(6);
         yield AssociationField::new('category', 'Категорія')->setColumns(6)
             ->setHelp('Група в каталозі, під якою послуга показується.');
+        yield AssociationField::new('parent', 'Батьківська послуга')->hideOnIndex()->setColumns(6)->setRequired(false)
+            ->setQueryBuilder(static fn (\Doctrine\ORM\QueryBuilder $qb) => $qb->andWhere('entity.parent IS NULL')->orderBy('entity.titleUk', 'ASC'))
+            ->setHelp('Порожньо = послуга верхнього рівня. Обрано = адреса сторінки йде через батьківську (/<категорія>/<батьківська>/<ця>/), '
+                . 'у списку категорії сторінки нема — її показує батьківська. Та сама категорія, один рівень вкладеності.');
         yield FormField::addFieldset('Назва і слаг');
         yield TextField::new('titleUk', 'Назва uk')->setRequired(!array_intersect(['en', 'es'], $this->locales) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')->setColumns(6)
             ->setHelp('Назва послуги, як її бачить відвідувач і як вона стоїть у заголовку сторінки.');

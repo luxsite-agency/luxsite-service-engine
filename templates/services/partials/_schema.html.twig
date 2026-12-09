@@ -3,8 +3,9 @@
    {% import 'services/partials/_schema.html.twig' as schema %}
    {{ schema.ld({...}) }} / {{ schema.crumbs([...]) }} / {{ schema.faqPage(faq) }} -#}
 
+{# JSON_HEX_TAG: «<» і «>» у даних — \u003C, \u003E; «</script>» з тексту сторінки не закриє тег -#}
 {% macro ld(data) %}
-<script type="application/ld+json">{{ data|json_encode(constant('JSON_UNESCAPED_UNICODE') b-or constant('JSON_UNESCAPED_SLASHES'))|raw }}</script>
+<script type="application/ld+json">{{ data|json_encode(constant('JSON_UNESCAPED_UNICODE') b-or constant('JSON_UNESCAPED_SLASHES') b-or constant('JSON_HEX_TAG'))|raw }}</script>
 {% endmacro %}
 
 {# items: [{name, url}] - останній елемент без url (поточна сторінка) -#}

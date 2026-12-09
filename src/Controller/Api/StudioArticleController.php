@@ -143,7 +143,7 @@ final class StudioArticleController extends AbstractController
         // зовнішні посилання — nofollow noopener (панель теж це робить; тут страховка для інших відправників)
         $body = $this->nofollowExternal($body, $request->getHost());
         $credit = isset($data['cover_credit']) && \is_string($data['cover_credit']) && trim($data['cover_credit']) !== ''
-            ? "\n<p class=\"post-photo-credit\" style=\"font-size:.85em;color:#6b7280\">" . htmlspecialchars(trim($data['cover_credit']), ENT_QUOTES) . "</p>\n" : '';
+            ? "\n<p class=\"post-photo-credit\">" . htmlspecialchars(trim($data['cover_credit']), ENT_QUOTES) . "</p>\n" : '';
         $parts = [
             'body_html' => $body,
             'faq' => $this->faqHtml($data['faq'] ?? [], $lang),
@@ -416,7 +416,7 @@ final class StudioArticleController extends AbstractController
             foreach ($langs as $l) {
                 $title = (string) $it->loc('title', $l);
                 $cat = method_exists($it, 'getCategory') ? $it->getCategory() : null;
-                $push('service', $l, $url('sv_service', ['slug' => $it->slug($l), 'category' => $cat?->slug($l) ?? ''], $l), $title, $it->loc('lead', $l), [$title, $it->loc('tabTitle', $l)], 2);
+                $push('service', $l, $url('sv_service', ['slug' => ($it->getParent() !== null && $this->getParameter('app.catalog.url_scheme') !== 'slug' ? $it->getParent()->slug($l) . '/' : '') . $it->slug($l), 'category' => $cat?->slug($l) ?? ''], $l), $title, $it->loc('lead', $l), [$title, $it->loc('tabTitle', $l)], 2);
             }
         }
         foreach ($em->getRepository(\App\Entity\ServiceCategory::class)->findBy(['site' => $site]) as $c) {
