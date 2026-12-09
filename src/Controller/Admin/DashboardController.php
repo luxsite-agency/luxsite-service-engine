@@ -116,6 +116,11 @@ class DashboardController extends AbstractDashboardController
             ->setPermission('ROLE_MODERATOR');
         yield MenuItem::linkTo(ServiceNotFoundCrudController::class, 'Журнал 404', 'fa fa-triangle-exclamation')
             ->setPermission('ROLE_MODERATOR');
+        // облік джерел (app.source_stats) — пункт є, лише коли пак його ввімкнув
+        if ($this->getParameter('app.source_stats') !== false) {
+            yield MenuItem::linkTo(ServiceSourceDayCrudController::class, 'Джерела трафіку', 'fa fa-signs-post')
+                ->setPermission('ROLE_MODERATOR');
+        }
 
         yield MenuItem::section('API')->setPermission('ROLE_MODERATOR');
         yield MenuItem::linkTo(AdminApiTokenCrudController::class, 'API-токени', 'fa fa-key')

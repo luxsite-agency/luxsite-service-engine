@@ -48,15 +48,15 @@ trait ExtraFieldsTrait
         return $this;
     }
 
-    /** Значення поля мовою сторінки (ru → uk, якщо ru порожнє); null = не заповнено. */
+    /** Значення поля мовою сторінки (ru → uk, якщо ru порожнє; en, es — без фолбеку); null = не заповнено. */
     public function extraValue(string $key, string $locale): ?string
     {
         $vals = $this->extra[$key] ?? null;
         if (!\is_array($vals)) {
             return null;
         }
-        if ($locale === 'en') {
-            return $vals['en'] ?? null;
+        if (\in_array($locale, SiteLocales::OWN_CONTENT, true)) {
+            return $vals[$locale] ?? null;
         }
         $lang = $locale === 'ru' ? 'ru' : 'uk';
 

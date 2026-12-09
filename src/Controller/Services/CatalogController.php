@@ -64,6 +64,7 @@ final class CatalogController extends AbstractController
         private readonly CrossCityDistricts $crossCity,
         private readonly LegacyUrls $legacy,
         private readonly SiteSettings $settings,
+        private readonly \App\ServiceSite\FixedPages $fixedPages,
     ) {
     }
 
@@ -75,6 +76,11 @@ final class CatalogController extends AbstractController
     )]
     public function index(Request $request): Response
     {
+        if (!$this->fixedPages->enabled('services')) {
+            $target = $this->fixedPages->path('services');
+
+            return $target === null ? throw $this->createNotFoundException() : $this->redirect(\App\ServiceSite\Redirect\RedirectPath::encode($target), 301);
+        }
         $site = $this->serviceSite($request);
 
         $itemsByCategory = $this->itemsByCategory($request);
@@ -144,7 +150,9 @@ final class CatalogController extends AbstractController
         $city = $this->serviceCity($request);
         $locale = $request->getLocale();
 
-        $item = $this->items->findOneActiveBySiteAndSlug($site, $slug, $locale)
+        // дочірня послуга приходить як «<батьківська>/<дочірня>» — шукаємо за останнім сегментом
+        $ownSlug = str_contains($slug, '/') ? substr($slug, (int) strrpos($slug, '/') + 1) : $slug;
+        $item = $this->items->findOneActiveBySiteAndSlug($site, $ownSlug, $locale)
             ?? throw $this->createNotFoundException('Послугу не знайдено.');
         $this->requireInLocale($item, $locale);
         $cat = $item->getCategory();
@@ -166,7 +174,8 @@ final class CatalogController extends AbstractController
 
             return $this->redirect($target . $query, 301);
         }
-        if ($foreignCategory) {
+        // не та батьківська в адресі (коротка адреса дочірньої, чужа батьківська, зайвий сегмент) → 301 на справжню
+        if ($foreignCategory || $slug !== $this->catalogUrls->itemParams($item, $locale)['slug']) {
             return $this->redirect($canonicalPath . $query, 301);
         }
 
@@ -200,10 +209,17 @@ final class CatalogController extends AbstractController
             'reviewsAggregate' => $this->reviewsRating->aggregate($city),
             'calcTypes' => $calcTypes,
             'calcFactors' => $calcTypes !== [] ? $this->calcFactors->findActiveBySiteGrouped($site) : [],
+            // дочірня послуга: «інші» — сусідні дочірні тієї ж батьківської; решта — послуги верхнього рівня категорії
             'related' => array_values(array_filter(
-                $this->container->get(\App\ServiceSite\SiteLocales::class)->only($this->items->findActiveByCategory($cat, $city)),
+                $this->container->get(\App\ServiceSite\SiteLocales::class)->only(
+                    $item->getParent() !== null ? $this->items->findActiveChildren($item->getParent(), $city) : $this->items->findActiveByCategory($cat, $city),
+                ),
                 static fn ($i) => $i->getId() !== $item->getId(),
             )),
+            // у крихтах — лише жива сторінка батьківської (активна, є в цьому місті й цією мовою)
+            'parent' => ($p = $item->getParent()) !== null && $p->isActive() && $p->isAvailableIn($city)
+                && $this->container->get(\App\ServiceSite\SiteLocales::class)->has($p, $locale) ? $p : null,
+            'children' => $this->container->get(\App\ServiceSite\SiteLocales::class)->only($this->items->findActiveChildren($item, $city)),
             'pageNoindex' => $item->isNoindex(),
             'altUrls' => $this->altUrls('sv_service', fn (string $l): array => $this->catalogUrls->itemParams($item, $l), $item),
         ]));
@@ -231,7 +247,7 @@ final class CatalogController extends AbstractController
     {
         $apex = $this->cityRepo->findActiveApex($city->getSite());
         $itemAllowed = $apex === null || $apex->getId() === $city->getId() || $this->getParameter('app.catalog.faq_city_fallback');
-        foreach ($locale === 'en' ? ['en'] : array_unique([$locale, 'uk']) as $l) {
+        foreach (\in_array($locale, \App\ServiceSite\SiteLocales::OWN_CONTENT, true) ? [$locale] : array_unique([$locale, 'uk']) as $l) {
             if ($override !== null && \is_array($v = $override->locRaw('faq', $l)) && $v !== []) {
                 return $v;
             }

@@ -49,7 +49,7 @@ final class LiveThemePolicy
         'application_form',
         // мови розгортання (app.locales): перемикач, hreflang, lang
         'sv_default_locale', 'sv_district_groups', 'sv_has', 'sv_legal_path', 'sv_page_path', 'sv_locale', 'sv_locale_code', 'sv_locales', 'sv_path_locale',
-        'calculator_available', 'city_in', 'city_switcher', 'custom_fields', 'footer_catalog', 'item_text', 'ov', 'page_meta', 'reviews_title_city',
+        'calculator_available', 'city_in', 'city_switcher', 'custom_fields', 'footer_catalog', 'item_text', 'ov', 'page_meta', 'page_schema_enabled', 'page_schema', 'page_crumb_parent', 'reviews_title_city',
         'service_path', 'site_brand', 'site_has_blog', 'site_has_calculator', 'site_lead_js', 'site_tags',
         'footer_pages', 'fixed_page_path',
     ];
@@ -101,11 +101,11 @@ final class LiveThemePolicy
         'multiplier', 'name', 'noindex', 'object_type', 'opening_hours', 'option', 'perUnit', 'phone', 'pixelId', 'pixelJs',
         'position', 'price', 'pricePerSqm', 'pricePrefix', 'primary', 'publishedAt', 'q', 'reviewedAt', 'revindex', 'revindex0',
         'rows', 'ru', 'runtime', 'runtimeJs', 'schemaType', 'shortName', 'skip', 'slug', 'slugUk', 'source', 'stars', 'tagKind',
-        'telegram', 'uk', 'updatedAt', 'url', 'v', 'value', 'viber', 'whatsapp',
+        'telegram', 'uk', 'updatedAt', 'url', 'asset', 'v', 'value', 'viber', 'whatsapp',
         // сторінки app.pages (schema slug / app.pages): шлях, галерея; батько — лише як parentPage (parent заборонено: loop.parent)
         'images', 'parentPage', 'path', 'caption',
         // шаблони сторінок app.pages (H1, вид шаблону) і HTML-карта сайту (HtmlSitemap: розділи, назви, дочірні)
-        'h1', 'templateKind', 'formKey', 'template', 'title', 'children', 'catalog', 'pages', 'posts', 'fixed',
+        'h1', 'templateKind', 'formKey', 'viewKey', 'template', 'title', 'children', 'catalog', 'pages', 'posts', 'fixed',
     ];
 
     /** Короткий опис правил для list().rules, 422 і описів MCP. */

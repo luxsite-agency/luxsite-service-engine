@@ -253,6 +253,12 @@ cd <рушій> && SITES_FILE=<ops>/stand.yaml bin/site deploy <key> && SITES_FI
 45 3 * * * cd <path>/current && <php> bin/console app:lead-files:prune >/dev/null 2>&1
 ```
 
+Облік джерел (`app.source_stats`, з 02.12.2026) — дні, старші за `app.source_stats.days` (типово 400), раз на добу:
+
+```
+55 3 * * * cd <path>/current && <php> bin/console app:source-stats:prune >/dev/null 2>&1
+```
+
 PHP сайту з файлами в заявці: `upload_max_filesize` ≥ `max_file_mb` (типово 10M), `post_max_size` ≥ `max_total_mb` + запас
 (типово 32M; образи рушія — уже так), nginx `client_max_body_size` ≥ 32m. На FastPanel — у налаштуваннях PHP сайту в панелі.
 Тіло понад `post_max_size` форма зустріне флешем «Файли завеликі», а не «сесія застаріла».

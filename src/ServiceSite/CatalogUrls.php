@@ -16,6 +16,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *  - flat:   /services/<послуга>/            → {slug}
  *  - nested: /services/<категорія>/<послуга>/ → {category, slug}
  *  - root:   /<категорія>/<послуга>/          → {category, slug} (як nested, без /services/)
+ * Дочірня послуга (ServiceItem.parent) у flat, nested і root: slug = «<батьківська>/<дочірня>» (маршрут приймає один «/»).
  *  - slug:   /<послуга>/ і /<категорія>/      → {slug} (як flat, від кореня; категорія — окрема сторінка /<категорія>/)
  * Єдине місце, де код знає про схему: шаблони беруть service_path(), контролери — itemParams().
  * Хто ще живе в корені сайту і чи не збігаються слаги — App\ServiceSite\RootSlugs.
@@ -26,12 +27,12 @@ final class CatalogUrls
      * Перші сегменти фіксованих маршрутів сайту (src/Controller/Services, priority 10) і службових префіксів.
      * У схемах root і slug категорія (а в slug і послуга, з app.pages — і сторінка) живе на /<slug>/, тому такий slug
      * зробив би сторінку недосяжною (фіксований маршрут виграє) або навпаки; «ru» зловив би /ru/… uk-маршрутом.
-     * Сюди ж — префікс блогу (app.blog_prefix, reservedSegments()).
+     * Сюди ж — префікс блогу (app.blog_prefix, reservedSegments()). «sitemap-» — статична частина /sitemap-<мова>.xml (слаг з крапкою й так неможливий).
      * Юніт-тест CatalogUrlsTest звіряє список з маршрутами контролерів.
      */
     public const RESERVED_SEGMENTS = [
         'services', 'districts', 'blog', 'news', 'about', 'contacts', 'faq', 'reviews', 'privacy-policy',
-        'terms-of-service', 'thank-you', 'calculator-cleaning', 'calculator', 'lead', 'application', 'sitemap.xml', 'robots.txt', 'favicon.ico', '__lead', '__visit',
+        'terms-of-service', 'thank-you', 'calculator-cleaning', 'calculator', 'lead', 'application', 'sitemap.xml', 'sitemap-', 'robots.txt', 'favicon.ico', '__lead', '__visit',
         'ru', 'uk', 'api', 'admin', 'account', 'connect', 'login', 'logout', 'media', 'theme-live', 'bundles', '_',
     ];
 
@@ -44,6 +45,8 @@ final class CatalogUrls
         private readonly mixed $calculatorPath = [],
         #[Autowire('%app.locales%')]
         private readonly array $locales = LocalizedRoutes::DECLARED,
+        #[Autowire('%app.fixed_pages%')]
+        private readonly array $fixedPages = [],
     ) {
     }
 
@@ -61,7 +64,10 @@ final class CatalogUrls
      */
     public function reservedSegments(): array
     {
-        return array_values(array_unique(array_filter([...self::RESERVED_SEGMENTS, ...$this->locales, $this->blogPrefix, CalculatorRoutes::firstSegment($this->calculatorPath)])));
+        // вимкнений фіксований розділ (app.fixed_pages: false) адресу не тримає — там може жити сторінка app.pages
+        $reserved = array_diff(self::RESERVED_SEGMENTS, FixedPages::freedSegments($this->fixedPages));
+
+        return array_values(array_unique(array_filter([...$reserved, ...$this->locales, $this->blogPrefix, CalculatorRoutes::firstSegment($this->calculatorPath)])));
     }
 
     /**
@@ -130,11 +136,13 @@ final class CatalogUrls
         }
         if ($this->categoriesAtRoot()) {
             $want = $this->isSlug() ? 1 : 2;
-            if (\count($segments) !== $want || \in_array($segments[0], $this->reservedSegments(), true)) {
+            // root: /<категорія>/<послуга>/ або /<категорія>/<батьківська>/<дочірня>/
+            $ok = \count($segments) === $want || (!$this->isSlug() && \count($segments) === $want + 1);
+            if (!$ok || \in_array($segments[0], $this->reservedSegments(), true)) {
                 return null;
             }
 
-            return $segments[$want - 1];
+            return (string) end($segments);
         }
         $at = array_search('services', $segments, true);
 
@@ -145,6 +153,10 @@ final class CatalogUrls
     public function itemParams(ServiceItem $item, string $locale): array
     {
         $params = ['slug' => $item->slug($locale)];
+        // дочірня послуга: шлях батьківської перед власним slug (у схемі slug адреса лишається одним сегментом)
+        if (!$this->isSlug() && ($parent = $item->getParent()) !== null) {
+            $params['slug'] = $parent->slug($locale) . '/' . $params['slug'];
+        }
         if ($this->isNested()) {
             $params['category'] = $item->getCategory()->slug($locale);
         }

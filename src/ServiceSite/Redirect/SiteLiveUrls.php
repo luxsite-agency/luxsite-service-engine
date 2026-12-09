@@ -43,6 +43,7 @@ final class SiteLiveUrls implements LiveUrls
         private readonly ServiceCategoryRepository $categories,
         private readonly ServiceDistrictRepository $districts,
         private readonly ServicePostRepository $posts,
+        private readonly \App\ServiceSite\CatalogUrls $catalogUrls,
     ) {
     }
 
@@ -76,7 +77,7 @@ final class SiteLiveUrls implements LiveUrls
             $this->router->setContext($previous);
         }
         $route = (string) ($match['_canonical_route'] ?? $match['_route'] ?? '');
-        $locale = \in_array($match['_locale'] ?? 'uk', ['ru', 'en'], true) ? $match['_locale'] : 'uk';
+        $locale = \in_array($match['_locale'] ?? 'uk', ['ru', 'en', 'es'], true) ? $match['_locale'] : 'uk';
 
         return match (true) {
             $route === '' || $route === 'admin' || str_starts_with($route, 'admin_') || str_starts_with($route, 'api_') || str_starts_with($route, 'app_') => false,
@@ -91,8 +92,9 @@ final class SiteLiveUrls implements LiveUrls
 
     private function itemLive(ServiceSite $site, ServiceCity $city, string $slug, string $locale): bool
     {
-        $item = $this->items->findOneActiveBySiteAndSlug($site, $slug, $locale);
-        if ($item === null) {
+        // «<батьківська>/<дочірня>»: жива лише справжня адреса (решта — 301 у контролері, тобто не «жива сторінка»)
+        $item = $this->items->findOneActiveBySiteAndSlug($site, str_contains($slug, '/') ? substr($slug, (int) strrpos($slug, '/') + 1) : $slug, $locale);
+        if ($item === null || $this->catalogUrls->itemParams($item, $locale)['slug'] !== $slug) {
             return false;
         }
         if ($item->isAvailableIn($city)) {

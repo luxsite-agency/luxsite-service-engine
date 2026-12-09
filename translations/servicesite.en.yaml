@@ -49,6 +49,8 @@ catalog.prices_title: Prices
 # price table heading: search query format
 catalog.prices_title_full: How much does %service% cost %in% %city%
 catalog.related_title: Other services in category
+catalog.children_title: More in this section
+catalog.siblings_title: Other pages in this section
 catalog.specs_title: Specifications
 catalog.price_free_text: Price upon request
 catalog.uah: UAH

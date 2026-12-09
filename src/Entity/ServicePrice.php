@@ -61,6 +61,9 @@ class ServicePrice implements CalcOption, TimestampableInterface
     private ?string $nameEn = null;
 
     #[ORM\Column(length: 255, nullable: true)]
+    private ?string $nameEs = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
     private ?string $nameRu = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
@@ -68,6 +71,9 @@ class ServicePrice implements CalcOption, TimestampableInterface
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $descEn = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $descEs = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $descRu = null;
@@ -86,6 +92,9 @@ class ServicePrice implements CalcOption, TimestampableInterface
 
     #[ORM\Column(length: 64, nullable: true)]
     private ?string $priceTextEn = null;
+
+    #[ORM\Column(length: 64, nullable: true)]
+    private ?string $priceTextEs = null;
 
     #[ORM\Column(length: 64, nullable: true)]
     private ?string $priceTextRu = null;
@@ -110,6 +119,9 @@ class ServicePrice implements CalcOption, TimestampableInterface
 
     #[ORM\Column(length: 32, nullable: true)]
     private ?string $unitEn = null;
+
+    #[ORM\Column(length: 32, nullable: true)]
+    private ?string $unitEs = null;
 
     #[ORM\Column(length: 32, nullable: true)]
     private ?string $unitRu = null;
@@ -349,9 +361,21 @@ class ServicePrice implements CalcOption, TimestampableInterface
         return $this->nameEn;
     }
 
+    public function getNameEs(): ?string
+    {
+        return $this->nameEs;
+    }
+
     public function setNameEn(?string $nameEn): self
     {
         $this->nameEn = $nameEn;
+
+        return $this;
+    }
+
+    public function setNameEs(?string $nameEs): self
+    {
+        $this->nameEs = $nameEs;
 
         return $this;
     }
@@ -361,9 +385,21 @@ class ServicePrice implements CalcOption, TimestampableInterface
         return $this->descEn;
     }
 
+    public function getDescEs(): ?string
+    {
+        return $this->descEs;
+    }
+
     public function setDescEn(?string $descEn): self
     {
         $this->descEn = $descEn;
+
+        return $this;
+    }
+
+    public function setDescEs(?string $descEs): self
+    {
+        $this->descEs = $descEs;
 
         return $this;
     }
@@ -373,9 +409,21 @@ class ServicePrice implements CalcOption, TimestampableInterface
         return $this->priceTextEn;
     }
 
+    public function getPriceTextEs(): ?string
+    {
+        return $this->priceTextEs;
+    }
+
     public function setPriceTextEn(?string $priceTextEn): self
     {
         $this->priceTextEn = $priceTextEn;
+
+        return $this;
+    }
+
+    public function setPriceTextEs(?string $priceTextEs): self
+    {
+        $this->priceTextEs = $priceTextEs;
 
         return $this;
     }
@@ -385,9 +433,21 @@ class ServicePrice implements CalcOption, TimestampableInterface
         return $this->unitEn;
     }
 
+    public function getUnitEs(): ?string
+    {
+        return $this->unitEs;
+    }
+
     public function setUnitEn(?string $unitEn): self
     {
         $this->unitEn = $unitEn;
+
+        return $this;
+    }
+
+    public function setUnitEs(?string $unitEs): self
+    {
+        $this->unitEs = $unitEs;
 
         return $this;
     }
