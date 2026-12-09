@@ -137,7 +137,9 @@ final class CatalogController extends AbstractController
         $city = $this->serviceCity($request);
         $locale = $request->getLocale();
 
-        $item = $this->items->findOneActiveBySiteAndSlug($site, $slug, $locale)
+        // дочірня послуга приходить як «<батьківська>/<дочірня>» — шукаємо за останнім сегментом
+        $ownSlug = str_contains($slug, '/') ? substr($slug, (int) strrpos($slug, '/') + 1) : $slug;
+        $item = $this->items->findOneActiveBySiteAndSlug($site, $ownSlug, $locale)
             ?? throw $this->createNotFoundException('Послугу не знайдено.');
         $cat = $item->getCategory();
         $foreignCategory = $category !== null && $cat->slug($locale) !== $category;
@@ -158,7 +160,8 @@ final class CatalogController extends AbstractController
 
             return $this->redirect($target . $query, 301);
         }
-        if ($foreignCategory) {
+        // не та батьківська в адресі (коротка адреса дочірньої, чужа батьківська, зайвий сегмент) → 301 на справжню
+        if ($foreignCategory || $slug !== $this->catalogUrls->itemParams($item, $locale)['slug']) {
             return $this->redirect($canonicalPath . $query, 301);
         }
 
@@ -193,9 +196,12 @@ final class CatalogController extends AbstractController
             'calcTypes' => $calcTypes,
             'calcFactors' => $calcTypes !== [] ? $this->calcFactors->findActiveBySiteGrouped($site) : [],
             'related' => array_values(array_filter(
-                $this->items->findActiveByCategory($cat, $city),
+                $item->getParent() !== null ? $this->items->findActiveChildren($item->getParent(), $city) : $this->items->findActiveByCategory($cat, $city),
                 static fn ($i) => $i->getId() !== $item->getId(),
             )),
+            // у крихтах — лише жива сторінка батьківської (активна, є в цьому місті)
+            'parent' => ($p = $item->getParent()) !== null && $p->isActive() && $p->isAvailableIn($city) ? $p : null,
+            'children' => $this->items->findActiveChildren($item, $city),
             'altUrls' => $this->altUrls(
                 'sv_service',
                 $this->catalogUrls->itemParams($item, 'uk'),

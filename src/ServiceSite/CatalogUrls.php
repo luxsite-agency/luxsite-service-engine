@@ -84,6 +84,10 @@ final class CatalogUrls
     public function itemParams(ServiceItem $item, string $locale): array
     {
         $params = ['slug' => $item->slug($locale)];
+        // дочірня послуга: шлях батьківської перед власним slug
+        if (($parent = $item->getParent()) !== null) {
+            $params['slug'] = $parent->slug($locale) . '/' . $params['slug'];
+        }
         if ($this->isNested()) {
             $params['category'] = $item->getCategory()->slug($locale);
         }

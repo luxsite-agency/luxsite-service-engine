@@ -75,6 +75,12 @@ final class AutoRedirects
                     $items[] = [$item, ['uk' => $item->slug('uk'), 'ru' => $item->slug('ru')]];
                 }
             }
+            if ($entity instanceof ServiceItem) {
+                // дочірні послуги переїжджають разом з батьківською; їхні slug — як є
+                foreach ($entity->getChildren() as $child) {
+                    $items[] = [$child, ['uk' => $child->slug('uk'), 'ru' => $child->slug('ru')]];
+                }
+            }
             $this->changed[spl_object_id($entity)] ??= [$entity, $old, $items];
         }
     }
@@ -105,6 +111,18 @@ final class AutoRedirects
                     $batches[$key][3][] = $new;
                 } elseif (($oldPath = $this->path($entity, $locale, $old[$locale])) !== null && $oldPath !== $new) {
                     $batches[$key][2][] = [$oldPath, $new];
+                }
+            }
+            if ($old !== null && $entity instanceof ServiceItem) {
+                foreach ($items as [$child, $childSlugs]) {
+                    foreach (['uk', 'ru'] as $locale) {
+                        $categorySlug = $entity->getCategory()?->slug($locale) ?? '';
+                        $new = $this->itemPath($child, $locale, $categorySlug, $childSlugs[$locale], $entity->slug($locale));
+                        $oldPath = $this->itemPath($child, $locale, $categorySlug, $childSlugs[$locale], $old[$locale]);
+                        if ($new !== null && $oldPath !== null && $oldPath !== $new) {
+                            $batches[$key][2][] = [$oldPath, $new];
+                        }
+                    }
                 }
             }
             if ($old !== null && $entity instanceof ServiceCategory) {
@@ -147,8 +165,12 @@ final class AutoRedirects
         };
     }
 
-    private function itemPath(ServiceItem $item, string $locale, string $categorySlug, string $slug): ?string
+    /** @param string|null $parentSlug slug батьківської, якщо він інший за поточний (стара адреса дочірньої) */
+    private function itemPath(ServiceItem $item, string $locale, string $categorySlug, string $slug, ?string $parentSlug = null): ?string
     {
+        if (($parent = $item->getParent()) !== null) {
+            $slug = ($parentSlug ?? $parent->slug($locale)) . '/' . $slug;
+        }
         $params = ['slug' => $slug, '_locale' => $locale];
         if ($this->catalogUrls->isNested()) {
             if ($categorySlug === '') {

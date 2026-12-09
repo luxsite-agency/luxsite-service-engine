@@ -53,6 +53,20 @@ class ServiceItem implements TimestampableInterface
     private ?ServiceCategory $category = null;
 
     /**
+     * Батьківська послуга (09.12.2026): адреса дочірньої наслідує її шлях — /<категорія>/<батьківська>/<дочірня>/
+     * (flat: /services/<батьківська>/<дочірня>/; у схемі slug адреса лишається /<дочірня>/). Один рівень, та сама
+     * категорія. Дочірні не показуються в списку категорії й каталозі — їх показує сторінка батьківської.
+     */
+    #[ORM\ManyToOne(targetEntity: self::class, inversedBy: 'children')]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?ServiceItem $parent = null;
+
+    /** @var Collection<int, ServiceItem> */
+    #[ORM\OneToMany(targetEntity: self::class, mappedBy: 'parent')]
+    #[ORM\OrderBy(['position' => 'ASC', 'id' => 'ASC'])]
+    private Collection $children;
+
+    /**
      * Міста, де послуга НЕ надається (рішення власника 14.10.2026: «в одному місті робиться, в іншому ні»): там її нема
      * в каталозі, категорії, на головній, у районах, футері, sitemap, «інших послугах» і калькуляторі, а сторінка
      * послуги на хості такого міста веде 301 на місто, де вона є (апекс першим), або 404. Порожньо = всюди.
@@ -219,6 +233,54 @@ class ServiceItem implements TimestampableInterface
         $this->category = $category;
 
         return $this;
+    }
+
+    public function getParent(): ?ServiceItem
+    {
+        return $this->parent;
+    }
+
+    public function setParent(?ServiceItem $parent): self
+    {
+        $this->parent = $parent;
+
+        return $this;
+    }
+
+    /** @return Collection<int, ServiceItem> */
+    public function getChildren(): Collection
+    {
+        return $this->children;
+    }
+
+    #[Assert\Callback]
+    public function validateParent(ExecutionContextInterface $context): void
+    {
+        $parent = $this->parent;
+        if ($parent === null) {
+            foreach ($this->children as $child) {
+                if ($this->category !== null && $child->getCategory() !== $this->category) {
+                    $context->buildViolation('У послуги є дочірні в попередній категорії: спершу перенесіть або відв’яжіть їх.')->atPath('category')->addViolation();
+                    break;
+                }
+            }
+
+            return;
+        }
+        if ($parent === $this || ($this->id !== null && $parent->getId() === $this->id)) {
+            $context->buildViolation('Послуга не може бути батьківською сама собі.')->atPath('parent')->addViolation();
+
+            return;
+        }
+        if ($this->category !== null && $parent->getCategory() !== $this->category) {
+            $context->buildViolation('Батьківська послуга має бути з тієї самої категорії.')->atPath('parent')->addViolation();
+        }
+        if ($parent->getParent() !== null) {
+            $context->buildViolation('Батьківська послуга сама дочірня: вкладеність лише в один рівень.')->atPath('parent')->addViolation();
+        }
+        if (!$this->children->isEmpty()) {
+            $context->buildViolation('У цієї послуги є дочірні — вона може бути лише верхнього рівня.')->atPath('parent')->addViolation();
+        }
     }
 
     public function getLegacyId(): ?int
@@ -574,6 +636,7 @@ class ServiceItem implements TimestampableInterface
     public function __construct()
     {
         $this->hiddenCities = new ArrayCollection();
+        $this->children = new ArrayCollection();
         $this->priceHiddenCities = new ArrayCollection();
     }
 
