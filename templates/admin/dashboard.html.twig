@@ -10,6 +10,19 @@
         {% if is_granted('ROLE_ADMIN') %} <a href="{{ g.url }}" class="alert-link">{{ 'dashboard.google_link'|trans({}, 'admin') }}</a>{% endif %}</div>
     {% endfor %}
     <p>Платформа сервісних сайтів: {{ 'now'|date('d.m.Y') }}.</p>
+    {# не адміну: сайти, доступні цьому користувачеві (поле «Сайти» в «Користувачах»; 07.12.2026) #}
+    {% if my_sites|default(null) is not null and not is_granted('ROLE_ADMIN') %}
+    <h2 class="h5 mt-3">Ваші сайти</h2>
+    {% if my_sites is empty %}
+    <p data-my-sites>Вам не призначено жодного сайту — зверніться до адміністратора.</p>
+    {% else %}
+    <ul data-my-sites>
+        {% for site in my_sites %}
+        <li><a href="{{ site.url }}">{{ site.name }}</a>{% if site.domain %} — <a href="https://{{ site.domain }}/" target="_blank" rel="noopener">{{ site.domain }}</a>{% endif %}{% if not site.active %} (вимкнений){% endif %}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+    {% endif %}
     <p>Розділи - у меню ліворуч. Новий бренд = «Сайти-бренди», нове місто бренду  -
         «Міста сервісів» (хост + контакти + тексти головної), ключі й коди сайту — «Налаштування сайту».</p>
 {% endblock %}

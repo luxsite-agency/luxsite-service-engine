@@ -9,6 +9,7 @@ namespace App\Settings;
 
 use App\Entity\ServiceSite;
 use App\Repository\ServiceSiteRepository;
+use Doctrine\DBAL\Connection;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\Service\ResetInterface;
 
@@ -30,6 +31,7 @@ final class AdminBranding implements ResetInterface
         private readonly ServiceSiteRepository $sites,
         private readonly SiteSettings $settings,
         #[Autowire(env: 'ADMIN_HOST')] private readonly string $adminHost = '',
+        private readonly ?Connection $db = null,
     ) {
     }
 
@@ -74,7 +76,8 @@ final class AdminBranding implements ResetInterface
         }
         $this->resolved = true;
         $all = $this->sites->findBy([], ['id' => 'ASC']);
-        $this->count = \count($all);
+        // скільки сайтів у розгортанні — без межі модератора (site_scope): меню й колонки як у мережі (07.12.2026)
+        $this->count = null !== $this->db ? (int) $this->db->fetchOne('SELECT COUNT(*) FROM service_site') : \count($all);
         $host = strtolower(trim($this->adminHost));
         $matches = array_values(array_filter($all, static function (ServiceSite $s) use ($host): bool {
             $apex = strtolower(trim($s->getApexDomain()));
