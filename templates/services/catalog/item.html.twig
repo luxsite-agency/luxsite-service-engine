@@ -15,7 +15,7 @@
         {'name': 'common.breadcrumb_home'|trans({}, 'servicesite'), 'url': url('sv_home', {_locale: locale})},
     ]|merge(catalog_url_scheme != 'root' ? [{'name': 'catalog.title'|trans({}, 'servicesite'), 'url': url('sv_services', {_locale: locale})}] : [])|merge(catalog_url_scheme in ['nested', 'root'] and category.landing
         ? [{'name': category.loc('title', locale), 'url': url('sv_category', {category: category.slug(locale), _locale: locale})}]
-        : [])|merge([
+        : [])|merge(parent|default(null) ? [{'name': parent.loc('name', locale) ?: parent.loc('title', locale), 'url': absolute_url(service_path(parent, locale))}] : [])|merge([
         {'name': ov(override|default(null), item, 'title', locale)},
     ])) }}
     {% set offers = [] %}
