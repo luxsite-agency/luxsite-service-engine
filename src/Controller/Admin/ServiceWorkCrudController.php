@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Entity\ServiceWork;
+use App\Security\AdminSiteScope;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
@@ -23,6 +24,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\BooleanFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\EntityFilter;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use Symfony\Component\Validator\Constraints\NotBlank;
 use Vich\UploaderBundle\Form\Type\VichImageType;
 
 #[IsGranted('ROLE_MODERATOR')]
@@ -33,6 +35,10 @@ class ServiceWorkCrudController extends AbstractCrudController
 
     /** У списку виноситься наперед: назва роботи, а не місто */
     private const INDEX_PRIMARY = 'titleUk';
+
+    public function __construct(private readonly AdminSiteScope $siteScope)
+    {
+    }
 
     public static function getEntityFqcn(): string
     {
@@ -89,8 +95,11 @@ class ServiceWorkCrudController extends AbstractCrudController
         yield TextField::new('captionRu', 'Уточнення ru')->hideOnIndex()->setColumns(6);
 
         yield FormField::addFieldset('Де показувати');
-        yield AssociationField::new('city', 'Місто')->hideOnIndex()->setColumns(6)
-            ->setHelp('Порожньо = фото видно на всіх чотирьох сайтах. Ставте місто лише тоді, коли кадр упізнаваний саме там.');
+        // модератор, обмежений своїми сайтами (AdminSiteScope), — лише з містом: робота без міста видна на всіх сайтах (07.12.2026)
+        $limited = $this->siteScope->isLimited();
+        yield AssociationField::new('city', 'Місто')->hideOnIndex()->setColumns(6)->setRequired($limited)
+            ->setFormTypeOption('constraints', $limited ? [new NotBlank(message: 'Оберіть місто.')] : [])
+            ->setHelp($limited ? 'Місто вашого сайту, де показувати фото.' : 'Порожньо = фото видно на всіх чотирьох сайтах. Ставте місто лише тоді, коли кадр упізнаваний саме там.');
         yield AssociationField::new('item', 'Послуга')->hideOnIndex()->setColumns(6)
             ->setHelp('Сторінка послуги, де фото показується першим. Порожньо = загальний кадр для всіх послуг і галереї.');
         yield IntegerField::new('position', 'Порядок')->setColumns(6)

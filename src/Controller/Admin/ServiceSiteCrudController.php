@@ -23,11 +23,12 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\Validator\Constraints\NotBlank;
 
-#[IsGranted('ROLE_ADMIN')]
+#[IsGranted('ROLE_MODERATOR')]
 class ServiceSiteCrudController extends AbstractCrudController
 {
     use CancelActionTrait;
     use FieldHintTrait;
+    use NetworkAccessTrait;
 
     /** @param list<string> $locales app.locales — мови розгортання */
     public function __construct(
@@ -54,13 +55,13 @@ class ServiceSiteCrudController extends AbstractCrudController
         return $crud
             ->setEntityLabelInSingular($single ? 'Сайт' : 'Сервісний сайт')
             ->setEntityLabelInPlural($single ? 'Сайт' : 'Сервісні сайти')
-            // Сайти-бренди = конфігурація платформи: тільки адмін
-            ->setEntityPermission('ROLE_ADMIN');
+            // модератор — лише свої сайти (AdminSiteScope), без створення й видалення (07.12.2026)
+            ->setEntityPermission('ROLE_MODERATOR');
     }
 
     public function configureActions(Actions $actions): Actions
     {
-        return $this->addCancelAction($actions);
+        return $this->adminOnlyCreateDelete($this->addCancelAction($actions));
     }
 
     public function configureFields(string $pageName): iterable
@@ -78,33 +79,33 @@ class ServiceSiteCrudController extends AbstractCrudController
             ->setHelp('Для текстів на кшталт «Відгуки клієнтів про компанію …». Порожньо — параметр паку app.brand_name, далі «Назва». Загальне слово беріть у лапки: «Електрики».');
         yield TextField::new('brandNameRu', 'Коротка назва бренду ru')->hideOnIndex()
             ->setHelp('Порожньо — як uk.');
-        yield TextField::new('slug', 'Slug')
-            ->setHelp('Латинський ідентифікатор ніші; dev-хост = <slug>.localhost. Міняти обережно.');
-        yield CopyUrlField::apply(TextField::new('apexDomain', 'Апекс-домен'))
-            ->setHelp('Домен головного міста, напр. example.com.ua');
+        yield $this->adminOnly(TextField::new('slug', 'Slug')
+            ->setHelp('Латинський ідентифікатор ніші; dev-хост = <slug>.localhost. Міняти обережно.'));
+        yield $this->adminOnly(CopyUrlField::apply(TextField::new('apexDomain', 'Апекс-домен'))
+            ->setHelp('Домен головного міста, напр. example.com.ua'));
         yield TextField::new('schemaType', 'Schema.org тип')
             ->setHelp('Підтип LocalBusiness для JSON-LD: Electrician, Plumber, HouseCleaning…');
-        yield BooleanField::new('active', 'Активний');
-        yield ChoiceField::new('mode', 'Режим')->hideOnIndex()
+        yield $this->adminOnly(BooleanField::new('active', 'Активний'));
+        yield $this->adminOnly(ChoiceField::new('mode', 'Режим')->hideOnIndex()
             ->setChoices(['Сервісний (каталог, ціни, заявки)' => 'services', 'Контентний (блог, рубрики, форма зв\'язку)' => 'content'])
-            ->setHelp('Контентний: головна зі статтями, рубрики, автори, «Про нас», форма зв\'язку; каталог, райони, відгуки, FAQ і калькулятор — 404, контакти міста не публікуються.');
+            ->setHelp('Контентний: головна зі статтями, рубрики, автори, «Про нас», форма зв\'язку; каталог, райони, відгуки, FAQ і калькулятор — 404, контакти міста не публікуються.'));
         $choices = array_combine(array_map('strtoupper', $this->locales), $this->locales);
         if ($this->localePrefix) {
-            yield ChoiceField::new('locales', 'Мови сайту')->hideOnIndex()
+            yield $this->adminOnly(ChoiceField::new('locales', 'Мови сайту')->hideOnIndex()
                 ->setChoices($choices)->allowMultipleChoices()->renderExpanded()
-                ->setHelp(sprintf('Порожньо — усі мови розгортання (%s). Перша мова розгортання — без префікса в адресі; вимкнена мова → 404, без hreflang і sitemap.', implode(', ', $this->locales)));
+                ->setHelp(sprintf('Порожньо — усі мови розгортання (%s). Перша мова розгортання — без префікса в адресі; вимкнена мова → 404, без hreflang і sitemap.', implode(', ', $this->locales))));
         } else {
             // app.locale_prefix: false — головна мова своя в кожного бренду (24.10.2026), додаткові — будь-які під /<мова>/
-            yield ChoiceField::new('primaryLocale', 'Головна мова')->hideOnIndex()
+            yield $this->adminOnly(ChoiceField::new('primaryLocale', 'Головна мова')->hideOnIndex()
                 ->setChoices($choices)
                 ->setHelp('Адреси цією мовою — без префікса.')
-                ->setFormTypeOption('constraints', [new NotBlank(message: 'Оберіть головну мову сайту.')]);
-            yield ChoiceField::new('extraLocales', 'Додаткові мови')->hideOnIndex()
+                ->setFormTypeOption('constraints', [new NotBlank(message: 'Оберіть головну мову сайту.')]));
+            yield $this->adminOnly(ChoiceField::new('extraLocales', 'Додаткові мови')->hideOnIndex()
                 ->setChoices($choices)->allowMultipleChoices()->renderExpanded()->setRequired(false)
-                ->setHelp('Порожньо — сайт одномовний. Кожна позначена — під /<мова>/ (напр. /ru/), з hreflang і sitemap. Знята мова → її адреси 404. Головна мова тут ігнорується.');
+                ->setHelp('Порожньо — сайт одномовний. Кожна позначена — під /<мова>/ (напр. /ru/), з hreflang і sitemap. Знята мова → її адреси 404. Головна мова тут ігнорується.'));
         }
-        yield TextField::new('blogPrefix', 'Розділ статей')->hideOnIndex()
-            ->setHelp(sprintf('Сегмент адреси статей: /<розділ>/<стаття>/. Порожньо — «%s» (параметр паку app.blog_prefix). Зміна міняє адреси всіх статей бренду — старі без 301.', $this->blogPrefix));
+        yield $this->adminOnly(TextField::new('blogPrefix', 'Розділ статей')->hideOnIndex()
+            ->setHelp(sprintf('Сегмент адреси статей: /<розділ>/<стаття>/. Порожньо — «%s» (параметр паку app.blog_prefix). Зміна міняє адреси всіх статей бренду — старі без 301.', $this->blogPrefix)));
         yield ChoiceField::new('listThumbs', 'Прев\'ю зображень у списках')->hideOnIndex()
             ->setChoices(['Вимкнено' => 'off', 'Лише головна' => 'home', 'Лише стрічка й рубрики (а також теги й автори)' => 'lists', 'Скрізь' => 'all'])
             ->setHelp('Контентний сайт: мініатюра обкладинки біля статті на головній і в списках. Стаття без обкладинки — без мініатюри. Діє одразу, без деплою.');

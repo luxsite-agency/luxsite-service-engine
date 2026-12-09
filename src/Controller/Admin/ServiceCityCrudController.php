@@ -24,11 +24,12 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
-#[IsGranted('ROLE_ADMIN')]
+#[IsGranted('ROLE_MODERATOR')]
 class ServiceCityCrudController extends AbstractCrudController
 {
     use CancelActionTrait;
     use FieldHintTrait;
+    use NetworkAccessTrait;
 
     /** У списку виноситься наперед: назва міста, а не хост */
     private const INDEX_PRIMARY = 'nameNomUk';
@@ -51,12 +52,13 @@ class ServiceCityCrudController extends AbstractCrudController
             ->setEntityLabelInSingular('Місто сервісу')
             ->setEntityLabelInPlural('Міста сервісів')
             ->setDefaultSort(['site' => 'ASC', 'isApex' => 'DESC'])
-            ->setEntityPermission('ROLE_ADMIN');
+            // модератор — лише міста своїх сайтів (AdminSiteScope), без створення й видалення (07.12.2026)
+            ->setEntityPermission('ROLE_MODERATOR');
     }
 
     public function configureActions(Actions $actions): Actions
     {
-        return $this->addCancelAction($actions);
+        return $this->adminOnlyCreateDelete($this->addCancelAction($actions));
     }
 
     public function configureFields(string $pageName): iterable
@@ -71,28 +73,28 @@ class ServiceCityCrudController extends AbstractCrudController
         yield IdField::new('id')->onlyOnIndex();
 
         yield FormField::addTab('Основне', 'fa fa-gear');
-        yield AssociationField::new('site', 'Сайт')->setColumns(6);
-        yield CopyUrlField::apply(TextField::new('host', 'Хост'))->setColumns(6)
+        yield $this->adminOnly(AssociationField::new('site', 'Сайт')->setColumns(6));
+        yield $this->adminOnly(CopyUrlField::apply(TextField::new('host', 'Хост'))->setColumns(6)
             ->setHelp('Прод-хост: апекс (example.com.ua), піддомен (kharkiv.example.com.ua) '
-                . 'або окремий домен міста');
-        yield TextField::new('slug', 'Slug')->setColumns(6)
-            ->setHelp('Dev-хост = <slug>.<site>.localhost. Міняти обережно.');
+                . 'або окремий домен міста'));
+        yield $this->adminOnly(TextField::new('slug', 'Slug')->setColumns(6)
+            ->setHelp('Dev-хост = <slug>.<site>.localhost. Міняти обережно.'));
         yield FormField::addRow();
-        yield BooleanField::new('isApex', 'Апекс')->setColumns(6)
-            ->setHelp('Головне місто бренду; живе на апекс-домені й dev-хості без піддомена');
-        yield BooleanField::new('active', 'Активне')->setColumns(6);
+        yield $this->adminOnly(BooleanField::new('isApex', 'Апекс')->setColumns(6)
+            ->setHelp('Головне місто бренду; живе на апекс-домені й dev-хості без піддомена'));
+        yield $this->adminOnly(BooleanField::new('active', 'Активне')->setColumns(6));
 
         yield FormField::addFieldset('Аналітика та індексація');
-        yield BooleanField::new('noindex', 'Місто в розробці (noindex)')->setColumns(6)
-            ->setHelp('Закриває місто від пошуковиків: meta robots, robots.txt і карта сайту');
-        yield TextField::new('gtmId', 'Лічильник аналітики')->hideOnIndex()->setColumns(6)
+        yield $this->adminOnly(BooleanField::new('noindex', 'Місто в розробці (noindex)')->setColumns(6)
+            ->setHelp('Закриває місто від пошуковиків: meta robots, robots.txt і карта сайту'));
+        yield $this->adminOnly(TextField::new('gtmId', 'Лічильник аналітики')->hideOnIndex()->setColumns(6)
             ->setHelp(
                 'Вставте сюди код, який дав Google - цілком, разом зі script. '
                 . 'Ідентифікатор витягнеться сам і стане куди треба: GTM-… у head і body, '
                 . 'G-… або AW-… окремим тегом у head. Можна вставити й сам ідентифікатор. '
                 . 'Порожньо - діє GTM сайту з «Налаштування сайту» (якщо задано), інакше лічильника не буде. '
                 . 'Заповнене поле міста має пріоритет: GTM сайту в цьому місті не виводиться.'
-            );
+            ));
 
         yield FormField::addTab('Контакти', 'fa fa-address-book');
         yield TextField::new('phone', 'Телефон')->hideOnIndex()->setColumns(6)

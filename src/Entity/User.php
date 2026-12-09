@@ -59,7 +59,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, \String
     /**
      * Бренди, з якими користувач працює через API, MCP і студію (slug-и ServiceSite; 22.10.2026). null — усі (так
      * працювали користувачі до цього поля). Межа для токенів: токен не може дати більше брендів, ніж має власник.
-     * CRUD адмінки цим не обмежується (свідомо, рішення 22.10.2026).
+     * З 07.12.2026 — і межа розділів адмінки для не адміна (App\Security\AdminSiteScope, фільтр site_scope).
      *
      * @var list<string>|null
      */
