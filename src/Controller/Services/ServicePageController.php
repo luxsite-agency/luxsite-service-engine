@@ -67,7 +67,7 @@ final class ServicePageController extends AbstractController
             foreach ($page->getItems() as $item) {
                 $chosen[(int) $item->getId()] = true;
             }
-            $hubItems = array_values(array_filter($this->items->findActiveBySite($site, $city), static fn ($i): bool => isset($chosen[(int) $i->getId()])));
+            $hubItems = array_values(array_filter($this->items->findActiveBySite($site, $city, true), static fn ($i): bool => isset($chosen[(int) $i->getId()])));
         }
         $noindex = !$page->isIndexable();
         $pageForm = '';

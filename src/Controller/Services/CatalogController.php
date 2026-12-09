@@ -150,7 +150,9 @@ final class CatalogController extends AbstractController
         $city = $this->serviceCity($request);
         $locale = $request->getLocale();
 
-        $item = $this->items->findOneActiveBySiteAndSlug($site, $slug, $locale)
+        // дочірня послуга приходить як «<батьківська>/<дочірня>» — шукаємо за останнім сегментом
+        $ownSlug = str_contains($slug, '/') ? substr($slug, (int) strrpos($slug, '/') + 1) : $slug;
+        $item = $this->items->findOneActiveBySiteAndSlug($site, $ownSlug, $locale)
             ?? throw $this->createNotFoundException('Послугу не знайдено.');
         $this->requireInLocale($item, $locale);
         $cat = $item->getCategory();
@@ -172,7 +174,8 @@ final class CatalogController extends AbstractController
 
             return $this->redirect($target . $query, 301);
         }
-        if ($foreignCategory) {
+        // не та батьківська в адресі (коротка адреса дочірньої, чужа батьківська, зайвий сегмент) → 301 на справжню
+        if ($foreignCategory || $slug !== $this->catalogUrls->itemParams($item, $locale)['slug']) {
             return $this->redirect($canonicalPath . $query, 301);
         }
 
@@ -206,10 +209,17 @@ final class CatalogController extends AbstractController
             'reviewsAggregate' => $this->reviewsRating->aggregate($city),
             'calcTypes' => $calcTypes,
             'calcFactors' => $calcTypes !== [] ? $this->calcFactors->findActiveBySiteGrouped($site) : [],
+            // дочірня послуга: «інші» — сусідні дочірні тієї ж батьківської; решта — послуги верхнього рівня категорії
             'related' => array_values(array_filter(
-                $this->container->get(\App\ServiceSite\SiteLocales::class)->only($this->items->findActiveByCategory($cat, $city)),
+                $this->container->get(\App\ServiceSite\SiteLocales::class)->only(
+                    $item->getParent() !== null ? $this->items->findActiveChildren($item->getParent(), $city) : $this->items->findActiveByCategory($cat, $city),
+                ),
                 static fn ($i) => $i->getId() !== $item->getId(),
             )),
+            // у крихтах — лише жива сторінка батьківської (активна, є в цьому місті й цією мовою)
+            'parent' => ($p = $item->getParent()) !== null && $p->isActive() && $p->isAvailableIn($city)
+                && $this->container->get(\App\ServiceSite\SiteLocales::class)->has($p, $locale) ? $p : null,
+            'children' => $this->container->get(\App\ServiceSite\SiteLocales::class)->only($this->items->findActiveChildren($item, $city)),
             'pageNoindex' => $item->isNoindex(),
             'altUrls' => $this->altUrls('sv_service', fn (string $l): array => $this->catalogUrls->itemParams($item, $l), $item),
         ]));
