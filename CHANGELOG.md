@@ -4,6 +4,10 @@
 
 ## Невипущене
 
+- **Додаткові поля `app.custom_fields` для робіт/кейсів (`work`) і майстрів команди (`member`).** Так само, як для `item|post|category|page`:
+  поля описує пак, значення в JSON-колонці `extra`, адмінка показує їх сама, шаблони — `custom_fields(entity, locale)`.
+  Дія: виконати міграції (`Version20261210100000`: `service_work.extra`, `service_team_member.extra`); без `app.custom_fields.work|member` нічого не змінюється.
+
 - **Розширення паку: додатковий бандл сайту з окремого репо (`site.yaml` → `extensions`).** Пак називає репо, тег чи
   повний sha (гілки заборонені) і клас бандла; `bin/site deploy` кладе код у `extensions/<ім'я>/` релізу, конфіг паку
   `config/extensions/<ім'я>.yaml` — у `config/site/extensions/`, ref і sha — у тег релізу й `SITE_RELEASE`. Ядро вантажить
