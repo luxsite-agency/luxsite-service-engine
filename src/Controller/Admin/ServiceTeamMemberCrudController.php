@@ -27,6 +27,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 class ServiceTeamMemberCrudController extends AbstractCrudController
 {
     use CancelActionTrait;
+    use RelationsTabTrait;
     use FieldHintTrait;
     use ImageFieldsTrait;
 
@@ -111,5 +112,7 @@ class ServiceTeamMemberCrudController extends AbstractCrudController
                 ->setFormTypeOption('record_type', 'member')
                 ->setHelp('Набір полів задає пак сайту (app.custom_fields.member).');
         }
+
+        yield from $this->relationsTab('member', false);
     }
 }

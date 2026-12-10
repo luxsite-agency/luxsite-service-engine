@@ -4,6 +4,13 @@
 
 ## Невипущене
 
+- **Зв'язки між записами `app.relations`.** Пак описує зв'язки («стаття → автор», «кейс → послуги», «стаття → рубрики»:
+  `from`, `to`, `to_parent`/`to_category`, `from_parent`, `multiple`, `ordered`, `primary`, `reverse`), рушій дає таблицю
+  `service_relation`, вкладку «Зв'язки» в адмінці, `related(entity, key)` / `related_primary()` у Twig, `relations:` у seed і в
+  PATCH API. Дія: виконати міграцію `Version20261211100000` (нова таблиця); без `app.relations` нічого не змінюється.
+  Лише в межах одного сайту. `primary` — позначка «основний», у адресу, крихти й JSON-LD не підключений.
+  Опис і приклад — `docs/site-pack.md`, «Зв'язки між записами».
+
 - **Додаткові поля `app.custom_fields` для робіт/кейсів (`work`) і майстрів команди (`member`).** Так само, як для `item|post|category|page`:
   поля описує пак, значення в JSON-колонці `extra`, адмінка показує їх сама, шаблони — `custom_fields(entity, locale)`.
   Дія: виконати міграції (`Version20261210100000`: `service_work.extra`, `service_team_member.extra`); без `app.custom_fields.work|member` нічого не змінюється.

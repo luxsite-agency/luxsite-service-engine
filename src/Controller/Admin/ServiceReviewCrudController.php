@@ -29,6 +29,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 class ServiceReviewCrudController extends AbstractCrudController
 {
     use CancelActionTrait;
+    use RelationsTabTrait;
     use FieldHintTrait;
     use ImageFieldsTrait;
 
@@ -116,5 +117,7 @@ class ServiceReviewCrudController extends AbstractCrudController
         yield from $this->imageFields('/media/service_review');
         yield BooleanField::new('active', 'Активний')
             ->setHelp('Вимкнений відгук зникає зі стрічки на головній і зі сторінки відгуків.');
+
+        yield from $this->relationsTab('review', false);
     }
 }

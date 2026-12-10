@@ -34,6 +34,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 class ServiceCategoryCrudController extends AbstractCrudController
 {
     use CancelActionTrait;
+    use RelationsTabTrait;
     use FieldHintTrait;
     use ImageFieldsTrait;
     use RootSlugConstraintsTrait;
@@ -201,6 +202,8 @@ class ServiceCategoryCrudController extends AbstractCrudController
                 ->setFormTypeOption('record_type', 'category')
                 ->setHelp('Набір полів задає пак сайту (app.custom_fields).');
         }
+
+        yield from $this->relationsTab('category');
 
         yield FormField::addTab('SEO', 'fa fa-magnifying-glass');
         yield TextField::new('metaTitleUk', 'Meta title uk')->hideOnIndex()->setColumns(6)

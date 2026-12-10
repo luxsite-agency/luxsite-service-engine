@@ -92,6 +92,10 @@ parameters:
     # filter, categories: [slug_uk розділу…] } ] }. Значення — колонка extra запису, адмінка показує поля сама, шаблони —
     # custom_fields(entity, locale). Деталі — App\ServiceSite\CustomFields, docs/site-pack.md.
     app.custom_fields: {}
+    # Зв'язки між записами (без міграцій): { <ключ>: { from, to, to_parent|to_category, from_parent, multiple, ordered, primary,
+    # label: {uk, ru}, reverse: { key, label } } }. Адмінка — вкладка «Зв'язки», шаблони — related(entity, ключ), seed/API —
+    # relations: {ключ: [slug_uk…]}. Деталі — App\ServiceSite\Relations, docs/site-pack.md «Зв'язки між записами».
+    app.relations: {}
     # місто автора у відгуку обовʼязкове в адмінці (пак вмикає; за умовчанням вимкнено,
     # щоб не ламати редагування старих відгуків на чинних сайтах)
     app.reviews.require_location: false
