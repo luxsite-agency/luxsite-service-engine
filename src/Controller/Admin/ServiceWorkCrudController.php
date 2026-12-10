@@ -8,6 +8,8 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Entity\ServiceWork;
+use App\Form\ExtraFieldsType;
+use App\ServiceSite\CustomFields;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
@@ -36,6 +38,7 @@ class ServiceWorkCrudController extends AbstractCrudController
     private const INDEX_PRIMARY = 'titleUk';
 
     public function __construct(
+        private readonly CustomFields $customFields,
         #[Autowire('%app.locales%')]
         private readonly array $locales = ['uk', 'ru'],
     ) {
@@ -153,6 +156,13 @@ class ServiceWorkCrudController extends AbstractCrudController
             )
             ->onlyOnForms();
         yield TextField::new('beforeAlt', 'Alt фото «до»')->hideOnIndex()->setRequired(false);
+
+        if ($this->customFields->has('work')) {
+            yield FormField::addTab('Додаткові поля', 'fa fa-list');
+            yield Field::new('extra', 'Додаткові поля')->hideOnIndex()->setFormType(ExtraFieldsType::class)
+                ->setFormTypeOption('record_type', 'work')
+                ->setHelp('Набір полів задає пак сайту (app.custom_fields.work).');
+        }
 
         yield AssociationField::new('city', 'Місто')->onlyOnIndex()
             ->formatValue(static fn ($v, $e) => $e->getCity()?->getNameNomUk() ?? 'усі міста');

@@ -8,11 +8,14 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Entity\ServiceTeamMember;
+use App\Form\ExtraFieldsType;
+use App\ServiceSite\CustomFields;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IdField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
@@ -31,6 +34,7 @@ class ServiceTeamMemberCrudController extends AbstractCrudController
     private const INDEX_PRIMARY = 'nameUk';
 
     public function __construct(
+        private readonly CustomFields $customFields,
         #[Autowire('%app.locales%')]
         private readonly array $locales = ['uk', 'ru'],
     ) {
@@ -102,5 +106,10 @@ class ServiceTeamMemberCrudController extends AbstractCrudController
             ->setHelp('Чим менше число, тим раніше людина в списку.');
         yield BooleanField::new('active', 'Активний')
             ->setHelp('Вимкнений співробітник зникає з сайту, але лишається тут.');
+        if ($this->customFields->has('member')) {
+            yield Field::new('extra', 'Додаткові поля')->hideOnIndex()->setFormType(ExtraFieldsType::class)
+                ->setFormTypeOption('record_type', 'member')
+                ->setHelp('Набір полів задає пак сайту (app.custom_fields.member).');
+        }
     }
 }
