@@ -66,6 +66,7 @@ final class ServiceSiteExtension extends AbstractExtension
         private readonly ?SiteLocales $siteLocales = null,
         private readonly ?\App\ServiceSite\FixedPages $fixedPages = null,
         private readonly ?ServiceDistrictRepository $districts = null,
+        private readonly ?\App\ServiceSite\RelationManager $relationManager = null,
     ) {
     }
 
@@ -116,6 +117,9 @@ final class ServiceSiteExtension extends AbstractExtension
             new TwigFunction('reviews_title_city', $this->reviewsTitleCity(...)),
             new TwigFunction('page_meta', $this->pageMeta(...)),
             new TwigFunction('custom_fields', $this->customFieldsOf(...)),
+            // зв'язки між записами (app.relations): пов'язані записи мовою сторінки; reverse.key читає протилежний бік
+            new TwigFunction('related', fn (object $entity, string $key, ?string $locale = null): array => $this->relationManager?->related($entity, $key, $locale) ?? []),
+            new TwigFunction('related_primary', fn (object $entity, string $key, ?string $locale = null): ?object => $this->relationManager?->primary($entity, $key, $locale)),
             // мови розгортання й бренду (app.locales, ServiceSite.locales; 22.10.2026) — замість зашитих uk/ru
             new TwigFunction('sv_locale', fn (): string => $this->locales()->current()),
             new TwigFunction('sv_locales', fn (?ServiceSite $site = null): array => $this->locales()->enabled($site)),
