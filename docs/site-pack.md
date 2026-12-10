@@ -161,7 +161,7 @@ app.page_schema:
 | `app.site_verification` | `''` | `<meta name="google-site-verification">` у `<head>`. |
 | `app.lead_events` | `[generate_lead]` | події dataLayer на `/thanks` після заявки (усі з `lead_type`, `city`, `site_host`; з полями форми `service`/`context` — ще `lead_service`, `lead_context`); чужий GTM з ціллю на `form_submit` — `[generate_lead, form_submit]`. |
 | `app.lead.extra_fields` | `[]` | Довільні поля форми заявки: перелік дозволених ключів (рядок або `{key, label}`) — див. «Форма заявки» нижче. Невалідний чи зайнятий ключ (`phone`, `email`, `utm_*`…) — помилка збирання контейнера. |
-| `app.lead_spam` | `{min_seconds: 3, max_age_hours: 24, max_urls: 3, latin_only: true, phone_min_digits: 9, phone_country_codes: [], ip_per_hour: 5, dedup_seconds: 600, turnstile: {site_key: '', secret_env: TURNSTILE_SECRET}}` | Захист форм заявок від спаму — див. «Форми заявок: захист від ботів» нижче. Пак задає лише змінені ключі (`{phone_country_codes: ['380', '0']}`). |
+| `app.lead_spam` | `false` | Захист форм заявок від спаму — див. «Форми заявок: захист від ботів» нижче. Вимкнено — форми й заявки як до нього. `true` — правила з дефолтами (`{min_seconds: 3, max_age_hours: 24, max_urls: 3, latin_only: true, phone_min_digits: 9, phone_country_codes: [], ip_per_hour: 5, dedup_seconds: 600, turnstile: {site_key: '', secret_env: TURNSTILE_SECRET}}`); мапа — лише змінені ключі (`{phone_country_codes: ['380', '0']}`), теж увімкнено. |
 | `app.lead_files` | `{enabled: false, max_files: 5, max_file_mb: 10, max_total_mb: 25, mime: [image/jpeg, image/png, image/webp, image/gif, image/heic, image/heif, application/pdf], retention_days: 0}` | Файли в заявці — див. «Форма заявки: послуга, контекст, файли» нижче. Пак задає лише змінені ключі (`{enabled: true}`). |
 | `app.lead_fields` | `[]` | Додаткові поля форми заявки: запис на прийом (послуга, лікар, дата), запит на розрахунок (маршрут, вага). Див. «Поля форми заявки й згода» нижче. Порожньо = форма як була. |
 | `app.lead_consent` | `{enabled: false}` | Обов'язковий чекбокс згоди на обробку персональних даних у формах заявки й калькулятора; текст і посилання на політику — з паку. Див. нижче. |
@@ -462,11 +462,11 @@ parameters:
 | Ключ поля | Що це |
 |---|---|
 | `key` | `[a-z0-9_]`, унікальний; не `phone`, `name`, `message`, `website`, `lead_type`, `consent` |
-| `label`, `group`, `placeholder`, `unit` | `{uk, ru}` (порожнє ru = uk); `group` — підзаголовок групи (fieldset), `unit` — у підписі через кому («Вага, кг») |
+| `label`, `group`, `placeholder`, `unit` | `{uk, ru, en, es…}` (порожнє ru = uk; мова без підпису — українською) або рядок для всіх мов; `group` — підзаголовок групи (fieldset), `unit` — у підписі через кому («Вага, кг») |
 | `type` | `text` · `number` (`1200`, `12,5`) · `email` · `tel` · `select` · `date` |
 | `required` | `true` — без значення заявка не приймається (у браузері й на сервері) |
 | `source` (select) | `services` — послуги, що надаються в місті запиту (на сторінці послуги вона обрана сама); `team` — блок «Команда» міста («Ім'я (посада)»); `list` — свій список `options` |
-| `options` (list) | рядки або `{ value, label: {uk, ru} }` |
+| `options` (list) | рядки або `{ value, label: {uk, ru, en…} }` |
 | `min_days`, `max_days` (date) | найраніша й найпізніша дата від сьогодні (дефолт 0 і 366) |
 
 Помилка в описі полів (ключ, тип, `list` без `options`) — сайт не стартує з текстом помилки, тож smoke `bin/site deploy`
@@ -477,6 +477,11 @@ parameters:
 форма не ламається (у лозі попередження). Новий розділ (лікарі, майстри) додає своє джерело класом з
 `App\ServiceSite\LeadOptionSource` (`name()` + `options(city)`), реєструвати нічого не треба.
 
+**Разом з `app.lead.extra_fields` (#80).** Набори незалежні: поля `app.lead_fields` форма шле як `details[<key>]`, вони
+лягають у `ServiceLead.details` і перевіряються (тип, обов'язковість); ключі `app.lead.extra_fields` — полями верхнього рівня
+(`address`), у `ServiceLead.extra`, без перевірки. Обидва набори є в листі, адмінці й CRM; калькулятор теж приймає обидва
+(поля заявки — з `app.calculator.area.lead_fields: true`). Пак лише з одним із наборів поводиться як раніше.
+
 Що бачить менеджер: значення лягають у `ServiceLead.details` (select — підпис обраного варіанта українською, дата — Y-m-d)
 і рядками «Поле: значення» в кінець `message` (дата — 25.10.2026). Тож лист, «Повідомлення» в адмінці, примітка
 Pipedrive і COMMENTS Bitrix24 показують їх без налаштувань; у списку заявок адмінки — колонка «Поля форми». У мапі
@@ -485,8 +490,9 @@ Pipedrive і COMMENTS Bitrix24 показують їх без налаштува
 
 Згода (`app.lead_consent.enabled: true`): чекбокс у формі заявки й обох формах калькулятора; без галочки сервер заявку не
 приймає, час згоди — `ServiceLead.consentAt` (адмінка, рядок у листі). Тексти: `text` з `{policy}` на місці посилання,
-`policy_text`, `policy_url` — `{uk, ru}`; порожні — переклади рушія `lead.consent` / `lead.consent_policy` і сторінка
-`/privacy-policy/` (`sv_privacy`; текст політики — адмінка, Сайти-бренди). **Перед увімкненням** перевірте свої шаблони
+`policy_text`, `policy_url` — `{uk, ru, en…}` (ru порожнє = uk); мова без тексту в паку — переклади рушія `lead.consent` /
+`lead.consent_policy` цією мовою і політика конфіденційності сайту мовою сторінки (`sv_legal_path('privacy')`; текст політики —
+адмінка, Сайти-бренди). **Перед увімкненням** перевірте свої шаблони
 паку з формами `sv_lead`/`sv_calc_lead`: у кожній має бути `_lead_fields.html.twig` або `_lead_consent.html.twig`, інакше
 заявки з такої форми сервер відхилить.
 
@@ -701,10 +707,17 @@ Twig розширення чи підключати `@<бандл>/…`: біл�
 `doctrine_migration_versions` лишаються, migrate попереднього релізу на них не падає, маршрути розширення дають 404.
 Прибрати дані можна лише вручну й свідомо.
 
-## Форми заявок: захист від ботів (`app.lead_spam`, стандарт рушія з 08.11.2026)
+## Форми заявок: захист від ботів (`app.lead_spam`, з 08.11.2026; у main — з 10.12.2026, типово вимкнено)
 
-`/lead` і `/calculator/lead` перевіряють CSRF, ліміт з IP (`LeadRateLimit`) і правила `LeadSpamGuard`. Усі правила — у
-параметрі `app.lead_spam` (дефолти — `config/services.yaml` і `LeadSpamGuard::DEFAULTS`; пак перекриває лише потрібні ключі):
+**Типово вимкнено** (`app.lead_spam: false`): форми й заявки — як до захисту. Пастка `website` мовчки повертає на форму без
+запису, номер коротший за 9 цифр — «Перевірте номер телефону», дубль номера в місті — 600 с, 5 заявок з IP за годину;
+мітки `_ft`, Turnstile, спам-записів і фільтра «Спам» в адмінці нема. Увімкнути — `app.lead_spam: true` (правила з
+дефолтами) або мапою змінених ключів (`{phone_country_codes: ['380', '0']}` — теж увімкнено); `{enabled: false, …}` — ключі
+лишаються, захисту нема. Сайт, що жив на `stage/lead-calc`, де захист діяв без параметра, після переходу на main має
+задати `app.lead_spam` явно, інакше захист вимкнеться.
+
+`/lead` і `/calculator/lead` з увімкненим захистом перевіряють CSRF, ліміт з IP (`LeadRateLimit`) і правила `LeadSpamGuard`.
+Правила (дефолти — `LeadSpamGuard::DEFAULTS`; пак перекриває лише потрібні ключі):
 
 | ключ | типово | правило; як вимкнути |
 |---|---|---|
@@ -718,7 +731,7 @@ Twig розширення чи підключати `@<бандл>/…`: біл�
 | `dedup_seconds` | `600` | той самий номер (останні 9 цифр) у місті за цей час — дубль: другої заявки нема, подяка `src=dup` без повторної конверсії |
 | `turnstile` | `{site_key: '', secret_env: TURNSTILE_SECRET}` | Cloudflare Turnstile, див. нижче |
 
-Завжди, без параметрів: honeypot `website` (`honeypot`), SQL-проби, теги й 8+ цифр поспіль в імені (`junk:name`), SQL і
+Завжди, коли захист увімкнено: honeypot `website` (`honeypot`), SQL-проби, теги й 8+ цифр поспіль в імені (`junk:name`), SQL і
 теги-посилання в повідомленні (`junk:message`).
 
 **Спам не губиться.** Заявка, яку відсіяв захист, зберігається зі `spam_reason` (причина з таблиці вище; поля як прийшли,
@@ -747,7 +760,7 @@ Pixel (щоб не підбирав обхід). Людина з автозап�
 ```
 
 Без `_ft` форма працює, але без перевірки часу; без include — без Turnstile (решта правил діє на сервері незалежно від
-шаблону). Міграція `Version20261108100000` (адитивна): `service_lead.spam_reason`.
+шаблону). Міграція `Version20261210100100` (адитивна; на stage/lead-calc була `Version20261108100000`, колонку вдруге не додає): `service_lead.spam_reason`.
 
 ## Редиректи зі старого сайту
 

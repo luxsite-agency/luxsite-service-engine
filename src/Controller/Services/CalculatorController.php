@@ -9,6 +9,7 @@ namespace App\Controller\Services;
 
 use App\ServiceSite\LeadAttribution;
 use App\ServiceSite\LeadConsent;
+use App\ServiceSite\LeadExtraFields;
 use App\ServiceSite\LeadFields;
 use App\Entity\ServiceCalcFactor;
 use App\Entity\ServiceCalcOption;
@@ -76,6 +77,7 @@ final class CalculatorController extends AbstractController
         private readonly PricelistCalc $pricelist,
         private readonly LeadConsent $consent,
         private readonly LeadFields $leadFields,
+        private readonly LeadExtraFields $extraFields,
         /** @var array<string, mixed> app.calculator.area: quote, quantity, min, max, lead_fields */
         #[Autowire('%app.calculator.area%')]
         private readonly array $areaConfig = [],
@@ -213,12 +215,19 @@ final class CalculatorController extends AbstractController
             return $this->redirect($back);
         }
 
-        // honeypot, мітка часу показу форми, сміття в полях, телефон, Turnstile - див. LeadSpamGuard. Спам зберігається зі
-        // spam_reason без розрахунку (LeadSpamRecorder); відповідь — як у LeadController::spamResponse
-        if (null !== $reason = $this->spamGuard->blockReason($request, $locale)) {
+        if (!$this->spamGuard->enabled()) {
+            // app.lead_spam вимкнено (типово) — як до захисту: пастка website мовчки веде назад, без запису
+            if ((string) $request->request->get('website', '') !== '') {
+                return $this->redirect($back);
+            }
+        } elseif (null !== $reason = $this->spamGuard->blockReason($request, $locale)) {
+            // honeypot, мітка часу показу форми, сміття в полях, телефон, Turnstile - див. LeadSpamGuard. Спам зберігається зі
+            // spam_reason без розрахунку (LeadSpamRecorder); відповідь — як у LeadController::spamResponse
             $this->spam->record($request, $city, $reason, 'calculator', $sourceUrl, $locale);
             if (LeadSpamGuard::isRetryReason($reason)) {
-                $this->addFlash('lead_error', str_starts_with($reason, 'phone') ? 'Перевірте номер телефону.' : 'Не вдалося надіслати, спробуйте ще раз.');
+                $this->addFlash('lead_error', \in_array($locale, \App\ServiceSite\SiteLocales::OWN_CONTENT, true)
+                    ? (str_starts_with($reason, 'phone') ? 'Please check your phone number.' : 'Could not send the form. Please try again.')
+                    : (str_starts_with($reason, 'phone') ? 'Перевірте номер телефону.' : 'Не вдалося надіслати, спробуйте ще раз.'));
 
                 return $this->redirect($back);
             }
@@ -234,8 +243,9 @@ final class CalculatorController extends AbstractController
 
         $phone = trim((string) $request->request->get('phone', ''));
         $name = trim((string) $request->request->get('name', ''));
-        // мінімум цифр у номері перевіряє LeadSpamGuard (app.lead_spam.phone_min_digits)
-        if (\strlen(preg_replace('/\D/', '', $phone) ?? '') > 15 || mb_strlen($name) > 128) {
+        // мінімум цифр у номері з увімкненим захистом перевіряє LeadSpamGuard (app.lead_spam.phone_min_digits), без нього — тут
+        $digits = \strlen(preg_replace('/\D/', '', $phone) ?? '');
+        if ($digits > 15 || (!$this->spamGuard->enabled() && $digits < 9) || mb_strlen($name) > 128) {
             $this->addFlash('lead_error', 'Перевірте номер телефону.');
 
             return $this->redirect($back);
@@ -243,9 +253,9 @@ final class CalculatorController extends AbstractController
 
         // згода на обробку персональних даних (app.lead_consent паку); вимкнено — нічого не змінюється
         if (!$this->consent->accepted($request->request->get('consent'))) {
-            $this->addFlash('lead_error', $locale === 'ru'
+            $this->addFlash('lead_error', \in_array($locale, \App\ServiceSite\SiteLocales::OWN_CONTENT, true) ? 'Please confirm your consent to the processing of personal data.' : ($locale === 'ru'
                 ? 'Подтвердите согласие на обработку персональных данных.'
-                : 'Підтвердьте згоду на обробку персональних даних.');
+                : 'Підтвердьте згоду на обробку персональних даних.'));
 
             return $this->redirect($back);
         }
@@ -286,7 +296,7 @@ final class CalculatorController extends AbstractController
         if ($calc['lead_fields']) {
             [$details, $bad] = $this->leadFields->validate($request->request->all()['details'] ?? [], $city);
             if ($bad !== []) {
-                $this->addFlash('lead_error', $locale === 'ru' ? 'Заполните обязательные поля формы.' : "Заповніть обов'язкові поля форми.");
+                $this->addFlash('lead_error', \in_array($locale, \App\ServiceSite\SiteLocales::OWN_CONTENT, true) ? 'Please fill in the required fields.' : ($locale === 'ru' ? 'Заполните обязательные поля формы.' : "Заповніть обов'язкові поля форми."));
 
                 return $this->redirect($back);
             }
@@ -346,6 +356,8 @@ final class CalculatorController extends AbstractController
             ->setName($name !== '' ? $name : null)
             ->setMessage($message)
             ->setDetails($details)
+            // довільні поля паку (app.lead.extra_fields), як у /lead: без них у паку — нічого
+            ->setExtra($this->extraFields->collect($request->request->all()))
             ->setConsentAt($this->consent->enabled() ? new \DateTimeImmutable() : null)
             ->setPageUrl(mb_substr($sourceUrl, 0, 512))
             ->setLocale($locale);

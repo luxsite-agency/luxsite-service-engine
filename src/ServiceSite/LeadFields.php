@@ -19,6 +19,7 @@ use Symfony\Contracts\Service\ResetInterface;
  *
  *   app.lead_fields:
  *       - key: from                                  # [a-z0-9_]; у формі — name="details[from]"
+ *         # підписи — { uk, ru, en, es… } (мова без підпису — українською) або рядок для всіх мов
  *         label: { uk: Пункт відправлення, ru: Пункт отправления }
  *         type: text                                 # text | number | email | tel | select | date
  *         unit: { uk: кг, ru: кг }                   # одиниця в підписі через кому («Вага, кг»)
@@ -58,7 +59,7 @@ final class LeadFields implements ResetInterface
     /**
      * @var list<array{key: string, label: array<string, string>, type: string, unit: array<string, string>, required: bool,
      *     group: array<string, string>, placeholder: array<string, string>, source: ?string,
-     *     options: list<array{value: string, label: array{uk: string, ru: string}}>, min_days: int, max_days: int}>
+     *     options: list<array{value: string, label: array<string, string>}>, min_days: int, max_days: int}>
      */
     private readonly array $fields;
 
@@ -68,7 +69,7 @@ final class LeadFields implements ResetInterface
     /** @var array<string, LeadOptionSource>|null */
     private ?array $sources = null;
 
-    /** @var array<string, list<array{value: string, label: array{uk: string, ru: string}}>> memo на запит: джерело@місто */
+    /** @var array<string, list<array{value: string, label: array<string, string>}>> memo на запит: джерело@місто */
     private array $optionsMemo = [];
 
     /** @var array<string, true> про невідоме джерело пишемо в лог один раз */
@@ -156,7 +157,7 @@ final class LeadFields implements ResetInterface
      */
     public function forForm(string $locale, ?ServiceCity $city = null, array $preset = [], ?\DateTimeImmutable $today = null): array
     {
-        $lang = $locale === 'ru' ? 'ru' : 'uk';
+        $lang = $locale;
         $today ??= new \DateTimeImmutable('today');
         $out = [];
         foreach ($this->fields as $f) {
@@ -168,19 +169,19 @@ final class LeadFields implements ResetInterface
                 }
                 $want = (string) ($preset[(string) $f['source']] ?? '');
                 foreach ($choices as $o) {
-                    $options[] = ['value' => $o['value'], 'label' => $o['label'][$lang], 'selected' => $want !== '' && $o['value'] === $want];
+                    $options[] = ['value' => $o['value'], 'label' => self::pick($o['label'], $lang), 'selected' => $want !== '' && $o['value'] === $want];
                 }
             }
             $out[] = [
                 'key' => $f['key'],
                 'name' => 'details[' . $f['key'] . ']',
-                'label' => $f['label'][$lang],
-                'label_full' => $f['label'][$lang] . ($f['unit'][$lang] !== '' ? ', ' . $f['unit'][$lang] : ''),
+                'label' => self::pick($f['label'], $lang),
+                'label_full' => self::pick($f['label'], $lang) . (self::pick($f['unit'], $lang) !== '' ? ', ' . self::pick($f['unit'], $lang) : ''),
                 'type' => $f['type'],
-                'unit' => $f['unit'][$lang],
+                'unit' => self::pick($f['unit'], $lang),
                 'required' => $f['required'],
-                'group' => $f['group'][$lang],
-                'placeholder' => $f['placeholder'][$lang],
+                'group' => self::pick($f['group'], $lang),
+                'placeholder' => self::pick($f['placeholder'], $lang),
                 'options' => $options,
                 'min' => $f['type'] === 'date' ? $today->modify(sprintf('%+d days', $f['min_days']))->format('Y-m-d') : null,
                 'max' => $f['type'] === 'date' ? $today->modify(sprintf('%+d days', $f['max_days']))->format('Y-m-d') : null,
@@ -293,9 +294,9 @@ final class LeadFields implements ResetInterface
     }
 
     /**
-     * @param array{type: string, source: ?string, options: list<array{value: string, label: array{uk: string, ru: string}}>, key: string} $f
+     * @param array{type: string, source: ?string, options: list<array{value: string, label: array<string, string>}>, key: string} $f
      *
-     * @return list<array{value: string, label: array{uk: string, ru: string}}>
+     * @return list<array{value: string, label: array<string, string>}>
      */
     private function optionsFor(array $f, ?ServiceCity $city): array
     {
@@ -334,7 +335,7 @@ final class LeadFields implements ResetInterface
     }
 
     /**
-     * @param list<array{value: string, label: array{uk: string, ru: string}}> $choices
+     * @param list<array{value: string, label: array<string, string>}> $choices
      */
     private static function choiceLabel(array $choices, string $value): ?string
     {
@@ -363,7 +364,7 @@ final class LeadFields implements ResetInterface
     /**
      * @param array<mixed> $raw
      *
-     * @return list<array{value: string, label: array{uk: string, ru: string}}>
+     * @return list<array{value: string, label: array<string, string>}>
      */
     private static function listOptions(string $key, array $raw): array
     {
@@ -391,16 +392,36 @@ final class LeadFields implements ResetInterface
         return $out;
     }
 
-    /** @return array{uk: string, ru: string} {uk, ru} з паку; ru порожнє = uk; рядок — однаковий для обох мов */
+    /**
+     * Підпис з паку за мовами: {uk, ru, en, es…}; рядок — однаковий для всіх мов. uk є завжди (порожнє — перший заданий
+     * підпис, далі $default): ним пишуться лист і CRM; ru порожнє = uk.
+     *
+     * @return array<string, string>
+     */
     private static function pair(mixed $v, string $default = ''): array
     {
         if (\is_scalar($v)) {
             $v = ['uk' => (string) $v];
         }
-        $v = \is_array($v) ? $v : [];
-        $uk = trim((string) ($v['uk'] ?? '')) ?: $default;
-        $ru = trim((string) ($v['ru'] ?? '')) ?: $uk;
+        $out = [];
+        foreach (\is_array($v) ? $v : [] as $lang => $text) {
+            if (\is_string($lang) && preg_match('/^[a-z]{2}$/', $lang) === 1 && \is_scalar($text) && trim((string) $text) !== '') {
+                $out[$lang] = trim((string) $text);
+            }
+        }
+        $out['uk'] ??= $out !== [] ? (string) reset($out) : $default;
+        $out['ru'] ??= $out['uk'];
 
-        return ['uk' => $uk, 'ru' => $ru];
+        return $out;
+    }
+
+    /**
+     * Підпис мовою сторінки, без нього — українською.
+     *
+     * @param array<string, string> $pair
+     */
+    private static function pick(array $pair, string $lang): string
+    {
+        return ($pair[$lang] ?? '') !== '' ? $pair[$lang] : ($pair['uk'] ?? '');
     }
 }

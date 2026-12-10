@@ -31,10 +31,10 @@ final class LeadRateLimit
     private ?RateLimiterFactory $leads = null;
     private ?RateLimiterFactory $spam = null;
 
-    /** @param array<string, mixed> $config app.lead_spam */
+    /** @param bool|array<string, mixed> $config app.lead_spam (вимкнено — дефолт ip_per_hour: 5, як до захисту) */
     public function __construct(
         #[Autowire(param: 'app.lead_spam')]
-        array $config,
+        bool|array $config,
         #[Autowire(service: 'cache.rate_limiter')]
         private readonly CacheItemPoolInterface $pool,
         #[Autowire(env: 'LEAD_RATE_LIMIT_ALLOWLIST')]

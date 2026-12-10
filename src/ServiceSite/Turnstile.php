@@ -30,15 +30,17 @@ final class Turnstile
     private readonly string $siteKey;
     private readonly string $secretEnv;
 
-    /** @param array<string, mixed> $config app.lead_spam */
+    /** @param bool|array<string, mixed> $config app.lead_spam */
     public function __construct(
         #[Autowire(param: 'app.lead_spam')]
-        array $config,
+        bool|array $config,
         private readonly HttpClientInterface $http,
         private readonly LoggerInterface $logger,
     ) {
-        $c = LeadSpamGuard::normalize($config)['turnstile'];
-        $this->siteKey = $c['site_key'];
+        $n = LeadSpamGuard::normalize($config);
+        $c = $n['turnstile'];
+        // захист форм вимкнено — Turnstile теж, навіть із ключами
+        $this->siteKey = $n['enabled'] ? $c['site_key'] : '';
         $this->secretEnv = $c['secret_env'];
     }
 

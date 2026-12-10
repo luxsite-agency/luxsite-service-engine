@@ -23,11 +23,16 @@ final class LeadFormsMigrationTest extends KernelTestCase
 
     public function testVersionsAfterMainAndSkippedWhenColumnsExist(): void
     {
+        // класи міграцій composer не автозавантажує (Doctrine читає теку) — перевіряємо файли
+        $dir = \dirname(__DIR__, 2) . '/migrations/';
+        $all = array_map(static fn (string $f): string => basename($f, '.php'), glob($dir . 'Version*.php') ?: []);
+        sort($all);
         foreach (self::VERSIONS as $v) {
-            self::assertTrue(class_exists($v), $v);
+            self::assertFileExists($dir . substr($v, \strlen('DoctrineMigrations\\')) . '.php');
         }
-        self::assertFalse(class_exists('DoctrineMigrations\Version20261020120000'), 'старі дати — до наявних у main міграцій');
-        self::assertFalse(class_exists('DoctrineMigrations\Version20261108100000'));
+        self::assertSame(['Version20261210100000', 'Version20261210100100'], \array_slice($all, -2), 'версії форм заявки — останні, після наявних у main');
+        self::assertNotContains('Version20261020120000', $all, 'старі дати зі stage/lead-calc — до наявних у main міграцій');
+        self::assertNotContains('Version20261108100000', $all);
 
         self::bootKernel();
         $db = static::getContainer()->get(Connection::class);
@@ -43,6 +48,18 @@ final class LeadFormsMigrationTest extends KernelTestCase
         self::assertSame(2, (int) $db->fetchOne('SELECT COUNT(*) FROM doctrine_migration_versions WHERE version IN (?, ?)', self::VERSIONS));
         foreach (['details', 'consent_at', 'spam_reason'] as $c) {
             self::assertContains($c, $columns());
+        }
+
+        // старі версії зі stage/lead-calc лишаються в журналі сайту: doctor (migrations:up-to-date) через них не падає
+        $old = ['DoctrineMigrations\Version20261020120000', 'DoctrineMigrations\Version20261108100000'];
+        try {
+            foreach ($old as $v) {
+                $db->insert('doctrine_migration_versions', ['version' => $v, 'executed_at' => '2026-11-08 10:00:00', 'execution_time' => 1]);
+            }
+            $upToDate = new CommandTester((new Application(self::$kernel))->find('doctrine:migrations:up-to-date'));
+            self::assertSame(0, $upToDate->execute([]), $upToDate->getDisplay());
+        } finally {
+            $db->executeStatement('DELETE FROM doctrine_migration_versions WHERE version IN (?, ?)', $old);
         }
     }
 }

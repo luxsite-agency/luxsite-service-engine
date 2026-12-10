@@ -12,6 +12,7 @@ use App\ServiceSite\LeadConsent;
 use App\ServiceSite\LeadDispatcher;
 use App\ServiceSite\LeadExtraFields;
 use App\ServiceSite\LeadFields;
+use App\ServiceSite\LeadSpamGuard;
 use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
@@ -58,6 +59,7 @@ class ServiceLeadCrudController extends AbstractCrudController
         private readonly LeadExtraFields $extraFields,
         private readonly LeadFields $leadFields,
         private readonly LeadConsent $leadConsent,
+        private readonly LeadSpamGuard $spamGuard,
     ) {
     }
 
@@ -95,10 +97,13 @@ class ServiceLeadCrudController extends AbstractCrudController
 
     public function configureFilters(Filters $filters): Filters
     {
-        return $filters
-            ->add(EntityFilter::new('city', 'Місто'))
-            ->add(NullFilter::new('spamReason', 'Спам')->setChoiceLabels('Ні — звичайні заявки', 'Так — лише спам'))
-            ->add(BooleanFilter::new('processed', 'Оброблено'));
+        $filters->add(EntityFilter::new('city', 'Місто'));
+        // спам-записи бувають лише з увімкненим захистом форм (app.lead_spam); без нього — список як був
+        if ($this->spamGuard->enabled()) {
+            $filters->add(NullFilter::new('spamReason', 'Спам')->setChoiceLabels('Ні — звичайні заявки', 'Так — лише спам'));
+        }
+
+        return $filters->add(BooleanFilter::new('processed', 'Оброблено'));
     }
 
     /**
@@ -171,12 +176,14 @@ class ServiceLeadCrudController extends AbstractCrudController
             );
         yield TextField::new('service', 'Послуга')
             ->setHelp('Послуга з кнопки «Замовити», з якої надіслали форму (поле service). Порожньо — форма без послуги.');
-        yield TextField::new('spamReason', 'Спам')->setTemplatePath('admin/lead/field/spam.html.twig')->setFormTypeOption('disabled', true)
-            ->setHelp(
-                'Захист форм визнав заявку спамом: причина — honeypot, too-fast (швидше за 3 с), time-token (підроблена мітка), '
-                . 'junk/url (SQL, теги, посилання), latin-only (без кирилиці), phone (короткий номер чи чужа країна), turnstile. '
-                . 'Лист і CRM не надсилались, конверсія не рахувалась. Хибне спрацювання — дія «Не спам»: відправить як звичайну.'
-            );
+        if ($this->spamGuard->enabled()) {
+            yield TextField::new('spamReason', 'Спам')->setTemplatePath('admin/lead/field/spam.html.twig')->setFormTypeOption('disabled', true)
+                ->setHelp(
+                    'Захист форм визнав заявку спамом: причина — honeypot, too-fast (швидше за 3 с), time-token (підроблена мітка), '
+                    . 'junk/url (SQL, теги, посилання), latin-only (без кирилиці), phone (короткий номер чи чужа країна), turnstile. '
+                    . 'Лист і CRM не надсилались, конверсія не рахувалась. Хибне спрацювання — дія «Не спам»: відправить як звичайну.'
+                );
+        }
         yield TextField::new('context', 'Звідки')->hideOnIndex()
             ->setHelp('Яка саме форма чи блок сторінки (поле context): шапка, картка ціни, доставка…');
         yield TextareaField::new('extraText', 'Поля форми')->onlyOnDetail()

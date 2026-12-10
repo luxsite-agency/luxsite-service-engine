@@ -13,7 +13,8 @@ use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Відсів ботів і сканерів у формах заявок (доповнює CSRF і LeadRateLimit). Правила — параметр паку `app.lead_spam`
- * (дефолти в DEFAULTS і config/services.yaml, docs/site-pack.md «Форми заявок: захист від ботів»).
+ * (дефолти в DEFAULTS і config/services.yaml, docs/site-pack.md «Форми заявок: захист від ботів»). Типово вимкнено
+ * (`false`): enabled() — ні, контролери поводяться як до захисту, мітки часу у формах нема; `true` чи мапа — увімкнено.
  *
  * Сканери беруть форму разом із CSRF-токеном і шлють її за долю секунди, підставляючи в поля SQL-проби, теги, довгі
  * ряди цифр; спамери — латинський текст із посиланнями. Перевірки за порядком:
@@ -57,13 +58,13 @@ final class LeadSpamGuard
     /** Посилання: адреса зі схемою чи www. (цілком, щоб домен не рахувався вдруге) або голий домен поширеної зони. */
     private const URL = '~(?:https?://|www\.)\S+|\b[a-z0-9-]+\.(?:com|net|org|info|biz|xyz|top|site|online|shop|store|club|io|me|su|ru|ua|pro|link|live|vip|buzz|icu|cc|tk|ml|ga|cf|gq)\b~i';
 
-    /** @var array{min_seconds: int, max_age_hours: int, max_urls: int, latin_only: bool, phone_min_digits: int, phone_country_codes: list<string>, ip_per_hour: int, dedup_seconds: int, turnstile: array{site_key: string, secret_env: string}} */
+    /** @var array{enabled: bool, min_seconds: int, max_age_hours: int, max_urls: int, latin_only: bool, phone_min_digits: int, phone_country_codes: list<string>, ip_per_hour: int, dedup_seconds: int, turnstile: array{site_key: string, secret_env: string}} */
     private array $config;
 
-    /** @param array<string, mixed> $config app.lead_spam */
+    /** @param bool|array<string, mixed> $config app.lead_spam: false (типово) — вимкнено, true — дефолти, мапа — змінені ключі */
     public function __construct(
         #[Autowire(param: 'app.lead_spam')]
-        array $config,
+        bool|array $config,
         #[Autowire('%kernel.secret%')]
         private readonly string $secret,
         private readonly LoggerInterface $logger,
@@ -73,13 +74,15 @@ final class LeadSpamGuard
     }
 
     /**
-     * @param array<string, mixed> $config
+     * @param bool|array<string, mixed> $config
      *
-     * @return array{min_seconds: int, max_age_hours: int, max_urls: int, latin_only: bool, phone_min_digits: int, phone_country_codes: list<string>, ip_per_hour: int, dedup_seconds: int, turnstile: array{site_key: string, secret_env: string}}
+     * @return array{enabled: bool, min_seconds: int, max_age_hours: int, max_urls: int, latin_only: bool, phone_min_digits: int, phone_country_codes: list<string>, ip_per_hour: int, dedup_seconds: int, turnstile: array{site_key: string, secret_env: string}}
      */
-    public static function normalize(array $config): array
+    public static function normalize(bool|array $config): array
     {
-        $c = $config + self::DEFAULTS;
+        // false — вимкнено, true — дефолти; мапа без enabled — увімкнено (пак задав правила, отже хоче захист)
+        $enabled = \is_bool($config) ? $config : (bool) ($config['enabled'] ?? true);
+        $c = (\is_array($config) ? $config : []) + self::DEFAULTS;
         $codes = [];
         foreach ((array) $c['phone_country_codes'] as $code) {
             $code = preg_replace('/\D/', '', (string) $code) ?? '';
@@ -90,6 +93,7 @@ final class LeadSpamGuard
         $turnstile = (\is_array($c['turnstile']) ? $c['turnstile'] : []) + self::DEFAULTS['turnstile'];
 
         return [
+            'enabled' => $enabled,
             'min_seconds' => max(0, (int) $c['min_seconds']),
             'max_age_hours' => max(0, (int) $c['max_age_hours']),
             'max_urls' => max(0, (int) $c['max_urls']),
@@ -102,7 +106,13 @@ final class LeadSpamGuard
         ];
     }
 
-    /** Вікно дубля phone + місто, с (app.lead_spam.dedup_seconds). */
+    /** Захист увімкнено паком (app.lead_spam: true чи мапа); ні — форми й заявки як до нього. */
+    public function enabled(): bool
+    {
+        return $this->config['enabled'];
+    }
+
+    /** Вікно дубля phone + місто, с (app.lead_spam.dedup_seconds; вимкнено — дефолт 600, як до захисту). */
     public function dedupSeconds(): int
     {
         return $this->config['dedup_seconds'];
@@ -126,9 +136,12 @@ final class LeadSpamGuard
         return false;
     }
 
-    /** Значення для прихованого поля `_ft`: час показу форми + підпис. */
+    /** Значення для прихованого поля `_ft`: час показу форми + підпис; захист вимкнено — порожньо (поля у формі нема). */
     public function formToken(?int $now = null): string
     {
+        if (!$this->config['enabled']) {
+            return '';
+        }
         $t = (string) ($now ?? time());
 
         return $t . '.' . $this->sign($t);

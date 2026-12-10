@@ -26,7 +26,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final class LeadConsent
 {
     private readonly bool $enabled;
-    /** @var array<string, array{uk: string, ru: string}> */
+    /** @var array<string, array<string, string>> ключ → мова → текст з паку */
     private readonly array $texts;
 
     /** @param array<string, mixed> $config app.lead_consent */
@@ -39,8 +39,17 @@ final class LeadConsent
         foreach (['text', 'policy_text', 'policy_url'] as $k) {
             $v = $config[$k] ?? [];
             $v = \is_scalar($v) ? ['uk' => (string) $v] : (\is_array($v) ? $v : []);
-            $uk = trim((string) ($v['uk'] ?? ''));
-            $texts[$k] = ['uk' => $uk, 'ru' => trim((string) ($v['ru'] ?? '')) ?: $uk];
+            $byLang = [];
+            foreach ($v as $lang => $text) {
+                if (\is_string($lang) && \is_scalar($text) && trim((string) $text) !== '') {
+                    $byLang[$lang] = trim((string) $text);
+                }
+            }
+            // ru порожнє = uk; інші мови без тексту паку — переклад рушія мовою сторінки, не українська
+            if (isset($byLang['uk'])) {
+                $byLang['ru'] ??= $byLang['uk'];
+            }
+            $texts[$k] = $byLang;
         }
         $this->texts = $texts;
     }
@@ -60,12 +69,10 @@ final class LeadConsent
         if (!$this->enabled) {
             return null;
         }
-        $lang = $locale === 'ru' ? 'ru' : 'uk';
-
         return [
-            'text' => $this->texts['text'][$lang],
-            'policy_text' => $this->texts['policy_text'][$lang],
-            'policy_url' => $this->texts['policy_url'][$lang],
+            'text' => $this->texts['text'][$locale] ?? '',
+            'policy_text' => $this->texts['policy_text'][$locale] ?? '',
+            'policy_url' => $this->texts['policy_url'][$locale] ?? '',
         ];
     }
 

@@ -82,9 +82,14 @@ final class LeadController extends AbstractController
             return $this->redirect($back);
         }
 
-        // honeypot, мітка часу показу форми, сміття в полях (SQL-проби сканерів), телефон, Turnstile - див. LeadSpamGuard.
-        // Запис зберігається зі spam_reason (без пошти й CRM), людина бачить подяку без події конверсії
-        if (null !== $reason = $this->spamGuard->blockReason($request, $locale)) {
+        if (!$this->spamGuard->enabled()) {
+            // app.lead_spam вимкнено (типово) — як до захисту: пастка website мовчки веде назад на форму, без запису
+            if ((string) $request->request->get('website', '') !== '') {
+                return $this->redirect($back);
+            }
+        } elseif (null !== $reason = $this->spamGuard->blockReason($request, $locale)) {
+            // honeypot, мітка часу показу форми, сміття в полях (SQL-проби сканерів), телефон, Turnstile - див. LeadSpamGuard.
+            // Запис зберігається зі spam_reason (без пошти й CRM), людина бачить подяку без події конверсії
             $this->spam->record($request, $city, $reason, 'lead', $back, $locale);
 
             return $this->spamResponse($reason, $back, $locale);
@@ -97,8 +102,9 @@ final class LeadController extends AbstractController
         $service = self::line($request->request->get('service', ''));
         $context = self::line($request->request->get('context', ''));
 
-        // мінімум цифр у номері перевіряє LeadSpamGuard (app.lead_spam.phone_min_digits)
-        if (\strlen(preg_replace('/\D/', '', $phone) ?? '') > 15 || mb_strlen($name) > 128 || mb_strlen($message) > 3000) {
+        // мінімум цифр у номері з увімкненим захистом перевіряє LeadSpamGuard (app.lead_spam.phone_min_digits), без нього — тут
+        $digits = \strlen(preg_replace('/\D/', '', $phone) ?? '');
+        if ($digits > 15 || (!$this->spamGuard->enabled() && $digits < 9) || mb_strlen($name) > 128 || mb_strlen($message) > 3000) {
             $this->addFlash('lead_error', \in_array($locale, \App\ServiceSite\SiteLocales::OWN_CONTENT, true) ? 'Please check your phone number.' : 'Перевірте номер телефону.');
 
             return $this->redirect($back);
@@ -123,9 +129,9 @@ final class LeadController extends AbstractController
 
         // згода на обробку персональних даних (app.lead_consent паку); вимкнено — нічого не змінюється
         if (!$this->consent->accepted($request->request->get('consent'))) {
-            $this->addFlash('lead_error', $locale === 'ru'
+            $this->addFlash('lead_error', \in_array($locale, \App\ServiceSite\SiteLocales::OWN_CONTENT, true) ? 'Please confirm your consent to the processing of personal data.' : ($locale === 'ru'
                 ? 'Подтвердите согласие на обработку персональных данных.'
-                : 'Підтвердьте згоду на обробку персональних даних.');
+                : 'Підтвердьте згоду на обробку персональних даних.'));
 
             return $this->redirect($back);
         }
@@ -137,7 +143,7 @@ final class LeadController extends AbstractController
         if ($this->fields->enabled() && $request->request->has('details')) {
             [$details, $bad] = $this->fields->validate($request->request->all()['details'] ?? [], $city);
             if ($bad !== []) {
-                $this->addFlash('lead_error', $locale === 'ru' ? 'Заполните обязательные поля формы.' : "Заповніть обов'язкові поля форми.");
+                $this->addFlash('lead_error', \in_array($locale, \App\ServiceSite\SiteLocales::OWN_CONTENT, true) ? 'Please fill in the required fields.' : ($locale === 'ru' ? 'Заполните обязательные поля формы.' : "Заповніть обов'язкові поля форми."));
 
                 return $this->redirect($back);
             }
@@ -215,7 +221,9 @@ final class LeadController extends AbstractController
     private function spamResponse(string $reason, string $back, string $locale): Response
     {
         if (LeadSpamGuard::isRetryReason($reason)) {
-            $this->addFlash('lead_error', str_starts_with($reason, 'phone') ? 'Перевірте номер телефону.' : 'Не вдалося надіслати, спробуйте ще раз.');
+            $this->addFlash('lead_error', \in_array($locale, \App\ServiceSite\SiteLocales::OWN_CONTENT, true)
+                    ? (str_starts_with($reason, 'phone') ? 'Please check your phone number.' : 'Could not send the form. Please try again.')
+                    : (str_starts_with($reason, 'phone') ? 'Перевірте номер телефону.' : 'Не вдалося надіслати, спробуйте ще раз.'));
 
             return $this->redirect($back);
         }

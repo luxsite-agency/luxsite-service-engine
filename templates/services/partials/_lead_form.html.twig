@@ -23,7 +23,8 @@
     {% endfor %}
     <form method="post" action="{{ path('sv_lead') }}"{% if _lf.enabled %} enctype="multipart/form-data"{% endif %} data-lead-form data-lead-type="{{ lead_type }}" style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:flex-start">
         <input type="hidden" name="_token" value="{{ csrf_token('sv_lead') }}">
-        <input type="hidden" name="_ft" value="{{ lead_form_ts() }}">
+        {%- set _ft = lead_form_ts() %}{% if _ft %}
+        <input type="hidden" name="_ft" value="{{ _ft }}">{% endif %}
         <input type="hidden" name="lead_type" value="{{ lead_type }}">
         {% if lead_service|default('') %}<input type="hidden" name="service" value="{{ lead_service }}">{% endif %}
         {% if lead_context|default('') %}<input type="hidden" name="context" value="{{ lead_context }}">{% endif %}
