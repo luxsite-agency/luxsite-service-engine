@@ -16,7 +16,7 @@ use Doctrine\Migrations\AbstractMigration;
  *
  * На інтеграційній гілці stage/lead-calc ця міграція була Version20261108100000: колонка є — крок нічого не робить.
  */
-final class Version20261210200100 extends AbstractMigration
+final class Version20261211150100 extends AbstractMigration
 {
     public function getDescription(): string
     {

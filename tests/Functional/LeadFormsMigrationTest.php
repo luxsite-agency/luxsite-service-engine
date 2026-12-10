@@ -19,7 +19,7 @@ use Symfony\Component\Console\Tester\CommandTester;
  */
 final class LeadFormsMigrationTest extends KernelTestCase
 {
-    private const array VERSIONS = ['DoctrineMigrations\Version20261210200000', 'DoctrineMigrations\Version20261210200100'];
+    private const array VERSIONS = ['DoctrineMigrations\Version20261211150000', 'DoctrineMigrations\Version20261211150100'];
 
     public function testVersionsAfterMainAndSkippedWhenColumnsExist(): void
     {
@@ -30,7 +30,7 @@ final class LeadFormsMigrationTest extends KernelTestCase
         foreach (self::VERSIONS as $v) {
             self::assertFileExists($dir . substr($v, \strlen('DoctrineMigrations\\')) . '.php');
         }
-        self::assertSame(['Version20261210200000', 'Version20261210200100'], \array_slice($all, -2), 'версії форм заявки — останні, після наявних у main');
+        self::assertSame(['Version20261211150000', 'Version20261211150100'], \array_slice($all, -2), 'версії форм заявки — останні, після наявних у main');
         self::assertNotContains('Version20261020120000', $all, 'старі дати зі stage/lead-calc — до наявних у main міграцій');
         self::assertNotContains('Version20261108100000', $all);
 

@@ -13,7 +13,7 @@
   без кроку площі, з полями заявки. Калькулятор тепер приймає й `app.lead.extra_fields`; той самий ключ в `app.lead_fields` і `app.lead.extra_fields` —
   помилка validate і контейнера. Приймач `/__lead` (`app.site_receiver`) згоди не вимагає (з `app.lead_consent`
   `consent=1/on` → `consent_at`), з `app.lead_spam` застосовує лише правила вмісту (спам — зі `spam_reason`, без Telegram і
-  листа); `/__visit` не змінився. Міграції `Version20261210200000` (`details`, `consent_at`) і `Version20261210200100`
+  листа); `/__visit` не змінився. Міграції `Version20261211150000` (`details`, `consent_at`) і `Version20261211150100`
   (`spam_reason`), адитивні; на БД із колонками зі `stage/lead-calc` нічого не роблять. Дія: нема для сайтів без цих
   параметрів. Опис — `docs/site-pack.md`, «Поля форми заявки й згода», «Форми заявок: захист від ботів», «Калькулятор»,
   «Приймач форм і візитів».
