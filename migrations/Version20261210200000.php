@@ -17,7 +17,7 @@ use Doctrine\Migrations\AbstractMigration;
  * На інтеграційній гілці stage/lead-calc ця міграція була Version20261020120000 (дата раніша за міграції main). Сайт, що
  * жив на ній, колонки вже має — тоді крок нічого не робить і записується виконаним.
  */
-final class Version20261210100000 extends AbstractMigration
+final class Version20261210200000 extends AbstractMigration
 {
     public function getDescription(): string
     {

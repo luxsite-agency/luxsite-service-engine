@@ -11,8 +11,8 @@
   `app.lead_spam` — правила `LeadSpamGuard` (мітка часу `_ft`, сміття в полях, посилання, латиниця, телефон, Turnstile),
   спам зберігається зі `spam_reason`, дія «Не спам» в адмінці. `app.calculator.area` — калькулятор за площею без ціни,
   без кроку площі, з полями заявки. Калькулятор тепер приймає й `app.lead.extra_fields`; той самий ключ в `app.lead_fields` і `app.lead.extra_fields` —
-  помилка validate і контейнера. Приймач `/__lead`, `/__visit` (`app.site_receiver`) згоди й правил `app.lead_spam` не застосовує. Міграції `Version20261210100000`
-  (`details`, `consent_at`) і `Version20261210100100` (`spam_reason`), адитивні; на БД із колонками зі `stage/lead-calc`
+  помилка validate і контейнера. Приймач `/__lead`, `/__visit` (`app.site_receiver`) згоди й правил `app.lead_spam` не застосовує. Міграції `Version20261210200000`
+  (`details`, `consent_at`) і `Version20261210200100` (`spam_reason`), адитивні; на БД із колонками зі `stage/lead-calc`
   нічого не роблять. Дія: нема для сайтів без цих параметрів. **Сайт зі `stage/lead-calc`** при переході на main має задати
   `app.lead_spam` явно (`true` чи мапою): на stage захист діяв без параметра, у main без нього вимкнено. Опис —
   `docs/site-pack.md`, «Поля форми заявки й згода», «Форми заявок: захист від ботів», «Калькулятор».
