@@ -13,7 +13,8 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 /**
  * Файли додаткових полів image / file / gallery (app.custom_fields): у extra лежить лише шлях `/media/service_extra/<ім'я>`
  * (або будь-який інший шлях/URL, вписаний вручну); сам файл — у public/media/service_extra, ім'я унікальне.
- * Видаляється лише файл із цієї теки: чужі шляхи й URL не чіпаємо.
+ * Форма файлів не видаляє (помилка валідації не має губити файл): сироти — app:extra-media:prune. remove() видаляє лише
+ * файл із цієї теки, чужі шляхи й URL не чіпаємо.
  */
 final class ExtraMediaStorage
 {
@@ -62,6 +63,21 @@ final class ExtraMediaStorage
         if (is_file($full)) {
             @unlink($full);
         }
+    }
+
+    /** Імена файлів у теці, старші за $minAge секунд. @return list<string> */
+    public function files(int $minAge): array
+    {
+        $out = [];
+        if (is_dir($this->dir())) {
+            foreach (new \DirectoryIterator($this->dir()) as $e) {
+                if ($e->isFile() && $e->getMTime() <= time() - $minAge) {
+                    $out[] = $e->getFilename();
+                }
+            }
+        }
+
+        return $out;
     }
 
     private function dir(): string

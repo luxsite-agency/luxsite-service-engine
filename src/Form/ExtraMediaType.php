@@ -20,8 +20,8 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
  * Файл чи зображення додаткового поля: значення — рядок (шлях `/media/service_extra/…` або URL). У формі: поточний шлях
- * (можна вписати свій), завантаження нового файлу, «Видалити». Новий файл заміняє шлях, старий файл із теки
- * додаткових полів видаляється.
+ * (можна вписати свій), завантаження нового файлу, «Видалити». Новий файл заміняє шлях; старий файл форма
+ * не видаляє (помилка валідації не має його губити), сироти — app:extra-media:prune.
  */
 final class ExtraMediaType extends AbstractType
 {
@@ -44,8 +44,6 @@ final class ExtraMediaType extends AbstractType
                 $data = \is_array($data) ? $data : [];
                 $old = isset($data['path']) && \is_string($data['path']) && trim($data['path']) !== '' ? trim($data['path']) : null;
                 if (!empty($data['remove'])) {
-                    $storage->remove($old);
-
                     return null;
                 }
                 $file = $data['file'] ?? null;
@@ -55,8 +53,6 @@ final class ExtraMediaType extends AbstractType
                     } catch (\InvalidArgumentException $e) {
                         throw new TransformationFailedException($e->getMessage(), 0, $e, $e->getMessage());
                     }
-                    $storage->remove($old);
-
                     return $new;
                 }
 

@@ -16,7 +16,6 @@ use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
-use Symfony\Component\Form\Extension\Core\Type\UrlType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
@@ -52,7 +51,8 @@ final class ExtraNodeType extends AbstractType
                 $builder->add('data', ChoiceType::class, $common + ['choices' => $choices, 'placeholder' => '—']);
                 break;
             case 'url':
-                $builder->add('data', UrlType::class, $common + ['default_protocol' => null, 'attr' => ['placeholder' => '/шлях або https://…']]);
+                // не UrlType: його <input type="url"> браузер приймає лише з протоколом, а тут і /шлях
+                $builder->add('data', TextType::class, $common + ['attr' => ['inputmode' => 'url', 'placeholder' => '/шлях або https://…']]);
                 break;
             case 'number':
                 $builder->add('data', TextType::class, $common + ['attr' => ['inputmode' => 'decimal']]);

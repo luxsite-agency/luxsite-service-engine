@@ -115,7 +115,7 @@ final class ExtraFieldsNestedFormTest extends TypeTestCase
         self::assertSame(['uk' => '<p>Привіт</p>'], $data['lead']);
     }
 
-    public function testUploadStoresFileAndRemoveDeletesIt(): void
+    public function testUploadStoresFileAndRemoveKeepsItForPrune(): void
     {
         $src = $this->root . '/src.png';
         file_put_contents($src, 'png-bytes');
@@ -131,7 +131,7 @@ final class ExtraFieldsNestedFormTest extends TypeTestCase
         $form2 = $this->factory->create(ExtraFieldsType::class, ['cover' => ['data' => $path]], ['record_type' => 'page']);
         $form2->submit(['cover' => ['data' => ['path' => $path, 'file' => null, 'remove' => true]]]);
         self::assertNull($form2->getData());
-        self::assertFileDoesNotExist($this->root . '/public' . $path);
+        self::assertFileExists($this->root . '/public' . $path, 'форма файлів не видаляє: сироти — app:extra-media:prune');
     }
 
     public function testUploadRejectsDangerousExtension(): void
