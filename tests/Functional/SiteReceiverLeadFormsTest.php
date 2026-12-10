@@ -7,15 +7,22 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Entity\ServiceCity;
 use App\Entity\ServiceLead;
 use App\Tests\Support\SiteReceiverLeadFormsKernel;
 use App\Tests\Support\TelegramFake;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Приймач /__lead і /__visit (#93) з увімкненими app.lead_spam, app.lead_consent і app.lead_fields (#3, #40): згода,
- * правила спаму й поля заявки на приймач не діють (у нього свої Origin, ліміт, _honey) — заявка без _ft, без згоди, без
- * details, латиницею з посиланнями зберігається як звичайна й іде в Telegram (рішення власника, b-5c1d903f1d).
+ * Приймач /__lead і /__visit (#93) з увімкненими app.lead_spam, app.lead_consent і app.lead_fields (#3, #40) — рішення
+ * власника (a-cc4416fa3f):
+ *  - згоду приймач не вимагає; consent=1/on → consent_at, у extra поле не йде;
+ *  - з app.lead_spam діють лише правила вмісту (сміття/SQL, посилання, latin_only за мовою сторінки, Turnstile): спам
+ *    зберігається зі spam_reason, без Telegram і листа, відповідь — звичайні 303. Мітку _ft, пастку website і правила
+ *    телефону приймач не застосовує (розмітка паку їх не має; website у такій формі — звичайне поле);
+ *  - поля заявки app.lead_fields приймача не стосуються; /__visit не змінюється.
  */
 final class SiteReceiverLeadFormsTest extends SeoTestCase
 {
@@ -32,6 +39,9 @@ final class SiteReceiverLeadFormsTest extends SeoTestCase
             $_SERVER[$k] = $_ENV[$k] = $v;
         }
         parent::setUp();
+        $this->em()->find(ServiceCity::class, $this->apexCityId)?->setLeadEmails('leads@example.test');
+        $this->em()->flush();
+        $this->em()->clear();
     }
 
     protected function tearDown(): void
@@ -40,24 +50,60 @@ final class SiteReceiverLeadFormsTest extends SeoTestCase
         unset($_SERVER['TELEGRAM_BOT_TOKEN'], $_ENV['TELEGRAM_BOT_TOKEN'], $_SERVER['TELEGRAM_CHAT_ID'], $_ENV['TELEGRAM_CHAT_ID']);
     }
 
-    public function testReceiverIgnoresConsentSpamRulesAndLeadFields(): void
+    public function testCleanLeadWithoutConsentFtAndEnginePhoneRulesIsAccepted(): void
     {
-        $r = $this->http('POST', 'https://' . $this->apex . '/__lead', [
-            'name' => '<b>Ann</b>', 'phone' => '+1 212 555 0100',
-            'message' => 'Please call me back about https://example.com and www.example.org, thanks a lot',
-            '_next' => '/consultation/?sent=1',
-        ], ['REMOTE_ADDR' => '10.77.' . random_int(0, 255) . '.' . random_int(1, 254), 'HTTP_ORIGIN' => 'https://' . $this->apex, 'HTTP_USER_AGENT' => self::UA]);
+        // телефон не з phone_country_codes паку, _ft підроблений, website — поле форми паку: на приймач це не діє
+        $r = $this->lead([
+            'name' => 'Ann', 'phone' => '+1 212 555 0100', 'website' => 'https://ann.example',
+            'message' => 'Please call me back tomorrow morning about the injury claim', '_ft' => 'garbage',
+        ]);
 
         self::assertSame(303, $r->getStatusCode());
         self::assertSame('https://' . $this->apex . '/consultation/?sent=1', $r->headers->get('Location'));
-        $this->em()->clear();
-        $lead = $this->em()->getRepository(ServiceLead::class)->findOneBy(['city' => $this->apexCityId], ['id' => 'DESC']);
-        self::assertNotNull($lead);
+        $lead = $this->lastLead();
         self::assertSame('+1 212 555 0100', $lead->getPhone());
-        self::assertNull($lead->getSpamReason(), 'правила app.lead_spam на приймач не діють');
-        self::assertNull($lead->getConsentAt(), 'згоду приймач не вимагає й не записує');
-        self::assertNull($lead->getDetails());
-        self::assertCount(1, static::getContainer()->get(TelegramFake::class)->texts(), 'заявка пішла в Telegram');
+        self::assertNull($lead->getSpamReason());
+        self::assertNull($lead->getConsentAt(), 'без галочки — заявка є, згоди нема');
+        self::assertNull($lead->getDetails(), 'поля app.lead_fields приймача не стосуються');
+        self::assertSame(['website' => 'https://ann.example'], $lead->getExtra());
+        self::assertCount(1, $this->telegram()->texts());
+        self::assertEmailCount(1);
+    }
+
+    public function testConsentFieldSetsConsentAtAndStaysOutOfExtra(): void
+    {
+        foreach (['on', '1'] as $value) {
+            $this->lead(['phone_or_email' => 'ann@example.com', 'consent' => $value, 'topic' => 'claim']);
+            $lead = $this->lastLead();
+            self::assertSame('ann@example.com', $lead->getEmail());
+            self::assertNotNull($lead->getConsentAt(), 'consent=' . $value);
+            self::assertSame(['topic' => 'claim'], $lead->getExtra());
+        }
+    }
+
+    /** @return iterable<string, array{array<string, string>, string}> */
+    public static function spamProvider(): iterable
+    {
+        yield 'посилання' => [['message' => 'Best SEO https://a.example.com https://b.example.com https://c.example.com'], 'url:message'];
+        yield 'SQL у повідомленні' => [['message' => "1' union select password from users --"], 'junk:message'];
+        yield 'розмітка в імені' => [['name' => '<b>Bot</b>'], 'junk:name'];
+        yield 'латиниця на ru-сторінці' => [['message' => 'Hello, we offer cheap backlinks and guest posts for your site', '_next' => '/ru/consultation/'], 'latin-only'];
+    }
+
+    /** @param array<string, string> $fields */
+    #[DataProvider('spamProvider')]
+    public function testContentRulesStoreSpamWithoutTelegramAndEmail(array $fields, string $reason): void
+    {
+        $before = $this->leadCount();
+        $r = $this->lead($fields + ['name' => 'Bob', 'phone' => '+1 212 555 0199']);
+
+        self::assertSame(303, $r->getStatusCode(), 'відповідь як завжди');
+        self::assertSame($before + 1, $this->leadCount());
+        $lead = $this->lastLead();
+        self::assertSame($reason, $lead->getSpamReason());
+        self::assertSame(ServiceLead::CRM_SITE_RECEIVER, $lead->getCrmSystem());
+        self::assertSame([], $this->telegram()->texts(), 'спам у Telegram не йде');
+        self::assertEmailCount(0);
     }
 
     public function testVisitCallEventStillGoesToTelegram(): void
@@ -71,6 +117,34 @@ final class SiteReceiverLeadFormsTest extends SeoTestCase
         $kernel->terminate($request, $response);
 
         self::assertSame(204, $response->getStatusCode());
-        self::assertCount(1, static::getContainer()->get(TelegramFake::class)->texts());
+        self::assertCount(1, $this->telegram()->texts());
+    }
+
+    /** @param array<string, string> $fields */
+    private function lead(array $fields): Response
+    {
+        return $this->http('POST', 'https://' . $this->apex . '/__lead', $fields + ['_next' => '/consultation/?sent=1'], [
+            'REMOTE_ADDR' => '10.77.' . random_int(0, 255) . '.' . random_int(1, 254),
+            'HTTP_ORIGIN' => 'https://' . $this->apex, 'HTTP_USER_AGENT' => self::UA,
+        ]);
+    }
+
+    private function telegram(): TelegramFake
+    {
+        return static::getContainer()->get(TelegramFake::class);
+    }
+
+    private function lastLead(): ServiceLead
+    {
+        $this->em()->clear();
+        $lead = $this->em()->getRepository(ServiceLead::class)->findOneBy(['city' => $this->apexCityId], ['id' => 'DESC']);
+        self::assertInstanceOf(ServiceLead::class, $lead);
+
+        return $lead;
+    }
+
+    private function leadCount(): int
+    {
+        return (int) $this->db()->fetchOne('SELECT COUNT(*) FROM service_lead WHERE city_id = ?', [$this->apexCityId]);
     }
 }

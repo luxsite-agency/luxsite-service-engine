@@ -54,10 +54,12 @@ final class LeadFormsTest extends SeoTestCase
         self::assertStringNotContainsString('thank-you', (string) $r->headers->get('Location'));
         self::assertNull($this->lead('+380670001181'));
 
-        // обов'язкове поле порожнє — заявки нема
+        // обов'язкове поле порожнє — 302 назад на форму з повідомленням, заявки нема (не 422 — рішення власника)
         $r = $this->post('/lead', ['details' => ['route' => ''] + $fields['details']] + $fields + ['phone' => '+380670001182', 'consent' => '1']);
-        self::assertStringNotContainsString('thank-you', (string) $r->headers->get('Location'));
+        self::assertSame(302, $r->getStatusCode());
+        self::assertSame('/contacts/', $r->headers->get('Location'));
         self::assertNull($this->lead('+380670001182'));
+        self::assertStringContainsString("Заповніть обов'язкові поля форми", html_entity_decode((string) $this->http('GET', 'https://' . $this->apex . '/contacts/')->getContent(), \ENT_QUOTES));
 
         // повна форма: поля паку, довільне поле, згода
         $r = $this->post('/lead', $fields + ['phone' => '+380670001183', 'consent' => '1']);
