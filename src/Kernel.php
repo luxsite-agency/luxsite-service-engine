@@ -33,6 +33,17 @@ class Kernel extends BaseKernel
     private SiteExtensions|false|null $extensions = false;
 
     /**
+     * PSR-4 розширень паку реєструється вже тут: веб-сервер не викликає boot() — перший запит іде handle() → preBoot(),
+     * і список бандлів береться з кешу (…bundles.php) ще до будь-якого нашого коду. Без цього консоль працює, а кожен
+     * веб-запит падає «Class …Bundle not found».
+     */
+    public function __construct(string $environment, bool $debug)
+    {
+        parent::__construct($environment, $debug);
+        $this->extensions()?->registerAutoload();
+    }
+
+    /**
      * var/theme/templates — живі шаблони під токеном (ThemeService), перший шлях Twig; FilesystemLoader кидає виняток,
      * якщо теки нема, тож гарантуємо її (на сервері var/theme — симлінк на shared/theme, на стенді — mount).
      */
