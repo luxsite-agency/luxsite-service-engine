@@ -217,4 +217,22 @@ final class LeadFieldsTest extends TestCase
         self::assertSame('email', $this->clinic()->emailKey());
         self::assertSame('service', $this->clinic()->serviceKey());
     }
+
+    public function testOtherLocalesTakeTheirLabelsElseUkrainian(): void
+    {
+        $f = new LeadFields([
+            ['key' => 'weight', 'label' => ['uk' => 'Вага', 'ru' => 'Вес', 'en' => 'Weight'], 'type' => 'number', 'unit' => ['uk' => 'кг', 'en' => 'kg']],
+            ['key' => 'time', 'label' => ['uk' => 'Час', 'en' => 'Time'], 'type' => 'select', 'placeholder' => ['uk' => 'Оберіть', 'en' => 'Choose'],
+                'options' => [['value' => 'am', 'label' => ['uk' => 'Ранок', 'en' => 'Morning']]]],
+            ['key' => 'cargo', 'label' => ['en' => 'Cargo']],
+        ]);
+        $en = $f->forForm('en', null, [], self::today());
+        self::assertSame(['Weight, kg', 'Time', 'Cargo'], array_column($en, 'label_full'));
+        self::assertSame('Choose', $en[1]['placeholder']);
+        self::assertSame('Morning', $en[1]['options'][0]['label']);
+        $es = $f->forForm('es', null, [], self::today());
+        self::assertSame(['Вага, кг', 'Час', 'Cargo'], array_column($es, 'label_full'), 'мови без підпису в паку — українською');
+        self::assertSame('Ранок', $es[1]['options'][0]['label']);
+        self::assertSame("Час: Ранок\nCargo: 12", $f->summary(['time' => 'Ранок', 'cargo' => '12']), 'для менеджера — uk, а за його браком — підпис паку');
+    }
 }

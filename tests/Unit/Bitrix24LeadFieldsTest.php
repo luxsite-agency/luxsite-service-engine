@@ -95,4 +95,25 @@ final class Bitrix24LeadFieldsTest extends TestCase
         self::assertArrayNotHasKey('UF_CRM_DATE', $this->calls['crm.deal.add']['fields']);
         self::assertArrayNotHasKey('EMAIL', $this->calls['crm.contact.add']['fields']);
     }
+
+    public function testEmailAndServiceOfFormColumnsAndLeadFieldsTogether(): void
+    {
+        $fields = new LeadFields([
+            ['key' => 'service', 'label' => ['uk' => 'Послуга'], 'type' => 'select', 'source' => 'services'],
+            ['key' => 'mail', 'label' => ['uk' => 'E-mail'], 'type' => 'email'],
+        ]);
+        $map = ['deal_fields' => ['UF_CRM_SERVICE' => 'service']];
+
+        // поле email форми (колонка) — головне; поле type: email з app.lead_fields — коли колонки нема
+        $this->crm($map, $fields)->push(self::lead(['mail' => 'd@example.com'])->setEmail('col@example.com'));
+        self::assertSame('col@example.com', $this->calls['crm.contact.add']['fields']['EMAIL'][0]['VALUE']);
+        $this->crm($map, $fields)->push(self::lead(['mail' => 'd@example.com']));
+        self::assertSame('d@example.com', $this->calls['crm.contact.add']['fields']['EMAIL'][0]['VALUE']);
+
+        // послуга: select форми, далі кнопка «Замовити» (колонка service)
+        $this->crm($map, $fields)->push(self::lead(['service' => 'УЗД'])->setService('Прибирання'));
+        self::assertSame('УЗД', $this->calls['crm.deal.add']['fields']['UF_CRM_SERVICE']);
+        $this->crm($map, $fields)->push(self::lead(null)->setService('Прибирання'));
+        self::assertSame('Прибирання', $this->calls['crm.deal.add']['fields']['UF_CRM_SERVICE']);
+    }
 }

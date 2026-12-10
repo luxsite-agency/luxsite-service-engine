@@ -43,4 +43,16 @@ final class LeadConsentTest extends TestCase
         self::assertSame(['text' => 'Згоден з {policy}', 'policy_text' => 'політикою', 'policy_url' => '/privacy-policy/'], $c->forForm('uk'));
         self::assertSame(['text' => 'Согласен с {policy}', 'policy_text' => 'політикою', 'policy_url' => '/privacy-policy/'], $c->forForm('ru'));
     }
+
+    public function testOtherLocalesTakePackTextOrEngineDefault(): void
+    {
+        $c = new LeadConsent([
+            'enabled' => true,
+            'text' => ['uk' => 'Згоден з {policy}', 'en' => 'I agree to the {policy}'],
+            'policy_text' => ['uk' => 'політикою'],
+            'policy_url' => ['uk' => '/privacy-policy/', 'en' => '/en/privacy/'],
+        ]);
+        self::assertSame(['text' => 'I agree to the {policy}', 'policy_text' => '', 'policy_url' => '/en/privacy/'], $c->forForm('en'), 'en з паку, решта — переклад рушія');
+        self::assertSame(['text' => '', 'policy_text' => '', 'policy_url' => ''], $c->forForm('es'), 'не українською, а перекладом рушія мовою сторінки');
+    }
 }
