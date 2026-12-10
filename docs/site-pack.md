@@ -194,7 +194,7 @@ app.page_schema:
 | `app.blog_prefix` | `blog` | Сегмент розділу статей: `/blog/` або інший (`news` → `/news/`, `/ru/news/`). |
 | `app.page_meta` | `{}` | `<title>`/description фіксованих сторінок 1:1 зі старого сайту: `{ sv_blog: { title_uk, title_ru, desc_uk, desc_ru }, sv_about: {…}, sv_privacy: {…} }` (ключ — маршрут без локалі). Порожньо = як будує шаблон. |
 | `app.pages` | `false` | Сторінки від кореня (адмінка → «Сторінки»): вакансії, ліцензії, будь-який текст поза каталогом на `/<слаг>/` і `/<батько>/<слаг>/` (ru — `/ru/…`), без `/page/`. Див. «Адреси від кореня» нижче. `false` — маршрут не спрацьовує, пункту меню нема, футер і карта як були. |
-| `app.custom_fields` | `{}` | Додаткові поля записів без міграцій (рішення власника 13.10.2026; `page` — з 20.10.2026; `work` (роботи/кейси) і `member` (команда) — з 10.12.2026, потрібна міграція `Version20261210100000`): `{ item\|post\|category\|page\|work\|member: [ { key, label: {uk, ru}, suffix: {uk, ru}, localized, filter, categories: [slug_uk…] } ] }`. Значення — JSON-колонка `extra` запису; адмінка показує вкладку «Додаткові поля» сама; шаблони — `custom_fields(entity, locale)` → `[{key, label, value, raw, filter}]` (`filter: true` — для фільтра/групування списку, напр. група автопарку), сире значення — `entity.extraValue(key, locale)`. |
+| `app.custom_fields` | `{}` | Додаткові поля записів без міграцій (рішення власника 13.10.2026; `page` — з 20.10.2026; `work` (роботи/кейси) і `member` (команда) — з 10.12.2026, потрібна міграція `Version20261210100000`): `{ item\|post\|category\|page\|work\|member: [ { key, label: {uk, ru}, suffix: {uk, ru}, localized, filter, categories: [slug_uk…] } ] }`. Значення — JSON-колонка `extra` запису; адмінка показує вкладку «Додаткові поля» сама; шаблони — `custom_fields(entity, locale)` → `[{key, label, value, raw, filter, type, data}]` (`filter: true` — для фільтра/групування списку, напр. група автопарку), значення одного поля — `custom_field(entity, key, locale)`, сирий текст — `entity.extraValue(key, locale)`. Типи полів (`type`: `text` за умовчанням, `textarea`, `html`, `select`, `url`, `number`, `checkbox`, `image`, `file`, `gallery`, `link`, `group`, `list`, вкладені `fields` довільної глибини) — розділ «Типи додаткових полів» нижче. |
 | `app.blog_per_page` | `12` | Статей на сторінці списку блогу (`/blog/`, `/blog/page/N/`); `0` = усі на одній. У sitemap лише `/blog/`. |
 | `app.district_suburb_groups` | `[]` | `/districts/`: список `group_uk`, які є передмістям. Заданий → усі інші групи міста показуються акордеоном «Райони %cityGen%» з чипами місцевостей (назва групи веде на її primary-сторінку), а ці — розділом «Передмістя». Порожньо → стара схема (картки primary-районів + групи без primary у «передмісті»). |
 | `app.crm` | `{system: auto, bitrix24: {}}` | Куди йдуть заявки форм і калькулятора — див. «CRM сайту» нижче. `auto` = Pipedrive, якщо в `.env.local` є `PIPEDRIVE_API_TOKEN`, інакше без CRM. Пак задає мапу цілком. |
@@ -858,3 +858,60 @@ parameters:
 ru на такому розгортанні — як і раніше, з фолбеком на uk-колонки (на англомовному сайті вони технічні: заповнюйте `*_ru`
 для всіх записів). UI-рядки рушія — `translations/servicesite.es.yaml` (пак перекриває своїми). Повідомлення про помилки форм
 рушія (`/lead`, анкети, файли) для es — поки англійською.
+
+## Типи додаткових полів (`app.custom_fields`)
+
+Поле — це `key` (`[a-z0-9_]`, до 40) плюс `type`. Без `type` поле текстове, як було. Значення лежать у JSON-колонці `extra` запису;
+міграцій новий тип не потребує.
+
+| `type` | Що це | Значення в `extra[key]` | У Twig (`custom_field(entity, key, locale)`) |
+|---|---|---|---|
+| `text`, `textarea`, `html` | текст; `localized: true` — окремі uk/ru, en/es — з `app.locales`; `html` у формі — код як є (`HtmlSourceType`) | `{uk, ru, en}` | рядок мовою сторінки (ru → uk, en/es без фолбеку) |
+| `select` | вибір зі списку: `options: [{value, label: {uk, ru, en}}]` або `{a: Підпис, b: Підпис}` | `{data: "a"}` | код варіанта; підпис — у `custom_fields()` (`value`) |
+| `url`, `number`, `checkbox` | одне значення на всі мови | `{data: "…"}` (checkbox — `"1"`) | рядок |
+| `image`, `file` | завантаження в `public/media/service_extra/` (або шлях/URL, вписаний вручну) | `{data: "/media/service_extra/….jpg"}` | шлях |
+| `gallery` | список зображень, порядок зберігається | `{data: ["/media/…", …]}` | список шляхів |
+| `link` | `url`, `title` (за мовами), `target` (`_self`/`_blank`) | `{data: {url: {data}, title: {uk…}, target: {data}}}` | `{url, title, target}` |
+| `group` | набір підполів `fields: [ {key, type, …} ]` | `{data: {підключ: вузол}}` | `{підключ: значення}` |
+| `list` | повторюваний рядок із підполями `fields`, порядок зберігається | `{data: [ {підключ: вузол}, … ]}` | список `{підключ: значення}` |
+
+`fields` мають ті самі ключі опису, що й поле верхнього рівня, тож вкладеність довільна: `list` у `list`, `group` у `list` тощо
+(підключ `data` зарезервований). Приклад — блок FAQ:
+
+```yaml
+app.custom_fields:
+    page:
+        - key: faq
+          type: group
+          label: {uk: Часті питання}
+          fields:
+              - {key: title, type: text, localized: true}
+              - {key: image, type: image}
+              - key: items
+                type: list
+                fields:
+                    - {key: question, type: text, localized: true}
+                    - {key: answer, type: html, localized: true}
+```
+
+Twig: `{% set faq = custom_field(page, 'faq', locale) %}` → `{title, image, items: [{question, answer}, …]}`; порожні підполя
+в мапі відсутні. `custom_fields(entity, locale)` повертає для структур `value`/`raw` порожні, значення — у `data`.
+
+Seed (`pages[].extra`): значення поля пишуться як звичайний YAML за описом поля — скаляр лягає в усі мови розгортання, мапа
+`{uk, ru, en}` — як є, `list` — список мап, `group`/`link` — мапа; `image`/`file` — шлях чи URL як є (файл не копіюється).
+Невідоме підполе — помилка seed. Повторний seed замінює значення поля цілком (`null` — прибирає).
+
+```yaml
+pages:
+  - slug: about
+    title_uk: Про нас
+    extra:
+      faq:
+        title: Часті питання
+        items:
+          - {question: Як замовити?, answer: '<p>Через форму.</p>'}
+```
+
+Файли з форми адмінки: лише безпечні розширення (зображення: jpg, jpeg, png, gif, webp, avif; файли ще pdf, doc(x), xls(x), ppt(x),
+txt, csv, zip). Форма файлів не видаляє (помилка валідації не має їх губити). Сироти (замінений файл, видалений рядок галереї чи запис)
+прибирає `app:extra-media:prune` (`--dry-run`; файли старші за добу без посилання з жодного запису), крон раз на добу.
