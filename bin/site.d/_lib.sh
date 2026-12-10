@@ -8,6 +8,9 @@ set -euo pipefail
 : "${SITE_ENGINE_DIR:?запускати через bin/site}"
 : "${SITES_FILE:=$SITE_ENGINE_DIR/sites.yaml}"
 DRY_RUN="${DRY_RUN:-0}"
+# Вбудовані Python-скрипти друкують кирилицю (коментарі згенерованих файлів, повідомлення): на Windows stdout типово cp1252
+# і print падає UnicodeEncodeError. Ставимо UTF-8 для всіх скриптів bin/site, хоч би що було в оточенні.
+export PYTHONIOENCODING=utf-8 PYTHONUTF8=1
 
 log() { printf '>> %s\n' "$*" >&2; }
 warn() { printf '!! %s\n' "$*" >&2; }
