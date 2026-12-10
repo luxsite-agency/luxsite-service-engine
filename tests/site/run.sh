@@ -262,6 +262,56 @@ has "bundle"
 ext_pack "$ep" "$er" v1.0.0; sed -i 's/^    - name: reports$/    - name: Reports_X/' "$ep/site.yaml"
 t "validate: ім'я розширення не [a-z0-9-] — відмова" '!0' bin/site validate "$ep"
 has "Reports_X"
+ext_pack "$ep" "$er" v1.0.0; sed -i 's/^    - name: reports$/    - name: 123/' "$ep/site.yaml"; mv "$ep/config/extensions/reports.yaml" "$ep/config/extensions/123.yaml"
+t "validate: ім'я розширення лише з цифр (PHP зробить ключ числом) — відмова" '!0' bin/site validate "$ep"
+has "123"
+# рев'ю #112: provide/replace у composer.lock рушія — з їхніми версіями, не «будь-яка»
+ext_repo "$er2" '{"name": "acme/reports", "require": {"psr/log-implementation": "^4.0"}, "autoload": {"psr-4": {"Acme\\Reports\\": "src/"}}}'
+ext_pack "$ep" "$er2" v1.0.0
+rm -rf "$ctx"; t "deploy: віртуальний пакет (provide) з версією, якої рушій не дає — відмова" '!0' env SITE_CTX_DIR="$ctx" bin/site deploy demo HEAD --pack "$ep"
+has "psr/log-implementation"; has "^4.0"; hasnt "[dry-run] контекст"
+ext_repo "$er2" '{"name": "acme/reports", "require": {"psr/log-implementation": "^1.0 || ^3.0"}, "autoload": {"psr-4": {"Acme\\Reports\\": "src/"}}}'
+rm -rf "$ctx"; t "deploy: віртуальний пакет (provide) у межах версій рушія — гаразд" 0 env SITE_CTX_DIR="$ctx" bin/site deploy demo HEAD --pack "$ep"
+# рев'ю #112: клас бандла — повне ім'я (простір імен у файлі), не лише коротке
+ext_repo "$er2"; sed -i 's/^namespace Acme\\Reports;$/namespace Acme\\Other;/' "$er2/src/ReportsBundle.php"
+git -C "$er2" -c user.email=ci@example.test -c user.name=ci commit -qam "wrong ns"; git -C "$er2" tag -f v1.0.0 >/dev/null
+t "  ↳ фікстура: файл бандла в іншому просторі імен" 0 grep -qx 'namespace Acme\\Other;' "$er2/src/ReportsBundle.php"
+ext_pack "$ep" "$er2" v1.0.0
+rm -rf "$ctx"; t "deploy: файл за PSR-4 оголошує ReportsBundle в іншому просторі імен — відмова до відправки" '!0' env SITE_CTX_DIR="$ctx" bin/site deploy demo HEAD --pack "$ep"
+has 'Acme\Reports\ReportsBundle'; hasnt "[dry-run] контекст"
+# рев'ю #112: рушій без підтримки розширень (старий тег) + пак з extensions — відмова до відправки
+eng="$bad/eng-old"; rm -rf "$eng"; mkdir -p "$eng"; git archive HEAD | tar -x -C "$eng"; rm -rf "$eng/src/Extension" "$eng/bin/site-extensions.php"
+git -C "$eng" init -q && git -C "$eng" add -A && git -C "$eng" -c user.email=ci@example.test -c user.name=ci commit -qm old
+ext_pack "$ep" "$er" v1.0.0
+rm -rf "$ctx"; t "deploy: рушій без розширень паку + пак з extensions — відмова" '!0' env SITE_CTX_DIR="$ctx" "$eng/bin/site" deploy demo HEAD --pack "$ep"
+has "не підтримує розширень паку"; hasnt "[dry-run] контекст"; hasnt "→ тег"
+rm -rf "$ctx"; t "deploy: той самий рушій, пак без extensions — як завжди" 0 env SITE_CTX_DIR="$ctx" "$eng/bin/site" deploy demo HEAD --pack tests/site/pack-demo
+rm -rf "$eng"
+# рев'ю #112: sync для паку з repo (без локального pack) рахує хеш паку з розширеннями, як deploy
+# repo: acme/pack-demo → git@github.com:acme/pack-demo.git, а git (url.insteadOf з GIT_CONFIG_*) бере його з локальної теки
+gp="$bad/gh/pack-demo.git"; mkdir -p "$bad/gh"; ext_pack "$gp" "$er" v1.0.0
+git -C "$gp" init -q && git -C "$gp" add -A && git -C "$gp" -c user.email=ci@example.test -c user.name=ci commit -qm pack
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.$bad/gh/.insteadOf" GIT_CONFIG_VALUE_0="git@github.com:acme/"
+printf 'version: 1\nsites:\n    - key: demo\n      server: { host: local, runtime: fastpanel, path: %s, php: php }\n      domains: { site: demo.example.com, admin: admin.demo.example.com }\n      locales: [uk]\n      engine: HEAD\n      repo: acme/pack-demo\n' "$bad/srv/site-demo" > "$bad/sites-repo.yaml"
+rm -rf "$ctx"; t "deploy demo з паку repo (для хешу)" 0 env SITE_CTX_DIR="$ctx" SITES_FILE="$bad/sites-repo.yaml" bin/site deploy demo HEAD
+hash_r1="$(grep -o '→ тег [0-9a-f]*-[0-9a-f]*' <<<"$LAST" | sed 's/.*-//')"
+t "sync demo: пак з repo" 0 env SITES_FILE="$bad/sites-repo.yaml" bin/site sync demo
+has "+ пак $hash_r1 → deploy"; hasnt "+ пак ? →"
+sed -i 's/^      ref: v1.0.0$/      ref: v1.0.1/' "$gp/site.yaml"; git -C "$gp" -c user.email=ci@example.test -c user.name=ci commit -qam "ext v1.0.1"
+t "sync demo: новий ref розширення в паку repo → інший хеш паку" 0 env SITES_FILE="$bad/sites-repo.yaml" bin/site sync demo
+hash_r2="$(grep -o '+ пак [0-9a-f]* →' <<<"$LAST" | head -n1 | cut -d' ' -f3)"
+t "  ↳ хеш змінився" 0 test -n "$hash_r1" -a -n "$hash_r2" -a "$hash_r1" != "$hash_r2"
+unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+rm -rf "$bad/srv" "$bad/gh"
+# рев'ю #112: битий список розширень — doctor пише FAIL і перевіряє далі (php-заглушка: site-extensions.php падає)
+droot="$bad/srv/site-extdemo"; mkdir -p "$droot/releases/t1/config/site"; ln -s releases/t1 "$droot/current"
+printf 'SITE_TAG=t1\nSITE_PREV_TAG=\n' > "$droot/release.env"; printf '<?php return 5;\n' > "$droot/releases/t1/config/site/extensions.php"
+printf 'key=extdemo\nengine_sha=000000000000\n' > "$droot/releases/t1/SITE_RELEASE"
+printf '#!/bin/sh\ncase "$*" in *site-extensions.php*) echo "ext.error=config/site/extensions.php: очікується масив розширень"; exit 1 ;; esac\nexit 1\n' > "$bad/fakephp"; chmod +x "$bad/fakephp"
+printf 'version: 1\nsites:\n    - key: extdemo\n      server: { host: local, runtime: fastpanel, path: %s, php: %s }\n      domains: { site: extdemo.example.com, admin: admin.extdemo.example.com }\n      locales: [uk]\n      engine: HEAD\n' "$droot" "$bad/fakephp" > "$bad/sites-ext2.yaml"
+t "doctor extdemo (список розширень не читається)" '!0' env DRY_RUN=0 SITE_NO_HTTP=1 SITES_FILE="$bad/sites-ext2.yaml" bin/site doctor extdemo
+has "[FAIL] розширення: список релізу не читається (config/site/extensions.php: очікується масив розширень)"; hasnt "сервер недоступний"; has "міграції:"
+rm -rf "$bad/srv"
 # doctor: рядок на розширення (ім'я, ref, бандл завантажується) — на зібраному вище контексті як «сервері» (fastpanel, локально)
 if command -v php >/dev/null; then
     ext_pack "$ep" "$er" v1.0.1

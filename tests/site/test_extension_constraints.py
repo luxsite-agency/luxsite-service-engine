@@ -25,5 +25,14 @@ class Constraints(unittest.TestCase):
             self.assertFalse(v.satisfies(c, ver), f"{c} ← {ver}")
 
 
+    def test_constraints_overlap(self):
+        """provide/replace у composer.lock — обмеження, не версія: перетин із require розширення (рев'ю #112)."""
+        for a, b in [("^1.0 || ^3.0", "1.0|2.0|3.0"), ("^3.0", "3.0.0"), ("^2.0", "2.0|3.0"), (">=1.5", "1.0|2.0"),
+                     ("*", "1.0"), ("~1.1", "1.1|2.0"), ("^1.0", "*"), ("1.0 - 2.0", "2.0")]:
+            self.assertTrue(v.overlaps(a, b), f"{a} ∩ {b}")
+        for a, b in [("^4.0", "1.0|2.0|3.0"), ("^4.0", "3.0.0"), ("<1.0", "1.0"), (">3.0", "3.0"), ("^2.1", "2.0"),
+                     ("^1.0", "dev-main")]:
+            self.assertFalse(v.overlaps(a, b), f"{a} ∩ {b}")
+
 if __name__ == "__main__":
     unittest.main()
