@@ -182,6 +182,102 @@ for v in "[assets/]" "[/assets]" "[/]" "[/media/]" "[/themes/x/]" "[/a b/]" "[/.
     has "static_immutable"
 done
 rm -rf "$lp" "$lb"
+# Розширення паку (site.yaml extensions, 10.12.2026): бандл сайту з окремого git-репо на тезі чи sha. Фікстура —
+# tests/Fixtures/extension-reports, тут вона стає окремим репо з тегом; контекст релізу — SITE_CTX_DIR (dry-run його лишає).
+ext_repo() { # ext_repo <тека> [composer.json] — репо розширення з тегом v1.0.0
+    rm -rf "$1"; cp -a tests/Fixtures/extension-reports "$1"
+    [ -z "${2-}" ] || printf '%s\n' "$2" > "$1/composer.json"
+    git -C "$1" init -q && git -C "$1" add -A && git -C "$1" -c user.email=ci@example.test -c user.name=ci commit -qm v1.0.0 && git -C "$1" tag v1.0.0
+}
+ext_pack() { # ext_pack <тека паку> <repo> <ref> [bundle]
+    rm -rf "$1"; cp -a tests/site/pack-demo "$1"
+    printf 'extensions:\n    - name: reports\n      repo: %s\n      ref: %s\n      bundle: %s\n' "$2" "$3" "${4:-Acme\Reports\ReportsBundle}" >> "$1/site.yaml"
+    mkdir -p "$1/config/extensions"; printf "reports:\n    title: 'Звіти'\n" > "$1/config/extensions/reports.yaml"
+}
+er="$bad/ext-reports" ep="$bad/pack-ext" ctx="$bad/ctx"
+ext_repo "$er"
+rm -rf "$ctx"; t "deploy demo без extensions (контекст у SITE_CTX_DIR)" 0 env SITE_CTX_DIR="$ctx" bin/site deploy demo HEAD --pack tests/site/pack-demo
+t "  ↳ нема extensions/, config/site/extensions.php і рядків extension. у SITE_RELEASE" 0 bash -c '[ -f "$1/src/Kernel.php" ] && [ ! -e "$1/extensions" ] && [ ! -e "$1/config/site/extensions.php" ] && [ ! -e "$1/config/site/extensions" ] && ! grep -q "^extension\." "$1/SITE_RELEASE"' _ "$ctx"
+ext_pack "$ep" "$er" v1.0.0
+t "validate: пак з розширенням" 0 bin/site validate "$ep"
+rm -rf "$ctx"; t "deploy demo з розширенням (локальне репо, тег v1.0.0)" 0 env SITE_CTX_DIR="$ctx" bin/site deploy demo HEAD --pack "$ep"
+has "розширення reports: v1.0.0"; has "[dry-run] контекст"
+tag_ext1="$(grep -o '→ тег [^,]*' <<<"$LAST")"
+t "  ↳ у релізі composer.json, src, templates, migrations, config, LICENSE; без tests, .git, README" 0 bash -c 'e="$1/extensions/reports"; [ -f "$e/composer.json" ] && [ -f "$e/src/ReportsBundle.php" ] && [ -f "$e/templates/index.html.twig" ] && [ -f "$e/migrations/Version20261210000000.php" ] && [ -f "$e/config/routes.yaml" ] && [ -f "$e/LICENSE" ] && [ ! -e "$e/tests" ] && [ ! -e "$e/.git" ] && [ ! -e "$e/README.md" ]' _ "$ctx"
+t "  ↳ конфіг розширення з паку → config/site/extensions/reports.yaml" 0 grep -qF "title: 'Звіти'" "$ctx/config/site/extensions/reports.yaml"
+sha1="$(git -C "$er" rev-parse HEAD)"
+t "  ↳ config/site/extensions.php: клас бандла, ref, sha, PSR-4" 0 bash -c 'grep -qF "Acme\\\\Reports\\\\ReportsBundle" "$1" && grep -qF "v1.0.0" "$1" && grep -qF "$2" "$1" && grep -qF "src/" "$1"' _ "$ctx/config/site/extensions.php" "$sha1"
+t "  ↳ SITE_RELEASE: extension.reports=v1.0.0 <sha12>" 0 grep -qx "extension.reports=v1.0.0 ${sha1:0:12}" "$ctx/SITE_RELEASE"
+if command -v php >/dev/null; then
+    t "  ↳ bin/site-extensions.php читає згенерований extensions.php" 0 php "$ctx/bin/site-extensions.php" "$ctx"
+    has "ext.reports=ref=v1.0.0 sha=${sha1:0:12} bundle=Acme\\Reports\\ReportsBundle loaded=yes"
+else echo "skip bin/site-extensions.php: нема php"; fi
+# лише новий ref розширення (новий тег у його репо) → інший тег релізу, у SITE_RELEASE новий ref і sha
+echo '// v1.0.1' >> "$er/src/ReportCounter.php"; git -C "$er" -c user.email=ci@example.test -c user.name=ci commit -qam v1.0.1; git -C "$er" tag v1.0.1
+ext_pack "$ep" "$er" v1.0.1
+rm -rf "$ctx"; t "deploy demo: розширення на v1.0.1" 0 env SITE_CTX_DIR="$ctx" bin/site deploy demo HEAD --pack "$ep"
+tag_ext2="$(grep -o '→ тег [^,]*' <<<"$LAST")"; sha2="$(git -C "$er" rev-parse HEAD)"
+t "  ↳ інший тег релізу" 0 test -n "$tag_ext1" -a -n "$tag_ext2" -a "$tag_ext1" != "$tag_ext2"
+t "  ↳ SITE_RELEASE: extension.reports=v1.0.1 <новий sha12>" 0 grep -qx "extension.reports=v1.0.1 ${sha2:0:12}" "$ctx/SITE_RELEASE"
+t "  ↳ код розширення — з тегу v1.0.1" 0 grep -q '// v1.0.1' "$ctx/extensions/reports/src/ReportCounter.php"
+ext_pack "$ep" "$er" "$sha1"
+rm -rf "$ctx"; t "deploy demo: розширення на повному sha" 0 env SITE_CTX_DIR="$ctx" bin/site deploy demo HEAD --pack "$ep"
+t "  ↳ код із цього коміту" 0 bash -c '! grep -q "// v1.0.1" "$1/extensions/reports/src/ReportCounter.php"' _ "$ctx"
+# відмови: гілка, неіснуючий ref, пакет поза composer.lock рушія, клас бандла, якого нема — до відправки на сервер
+ext_pack "$ep" "$er" main
+t "validate: ref main (гілка) — відмова" '!0' bin/site validate "$ep"
+has "гілк"
+t "deploy: ref main — не починається" '!0' bin/site deploy demo HEAD --pack "$ep"
+hasnt "[dry-run] контекст"
+ext_pack "$ep" "$er" v9.9.9
+t "deploy: ref v9.9.9, якого в репо нема — відмова до відправки" '!0' bin/site deploy demo HEAD --pack "$ep"
+has "v9.9.9"; hasnt "[dry-run] контекст"; hasnt "→ тег"
+ext_pack "$ep" "$er" 0123456789abcdef0123456789abcdef01234567
+t "deploy: sha, якого в репо нема — відмова до відправки" '!0' bin/site deploy demo HEAD --pack "$ep"
+hasnt "[dry-run] контекст"
+er2="$bad/ext-req"
+ext_repo "$er2" '{"name": "acme/reports", "require": {"php": ">=8.4", "acme/nope": "^1.0"}, "autoload": {"psr-4": {"Acme\\Reports\\": "src/"}}}'
+ext_pack "$ep" "$er2" v1.0.0
+t "deploy: розширення вимагає пакет, якого нема в composer.lock рушія — відмова" '!0' bin/site deploy demo HEAD --pack "$ep"
+has "acme/nope"; hasnt "[dry-run] контекст"
+ext_repo "$er2" '{"name": "acme/reports", "require": {"symfony/framework-bundle": "^7.0", "ext-intl": "*"}, "autoload": {"psr-4": {"Acme\\Reports\\": "src/"}}}'
+t "deploy: версія пакета в composer.lock рушія не задовольняє обмеження — відмова" '!0' bin/site deploy demo HEAD --pack "$ep"
+has "symfony/framework-bundle"; has "^7.0"; hasnt "[dry-run] контекст"
+ext_pack "$ep" "$er" v1.0.0 'Acme\Reports\NopeBundle'
+t "deploy: клас бандла, якого нема в розширенні — відмова до відправки" '!0' bin/site deploy demo HEAD --pack "$ep"
+has 'Acme\Reports\NopeBundle'; hasnt "[dry-run] контекст"
+ext_pack "$ep" "$er" v1.0.0 'App\Kernel'
+t "deploy: бандл у просторі імен рушія App\\ — відмова" '!0' bin/site deploy demo HEAD --pack "$ep"
+hasnt "[dry-run] контекст"
+# формат і конфіг без запису
+ext_pack "$ep" "$er" v1.0.0; printf 'x:\n    a: 1\n' > "$ep/config/extensions/x.yaml"
+t "validate: config/extensions/x.yaml без запису x у site.yaml — відмова" '!0' bin/site validate "$ep"
+has "config/extensions/x.yaml"
+ext_pack "$ep" "$er" v1.0.0; printf '    - name: reports\n      repo: acme/reports\n      ref: v1.0.0\n      bundle: Acme\\Reports\\ReportsBundle\n' >> "$ep/site.yaml"
+t "validate: два розширення з одним ім'ям — відмова" '!0' bin/site validate "$ep"
+has "reports"
+ext_pack "$ep" "$er" v1.0.0 'ReportsBundle'
+t "validate: bundle без простору імен — відмова" '!0' bin/site validate "$ep"
+has "bundle"
+ext_pack "$ep" "$er" v1.0.0; sed -i 's/^    - name: reports$/    - name: Reports_X/' "$ep/site.yaml"
+t "validate: ім'я розширення не [a-z0-9-] — відмова" '!0' bin/site validate "$ep"
+has "Reports_X"
+# doctor: рядок на розширення (ім'я, ref, бандл завантажується) — на зібраному вище контексті як «сервері» (fastpanel, локально)
+if command -v php >/dev/null; then
+    ext_pack "$ep" "$er" v1.0.1
+    rm -rf "$ctx"; t "deploy demo для doctor" 0 env SITE_CTX_DIR="$ctx" bin/site deploy demo HEAD --pack "$ep"
+    droot="$bad/srv/site-extdemo"; rm -rf "$droot"; mkdir -p "$droot/releases"; cp -a "$ctx" "$droot/releases/t1"
+    ln -s releases/t1 "$droot/current"; printf 'SITE_TAG=t1\nSITE_PREV_TAG=\n' > "$droot/release.env"
+    printf 'version: 1\nsites:\n    - key: extdemo\n      server: { host: local, runtime: fastpanel, path: %s, php: php }\n      domains: { site: extdemo.example.com, admin: admin.extdemo.example.com }\n      locales: [uk]\n      engine: HEAD\n' "$droot" > "$bad/sites-ext.yaml"
+    t "doctor extdemo (розширення в релізі)" '!0' env DRY_RUN=0 SITE_NO_HTTP=1 SITES_FILE="$bad/sites-ext.yaml" bin/site doctor extdemo
+    has "[OK]   розширення reports: v1.0.1 (${sha2:0:12}), бандл Acme\\Reports\\ReportsBundle завантажується"
+    sed -i 's/ReportsBundle/NopeBundle/' "$droot/current/config/site/extensions.php"
+    t "doctor extdemo (битий клас бандла)" '!0' env DRY_RUN=0 SITE_NO_HTTP=1 SITES_FILE="$bad/sites-ext.yaml" bin/site doctor extdemo
+    has "[FAIL] розширення reports: v1.0.1 (${sha2:0:12}), бандл Acme\\Reports\\NopeBundle не завантажується"
+    rm -rf "$bad/srv"
+else echo "skip doctor розширень: нема php"; fi
+rm -rf "$ctx" "$ep" "$er" "$er2"
+
 t "backup edgedemo (ssh, docker + proxy edge)" 0 bin/site backup edgedemo
 has "[dry-run] ssh edge.example.com backup"
 t "_remote.sh deploy: docker/edge (сухий прогін на сервері)" 0 env SITE_RUNTIME=docker SITE_PROXY=edge SITE_CRON=0 bash bin/site.d/_remote.sh deploy edgedemo /tmp/nonexistent/site-edgedemo t1
