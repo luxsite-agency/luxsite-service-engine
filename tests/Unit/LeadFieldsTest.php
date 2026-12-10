@@ -235,4 +235,12 @@ final class LeadFieldsTest extends TestCase
         self::assertSame('Ранок', $es[1]['options'][0]['label']);
         self::assertSame("Час: Ранок\nCargo: 12", $f->summary(['time' => 'Ранок', 'cargo' => '12']), 'для менеджера — uk, а за його браком — підпис паку');
     }
+
+    public function testSameKeyInExtraFieldsFailsLoudly(): void
+    {
+        new LeadFields([['key' => 'route']], [], null, ['address', ['key' => 'topic']]);
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('address');
+        new LeadFields([['key' => 'address']], [], null, [['key' => 'address', 'label' => 'Адреса']]);
+    }
 }
