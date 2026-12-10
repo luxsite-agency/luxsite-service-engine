@@ -24,6 +24,12 @@ final class Version20261210100000 extends AbstractMigration
         return 'service_lead: details (JSON, додаткові поля форми), consent_at (згода на обробку ПД)';
     }
 
+    /** DDL у MySQL комітить неявно: без цього Doctrine попереджає «transaction is already committed» */
+    public function isTransactional(): bool
+    {
+        return false;
+    }
+
     public function up(Schema $schema): void
     {
         // Без skipIf: SkipMigration не записує версію, і крок повторювався б на кожному деплої (як Version20261008010000)

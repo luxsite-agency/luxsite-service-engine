@@ -75,6 +75,15 @@ final class LeadFormsTest extends SeoTestCase
         self::assertEmailTextBodyContains($mail, 'Маршрут: Київ - Львів');
         self::assertEmailTextBodyContains($mail, 'Адреса: вул. Шевченка, 1');
         self::assertEmailTextBodyContains($mail, 'Згода на обробку персональних даних: так');
+
+        // адмінка: поля форми в списку, довільні поля й час згоди в перегляді заявки
+        $this->login($this->adminHost, $this->moderatorEmail, $this->password);
+        $index = (string) $this->http('GET', 'https://' . $this->adminHost . '/admin/service-lead?filters[city][comparison]=%3D&filters[city][value]=' . $this->apexCityId)->getContent();
+        self::assertStringContainsString('Київ - Львів', $index);
+        self::assertStringContainsString('Вечір', $index);
+        $detail = (string) $this->http('GET', 'https://' . $this->adminHost . '/admin/service-lead/' . $lead->getId())->getContent();
+        self::assertStringContainsString('Адреса: вул. Шевченка, 1', $detail);
+        self::assertStringContainsString('Згода на обробку ПД', $detail);
     }
 
     public function testPricelistCalculatorRequiresConsent(): void

@@ -73,6 +73,12 @@ final class LeadFormsDefaultTest extends SeoTestCase
         self::assertNull($lead->getSpamReason());
         self::assertNull($lead->getConsentAt());
         self::assertNull($lead->getDetails());
+
+        // адмінка без захисту форм: ні колонки «Спам», ні фільтра за нею
+        $this->login($this->adminHost, $this->moderatorEmail, $this->password);
+        $index = (string) $this->http('GET', 'https://' . $this->adminHost . '/admin/service-lead')->getContent();
+        self::assertStringContainsString('+380670001162', $index, 'заявка в списку');
+        self::assertStringNotContainsString('spamReason', $index);
     }
 
     public function testCalculatorHoneypotAsBeforeWithoutLeadSpam(): void

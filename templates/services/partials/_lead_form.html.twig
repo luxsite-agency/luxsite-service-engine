@@ -23,9 +23,8 @@
     {% endfor %}
     <form method="post" action="{{ path('sv_lead') }}"{% if _lf.enabled %} enctype="multipart/form-data"{% endif %} data-lead-form data-lead-type="{{ lead_type }}" style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:flex-start">
         <input type="hidden" name="_token" value="{{ csrf_token('sv_lead') }}">
-        {%- set _ft = lead_form_ts() %}{% if _ft %}
-        <input type="hidden" name="_ft" value="{{ _ft }}">{% endif %}
-        <input type="hidden" name="lead_type" value="{{ lead_type }}">
+        {% set _ft = lead_form_ts() %}{% if _ft %}<input type="hidden" name="_ft" value="{{ _ft }}">
+        {% endif %}<input type="hidden" name="lead_type" value="{{ lead_type }}">
         {% if lead_service|default('') %}<input type="hidden" name="service" value="{{ lead_service }}">{% endif %}
         {% if lead_context|default('') %}<input type="hidden" name="context" value="{{ lead_context }}">{% endif %}
         <input type="text" name="website" value="" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
@@ -37,9 +36,7 @@
             <input type="file" name="files[]" multiple accept="{{ _lf.accept }}">
         </label>
         {% endif %}
-        {{- include('services/partials/_lead_fields.html.twig') }}
-        {{- include('services/partials/_turnstile.html.twig') }}
-        <button class="btn" type="submit">{{ 'lead.submit'|trans({}, 'servicesite') }}</button>
+        {{ include('services/partials/_lead_fields.html.twig') }}{{ include('services/partials/_turnstile.html.twig') }}<button class="btn" type="submit">{{ 'lead.submit'|trans({}, 'servicesite') }}</button>
     </form>
     {% if magnet and city.hasMessengers %}{% set _hint = 'lead.messengers_hint'|trans({}, 'servicesite') %}
     <p class="lead-msgrs">{% if _hint and _hint != 'lead.messengers_hint' %}<span>{{ _hint }}</span>{% endif %}{% include 'services/partials/_messengers.html.twig' %}</p>

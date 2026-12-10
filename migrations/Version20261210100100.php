@@ -23,6 +23,12 @@ final class Version20261210100100 extends AbstractMigration
         return 'service_lead.spam_reason';
     }
 
+    /** DDL у MySQL комітить неявно: без цього Doctrine попереджає «transaction is already committed» */
+    public function isTransactional(): bool
+    {
+        return false;
+    }
+
     public function up(Schema $schema): void
     {
         if ($schema->getTable('service_lead')->hasColumn('spam_reason')) {
