@@ -11,7 +11,6 @@ use App\ServiceSite\CustomFields;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\CallbackTransformer;
-use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
@@ -35,23 +34,22 @@ final class ExtraFieldsType extends AbstractType
             $scope = $def['categories'] !== [] ? ' (розділи: ' . implode(', ', $def['categories']) . ')' : '';
             $suffix = trim($def['suffix']['uk']);
             $help = ($suffix !== '' ? 'Без одиниці: «' . $suffix . '» допишеться сам.' : '') . ($def['filter'] ? ' Поле для фільтра списку.' : '') . $scope;
-            $builder->add($def['key'] . '__uk', TextType::class, [
-                'label' => $def['label']['uk'] . ($def['localized'] ? ' (uk)' : ''),
-                'required' => false,
-                'help' => trim($help) ?: null,
-            ]);
-            if ($def['localized']) {
-                $builder->add($def['key'] . '__ru', TextType::class, [
-                    'label' => $def['label']['ru'] . ' (ru)',
-                    'required' => false,
-                    'help' => 'Порожньо = як uk',
+            if (!\in_array($def['type'], CustomFields::LANG_TYPES, true)) {
+                // select, url, number, checkbox, image, file, gallery, link, group, list: один вузол {data: …}, вкладене будує ExtraNodeType
+                $builder->add($def['key'], ExtraNodeType::class, [
+                    'def' => $def,
+                    'locales' => $this->locales,
+                    'label' => $def['label']['uk'],
+                    'help' => trim($help . ($def['type'] === 'list' ? ' Повторюваний блок: кнопка «Додати» додає рядок.' : '')) ?: null,
                 ]);
+                continue;
+            }
+            $builder->add($def['key'] . '__uk', ExtraNodeType::leafType($def['type']), ['help' => trim($help) ?: null] + ExtraNodeType::leafOptions($def, 'uk', $def['localized']));
+            if ($def['localized']) {
+                $builder->add($def['key'] . '__ru', ExtraNodeType::leafType($def['type']), ExtraNodeType::leafOptions($def, 'ru', true));
             }
             foreach (array_intersect(\App\ServiceSite\SiteLocales::OWN_CONTENT, $this->locales) as $l) {
-                $builder->add($def['key'] . '__' . $l, TextType::class, [
-                    'label' => $def['label'][$l] . ' (' . $l . ')',
-                    'required' => false,
-                ]);
+                $builder->add($def['key'] . '__' . $l, ExtraNodeType::leafType($def['type']), ExtraNodeType::leafOptions($def, $l, true));
             }
         }
 
@@ -60,6 +58,10 @@ final class ExtraFieldsType extends AbstractType
             static function (?array $extra): array {
                 $flat = [];
                 foreach ((array) $extra as $key => $langs) {
+                    if (\is_array($langs) && \array_key_exists('data', $langs)) {
+                        $flat[(string) $key] = $langs;
+                        continue;
+                    }
                     foreach ((array) $langs as $lang => $value) {
                         $flat[$key . '__' . $lang] = (string) $value;
                     }
@@ -78,6 +80,11 @@ final class ExtraFieldsType extends AbstractType
                 $extra = [];
                 foreach ((array) $flat as $name => $value) {
                     if (!str_contains((string) $name, '__')) {
+                        // вузол {data: …} (list, group, select…): чистка порожнього — на будь-якій глибині
+                        $node = \is_array($value) ? \App\ServiceSite\ExtraTree::clean($value) : null;
+                        if ($node !== null) {
+                            $extra[(string) $name] = $node;
+                        }
                         continue;
                     }
                     [$key, $lang] = explode('__', (string) $name, 2);

@@ -25,6 +25,7 @@ use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use App\ServiceSite\CustomFields;
 use App\ServiceSite\RelationManager;
 use Symfony\Component\Yaml\Yaml;
 use Vich\UploaderBundle\FileAbstraction\ReplacingFile;
@@ -53,7 +54,7 @@ use Vich\UploaderBundle\Storage\StorageInterface;
  *   pages: [{slug, slug_ru?, slug_en?, parent?: slug, title_uk, title_ru?, title_en?, h1_uk?, lead_uk?, desc_uk? (або body_uk?), meta_title_uk?,
  *            meta_desc_uk?, template?: page|hub|sitemap|form:<ключ>|view:<ключ>, items?: [slug послуги] (hub), noindex?, in_sitemap?,
  *            position?, footer?: bool, active?: bool, hidden_cities?: [slug],
- *            extra?: {<ключ app.custom_fields.page>: значення | {uk?, ru?, en?}},
+ *            extra?: {<ключ app.custom_fields.page>: значення | {uk?, ru?, en?} | список/мапа підполів для list, group, link, gallery},
  *            cover?: файл | {file, alt?}, gallery?: [{file, caption? (= caption_uk), caption_ru?, caption_en?, position?}]}]
  *     — сторінки app.pages (/slug/, /parent/slug/).
  *     extra: скаляр пишеться мовами розгортання (app.locales без ru: ru бере uk), мапа — як є; ключі, яких у файлі нема,
@@ -89,6 +90,7 @@ final class SiteSeedCommand
         private readonly EntityManagerInterface $em,
         private readonly StorageInterface $storage,
         private readonly RelationManager $relations,
+        private readonly CustomFields $customFields,
         #[Autowire('%app.locales%')]
         private readonly array $locales = ['uk', 'ru'],
     ) {
@@ -493,12 +495,13 @@ final class SiteSeedCommand
     }
 
     /**
-     * Значення додаткових полів запису (ExtraFieldsTrait): скаляр → мовами розгортання, мапа {uk, ru, en} → як є.
+     * Значення додаткових полів запису (ExtraFieldsTrait): скаляр → мовами розгортання, мапа {uk, ru, en} → як є;
+     * поля типу list/group/link/gallery/select/image… — за описом app.custom_fields.page (вкладені мапи й списки, CustomFields::seedNode).
      *
      * @param array<string, mixed>                 $values
-     * @param array<string, array<string, string>> $current
+     * @param array<string, array<string, mixed>> $current
      *
-     * @return array<string, array<string, string>>
+     * @return array<string, array<string, mixed>>
      */
     private function extra(array $values, array $current): array
     {
@@ -508,6 +511,17 @@ final class SiteSeedCommand
             $key = (string) $key;
             if (preg_match('/^[a-z0-9_]{1,40}$/', $key) !== 1) {
                 throw new \RuntimeException(sprintf('pages: extra — ключ «%s»: лише [a-z0-9_], до 40 символів (як в app.custom_fields).', $key));
+            }
+            $def = $this->customFields->definition('page', $key);
+            if ($def !== null && !\in_array($def['type'], CustomFields::LANG_TYPES, true)) {
+                // select, url, image, link, group, list…: структура за описом поля в паку (CustomFields::seedNode)
+                $node = $this->customFields->seedNode($def, $value, $langs);
+                if ($node === null) {
+                    unset($current[$key]);
+                } else {
+                    $current[$key] = $node;
+                }
+                continue;
             }
             if (\is_array($value)) {
                 if (array_diff(array_keys($value), ['uk', 'ru', 'en', 'es']) !== []) {
