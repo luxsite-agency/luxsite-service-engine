@@ -1616,6 +1616,9 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     ttl?: int|Param, // Default: 600
  *     cache_pool?: scalar|Param|null, // Default: "cache.app"
  * }
+ * @psalm-type ReportsConfig = array{
+ *     title?: scalar|Param|null, // Default: "Reports"
+ * }
  * @psalm-type ConfigType = array{
  *     imports?: ImportsConfig,
  *     parameters?: ParametersConfig,
@@ -1632,6 +1635,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     knpu_oauth2_client?: KnpuOauth2ClientConfig,
  *     liip_imagine?: LiipImagineConfig,
  *     gmb_reviews?: GmbReviewsConfig,
+ *     reports?: ReportsConfig,
  *     "when@dev"?: array{
  *         imports?: ImportsConfig,
  *         parameters?: ParametersConfig,
