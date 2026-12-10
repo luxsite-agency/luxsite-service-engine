@@ -5,6 +5,7 @@
    lead.messengers_hint під формою; порожні ключі = елементів нема), lead_type ('form' | 'magnet' → на /thank-you/ lead_type
    у dataLayer, щоб у GA4 було видно, звідки заявка), lead_service і lead_context (необов'язкові: назва послуги з кнопки й звідки
    заявка — окремими полями заявки). Поле файлів і multipart — лише з app.lead_files.enabled (lead_files()).
+   Перед кнопкою — додаткові поля паку (app.lead_fields) і згода на обробку ПД (app.lead_consent); без них розмітка як була.
    Під заголовком будь-якої форми — умова лише для міста (_city_note). -#}
 {% set magnet = magnet|default(false) %}
 {% set lead_type = lead_type|default('form') %}
@@ -34,6 +35,7 @@
             <input type="file" name="files[]" multiple accept="{{ _lf.accept }}">
         </label>
         {% endif %}
+        {{- include('services/partials/_lead_fields.html.twig') }}
         <button class="btn" type="submit">{{ 'lead.submit'|trans({}, 'servicesite') }}</button>
     </form>
     {% if magnet and city.hasMessengers %}{% set _hint = 'lead.messengers_hint'|trans({}, 'servicesite') %}
