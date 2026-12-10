@@ -46,7 +46,8 @@ final class SiteExtensionsTest extends HttpKernelTestCase
 
     protected function setUp(): void
     {
-        $this->root = sys_get_temp_dir() . '/se-ext-' . bin2hex(random_bytes(4));
+        // одна тека на процес: клас бандла, раз завантажений, лишається з тим самим шляхом файла (AbstractBundle::getPath)
+        $this->root = sys_get_temp_dir() . '/se-ext-' . getmypid();
         $tag = bin2hex(random_bytes(3));
         $this->apex = 'ci-ext-' . $tag . '.test';
         $this->adminHost = 'admin.' . $this->apex;

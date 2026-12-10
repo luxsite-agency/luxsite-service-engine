@@ -75,6 +75,18 @@ doctor_one() {
     fi
     [ "$archived" = yes ] && return 0
 
+    # розширення паку: ext.<ім'я>=ref=<ref> sha=<sha12> bundle=<клас> loaded=yes|no (do_doctor → bin/site-extensions.php)
+    local eline ename erest eref esha ebundle
+    while read -r eline; do
+        [ -n "$eline" ] || continue
+        ename="${eline%%=*}"; erest="${eline#*=}"
+        if [ "$ename" = error ]; then bad "розширення: список релізу не читається ($erest)"; continue; fi
+        eref="$(sed -n 's/.*ref=\([^ ]*\).*/\1/p' <<<"$erest")"; esha="$(sed -n 's/.*sha=\([^ ]*\).*/\1/p' <<<"$erest")"
+        ebundle="$(sed -n 's/.*bundle=\([^ ]*\).*/\1/p' <<<"$erest")"
+        if [[ "$erest" == *" loaded=yes" ]]; then ok "розширення $ename: $eref ($esha), бандл $ebundle завантажується"
+        else bad "розширення $ename: $eref ($esha), бандл $ebundle не завантажується"; fi
+    done <<<"$(echo "$out" | sed -n 's/^ext\.//p')"
+
     case "$(val migrations)" in
         up-to-date) ok "міграції: up-to-date" ;;
         "") wrn "міграції: стан невідомий" ;;

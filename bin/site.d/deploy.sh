@@ -6,11 +6,14 @@
 #   ref  — тег/коміт рушія (типово engine з реєстру, далі HEAD); деплоїться закомічене, не робоча копія.
 #   пак  — --pack, або SITE_PACK, або pack (локальний шлях) з реєстру, або клон repo (owner/name на GitHub).
 # Локально: git archive рушія + з паку config/parameters.yaml → config/site/parameters.local.yaml, themes/<key>/ →
-# public/themes/<key>/, translations/*.yaml → translations/site/, templates/ (свій дизайн) → templates/site/, public/ (корінь сайту) → public/; файл SITE_RELEASE (версії) → на сервер у
-# <path>/releases/<тег>, тег = <sha рушія 12>-<хеш паку 8>. На сервері (bin/site.d/_remote.sh deploy): shared
+# public/themes/<key>/, translations/*.yaml → translations/site/, templates/ (свій дизайн) → templates/site/, public/ (корінь сайту) → public/;
+# розширення (site.yaml extensions: репо на тезі чи sha) → extensions/<ім'я>/ + config/site/extensions.php, їхній конфіг
+# config/extensions/<ім'я>.yaml → config/site/extensions/; файл SITE_RELEASE (версії) → на сервер у
+# <path>/releases/<тег>, тег = <sha рушія 12>-<хеш паку 8> (хеш — і з ref/sha розширень). На сервері (bin/site.d/_remote.sh deploy): shared
 # (.env.local, media, log) → composer install у релізі → бекап БД → міграції → cache:warmup → smoke (ядро Symfony) →
 # перемикання current (+ скидання php-fpm) → перевірка через nginx; провал після перемикання — відкат на попередній тег.
-# Змінні: DRY_RUN=1, UNARCHIVE=1, SITE_CRON=0 (без cron бекапу), SITE_SKIP_BACKUP=1.
+# Змінні: DRY_RUN=1, UNARCHIVE=1, SITE_CRON=0 (без cron бекапу), SITE_SKIP_BACKUP=1, SITE_CTX_DIR=<порожня тека> (контекст
+# збірки там і лишається — для перевірки й тестів).
 set -euo pipefail
 # shellcheck source=bin/site.d/_lib.sh
 source "$SITE_LIB"
@@ -20,7 +23,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --pack) pack="${2:?--pack <тека>}"; shift 2 ;;
         --pack=*) pack="${1#--pack=}"; shift ;;
-        -h | --help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h | --help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         -*) die "невідомий параметр $1" ;;
         *) if [ -z "$key" ]; then key="$1"; elif [ -z "$ref" ]; then ref="$1"; else die "зайвий аргумент $1"; fi; shift ;;
     esac
@@ -60,18 +63,35 @@ pack="$(cd "$pack" && pwd)"
 [ -d "$pack/themes/$key" ] || warn "у паку нема themes/$key/ — тема лише з параметрів"
 pack_git="$(git -C "$pack" rev-parse --short=12 HEAD 2>/dev/null || echo -)"
 [ "$pack_git" != - ] && [ -n "$(git -C "$pack" status --porcelain 2>/dev/null)" ] && pack_git="$pack_git+dirty"
-# site.yaml — у хеші лише з static_immutable (міняє nginx релізу): інакше зміна ключа дала б той самий тег, і upload лишив би старий реліз
-pack_hash_files=(config/parameters.yaml "themes/$key" translations templates public)
-grep -q '^static_immutable:' "$pack/site.yaml" 2>/dev/null && pack_hash_files+=(site.yaml)
-pack_hash="$(cd "$pack" && { find "${pack_hash_files[@]}" -type f 2>/dev/null || true; } | LC_ALL=C sort | xargs -r sha256sum | sha256sum | cut -c1-8)"
-tag="$sha-$pack_hash"
-log "сайт $key: рушій $sha ($ref), пак $pack ($pack_git) → тег $tag, сервер $(ssh_dest):$S_PATH ($S_RUNTIME)"
 
 log "bin/site validate $key"
 SITE_PACK="$pack" bash "$SITE_CMD_DIR/validate.sh" "$key" || die "пак не пройшов bin/site validate"
 
+# --- розширення: код на ref, залежності проти composer.lock рушія, клас бандла — до тегу й відправки ---
+ext_lines="" ext_meta="$work/extensions.tsv"
+: > "$ext_meta"
+mapfile -t exts < <(ext_list "$pack")
+if [ "${#exts[@]}" -gt 0 ]; then
+    git show "$sha:composer.lock" > "$work/engine.lock" 2>/dev/null || die "у рушії $sha нема composer.lock — розширення нема з чим звірити"
+fi
+for e in "${exts[@]}"; do
+    IFS=$'\t' read -r e_name e_repo e_ref e_bundle <<<"$e"
+    e_src="$(ext_src "$pack" "$e_repo")"
+    e_sha="$(ext_fetch "$e_src" "$e_ref" "$work/ext/$e_name")" || die "розширення $e_name: нема ref '$e_ref' у $e_repo (тег чи повний sha; гілки не беруться)"
+    e_psr4="$("${SITE_PYTHON:-python3}" "$SITE_CMD_DIR/_validate.py" extension "$work/engine.lock" "$work/ext/$e_name" "$e_name" "$e_bundle")" \
+        || die "розширення $e_name ($e_ref) не підходить до рушія $sha — див. вище; на сервер нічого не відправлено"
+    log "розширення $e_name: $e_ref (${e_sha:0:12}) з $e_repo, бандл $e_bundle"
+    ext_lines+="$e_name $e_ref $e_sha $e_bundle"$'\n'
+    printf '%s\t%s\t%s\t%s\t%s\n' "$e_name" "$e_ref" "$e_sha" "$e_bundle" "$e_psr4" >> "$ext_meta"
+done
+
+pack_hash="$(pack_hash "$pack" "$key" "$ext_lines")"
+tag="$sha-$pack_hash"
+log "сайт $key: рушій $sha ($ref), пак $pack ($pack_git) → тег $tag, сервер $(ssh_dest):$S_PATH ($S_RUNTIME)"
+
 # --- контекст збірки ---
-ctx="$work/ctx"
+ctx="${SITE_CTX_DIR:-$work/ctx}"
+if [ -n "${SITE_CTX_DIR:-}" ] && [ -n "$(ls -A "$ctx" 2>/dev/null)" ]; then die "SITE_CTX_DIR $ctx не порожня"; fi
 mkdir -p "$ctx"
 git archive --format=tar "$sha" | tar -x -C "$ctx"
 [ -f "$ctx/bin/site.d/_remote.sh" ] || die "у рушії $sha ще нема bin/site — деплойте новіший коміт"
@@ -110,6 +130,33 @@ print(" ".join(prefixes))
 PY
 )" || die "static_immutable: не вдалося вписати в nginx релізу"
 [ -z "$immut" ] || log "статика без ?v=, immutable (site.yaml static_immutable): $immut"
+# розширення: код → extensions/<ім'я>/, конфіг паку → config/site/extensions/<ім'я>.yaml, список для ядра → config/site/extensions.php
+if [ -s "$ext_meta" ]; then
+    while IFS=$'\t' read -r e_name _ _ _ _; do
+        mkdir -p "$ctx/extensions"
+        cp -a "$work/ext/$e_name" "$ctx/extensions/$e_name"
+        if [ -f "$pack/config/extensions/$e_name.yaml" ]; then
+            mkdir -p "$ctx/config/site/extensions"
+            {
+                echo "# Згенеровано bin/site deploy для сайту $key з паку (config/extensions/$e_name.yaml). Не редагувати — наступний деплой перепише."
+                cat "$pack/config/extensions/$e_name.yaml"
+            } > "$ctx/config/site/extensions/$e_name.yaml"
+        fi
+    done < "$ext_meta"
+    "${SITE_PYTHON:-python3}" - "$ext_meta" "$key" > "$ctx/config/site/extensions.php" <<'PY' || die "не вдалося згенерувати config/site/extensions.php"
+import json, sys
+def q(s):
+    return "'" + str(s).replace("\\", "\\\\").replace("'", "\\'") + "'"
+out = ["<?php", "", f"// Згенеровано bin/site deploy для сайту {sys.argv[2]} з site.yaml паку (extensions). Не редагувати — наступний деплой перепише.", "", "return ["]
+for line in open(sys.argv[1], encoding="utf-8"):
+    name, ref, sha, bundle, psr4 = line.rstrip("\n").split("\t")
+    dirs = ", ".join(q(p) + " => [" + ", ".join(q(d) for d in ds) + "]" for p, ds in json.loads(psr4)["psr4"].items())
+    out += [f"    {q(name)} => [", f"        'bundle' => {q(bundle)},", f"        'path' => {q('extensions/' + name)},",
+            f"        'ref' => {q(ref)},", f"        'sha' => {q(sha)},", f"        'psr4' => [{dirs}],", "    ],"]
+out.append("];")
+print("\n".join(out))
+PY
+fi
 rm -rf "$ctx/local" "$ctx/.github" "$ctx/tests"
 {
     echo "key=$key"
@@ -119,6 +166,7 @@ rm -rf "$ctx/local" "$ctx/.github" "$ctx/tests"
     echo "pack_git=$pack_git"
     echo "built_at=$(date -Is)"
     echo "built_by=$(id -un)@$(hostname 2>/dev/null | cut -d. -f1)"
+    while IFS=$'\t' read -r e_name e_ref e_sha _ _; do echo "extension.$e_name=$e_ref ${e_sha:0:12}"; done < "$ext_meta"
 } > "$ctx/SITE_RELEASE"
 
 # --- завантаження контексту на сервер (якщо цього тегу там ще нема) ---

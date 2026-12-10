@@ -21,6 +21,10 @@ final class ExtensionKernel extends Kernel
 
     public function getCacheDir(): string
     {
-        return parent::getCacheDir() . '/ext-' . substr(md5(self::$root ?? '-'), 0, 8);
+        // за вмістом файла розширень: Symfony пам'ятає свіжість кешу контейнера на весь процес (ConfigCache), тож інший
+        // набір розширень у тій самій теці мусить мати свою теку кешу
+        $file = $this->extensionsFile();
+
+        return parent::getCacheDir() . '/ext-' . substr(is_file($file) ? (string) md5_file($file) : 'none', 0, 8);
     }
 }
