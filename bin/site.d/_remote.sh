@@ -655,6 +655,14 @@ do_doctor() {
     echo "archived=$([ -f "$ROOT/ARCHIVED" ] && echo yes || echo no)"
     echo "tag=$(cur_tag)"
     [ -f "$ROOT/current/SITE_RELEASE" ] && sed 's/^/release./' "$ROOT/current/SITE_RELEASE"
+    # розширення релізу: рядок ext.<ім'я>=ref=… sha=… bundle=… loaded=yes|no (bin/site-extensions.php релізу)
+    if [ -f "$ROOT/current/config/site/extensions.php" ]; then
+        local ext
+        # проба може впасти (битий список: ext.error і код 1) — doctor пише це й перевіряє далі (set -e не обриває)
+        if [ "$RUNTIME" = docker ]; then ext="$(php_in "$ROOT/current" bin/site-extensions.php 2>&1)" || true
+        else ext="$(php_in "$ROOT/current" "$ROOT/current/bin/site-extensions.php" "$ROOT/current" 2>&1)" || true; fi
+        printf '%s\n' "$ext" | grep '^ext\.' || echo "ext.error=$(printf '%s' "$ext" | tail -n1)"
+    fi
     if [ "$RUNTIME" = fastpanel ]; then
         [ -n "${SITE_DOCROOT:-}" ] && echo "docroot=$(readlink -f "$SITE_DOCROOT" 2>/dev/null || echo '?')" && echo "docroot.want=$(readlink -f "$ROOT/current/public" 2>/dev/null || true)"
         echo "php=$("${SITE_PHP:-php}" -r 'echo PHP_VERSION;' 2>/dev/null || echo '?')"

@@ -21,6 +21,7 @@ site-<key>/
 ├── translations/servicesite.*.yaml # → translations/site/ рушія: бренд-тексти, що перекривають дефолти
 ├── templates/                      # → templates/site/ рушія: свій дизайн (шаблони замість однойменних у рушії), необов'язково
 ├── public/                         # → public/ рушія: корінь сайту (/assets/*, llms.txt, іконки), необов'язково
+├── config/extensions/<ім'я>.yaml   # → config/site/extensions/: конфіг бандла-розширення (розділ «Розширення»), необов'язково
 ├── content/                        # початкові тексти (для нового сайту; на проді живуть у БД)
 ├── seo/                            # семантика, meta, технічні зауваження
 ├── studio/                         # промпти content-studio (без токенів)
@@ -28,7 +29,8 @@ site-<key>/
 ```
 
 Клієнтського PHP у паку нема: потрібна функція — PR у рушій (як у shop-engine, п. 8 консиліуму 06.10). Свій дизайн —
-є: Twig-шаблони в `templates/` паку (розділ «Свій дизайн»), без PHP.
+є: Twig-шаблони в `templates/` паку (розділ «Свій дизайн»), без PHP. Код, потрібний лише одному сайту, живе в окремому
+репо як Symfony-бандл, а пак підключає його на тезі (розділ «Розширення»).
 
 **Корінь сайту `public/` (з 02.12.2026).** Файли віддає nginx раніше за PHP рушія за тим самим шляхом: `public/assets/style.css`
 → `/assets/style.css`, `public/llms.txt`, `public/favicon.ico`. `robots.txt` і `sitemap*.xml` у `public/` — відмова: їх віддає рушій (noindex міста → `Disallow: /`, адреси з БД).
@@ -564,6 +566,68 @@ parameters:
 `docker-compose.local.yml`: проєкт `service-engine`, nginx на `8113`, MySQL на `33113` (БД/юзер/пароль `service_engine`).
 Dev-хости: `<slug>.localhost:8113` (апекс-місто сайту), `<city>.<slug>.localhost:8113`, адмінка `service-sites.localhost:8113`.
 Пак підключається тими самими трьома копіюваннями, що й на проді.
+
+## Розширення: додатковий бандл сайту з окремого репо (з 10.12.2026)
+
+Сайту потрібен свій PHP (звіти, інтеграція, свій розділ адмінки), але рушію ця функція не потрібна. Тоді код живе в
+окремому git-репо як Symfony-бандл, а пак підключає його на тезі чи коміті:
+
+```yaml
+# site.yaml паку
+extensions:
+    - name: reports                        # з латинської літери, далі a-z, 0-9, '-': тека extensions/<name>, config/extensions/<name>.yaml
+      repo: acme/reports                   # GitHub owner/name (через ssh, як repo паку) або шлях: /…, ./…, ../… (від теки паку)
+      ref: v1.2.0                          # тег версії або повний sha (40 hex); гілки заборонені — реліз має відтворюватись
+      bundle: Acme\Reports\ReportsBundle   # клас бандла у своєму просторі імен (не App\)
+```
+
+Конфіг бандла — необов'язковий `config/extensions/<name>.yaml` паку, звичайний конфіг Symfony під alias бандла.
+Файл без запису в `extensions` — помилка `bin/site validate`.
+
+```yaml
+# config/extensions/reports.yaml паку
+reports:
+    title: 'Звіти'
+```
+
+**Що робить `bin/site deploy`:**
+1. validate паку: формат записів, імена без повторів, ref — тег версії чи sha, конфіг без запису. Рушій коміту, що деплоїться,
+   має підтримувати розширення (`src/Extension/SiteExtensions.php`); старіший рушій + пак з `extensions` — відмова до відправки.
+2. `git fetch --depth 1` тегу чи sha. У реліз `extensions/<name>/` іде лише `composer.json`, `src/`, `templates/`,
+   `migrations/`, `translations/`, `config/`, `LICENSE*`; тести, README і `.git` — ні.
+3. Звірка з рушієм, поки на сервер нічого не пішло. Кожен пакет із `require` розширення (крім `php`, `ext-*`, `lib-*`) має
+   бути в `composer.lock` рушія з версією, що задовольняє обмеження (`^`, `~`, `*`, `>=`, `||`, діапазон `a - b`); віртуальний
+   пакет (`provide`/`replace`, напр. `psr/log-implementation`) — з обмеженням постачальника, що перетинається з потрібним. Клас
+   бандла має знаходитись за `autoload.psr-4` розширення: файл оголошує саме цей простір імен і клас. Інакше деплой зупиняється й називає пакет чи клас. Своїх
+   залежностей розширення не ставить: потрібен новий пакет — PR у рушій.
+4. `config/site/extensions.php` релізу (ім'я → бандл, шлях, ref, sha, PSR-4) і конфіг → `config/site/extensions/<name>.yaml`.
+   ref і sha входять у хеш паку (новий тег розширення = новий тег релізу, і `bin/site sync` його бачить) та в `SITE_RELEASE`
+   рядком `extension.<name>=<ref> <sha12>`.
+
+**Що робить ядро** (`src/Kernel.php`, `App\Extension\SiteExtensions`). Реєструє PSR-4 розширення (composer рушія про
+нього не знає) і додає бандл після бандлів рушія. Далі імпортує `config/site/extensions/<name>.yaml` та маршрути з
+`config/routes.yaml` (чи `.php`) розширення. Без `config/site/extensions.php` ядро таке саме, як до цієї функції. Клас
+бандла не знайдено — ядро не піднімається з повідомленням, де є ім'я розширення й клас: smoke кандидата падає, `current`
+не перемикається.
+
+**Як писати розширення:**
+- бандл (`AbstractBundle`) у своєму просторі імен; шаблони з `templates/` доступні як `@<ім'я бандла без Bundle>/…`
+  (`@Reports/index.html.twig`);
+- маршрути — `config/routes.yaml` у корені репо (напр. `resource: ../src/Controller/`, `type: attribute`); розділ адмінки
+  — шлях `/admin/…`, тоді його закриває firewall рушія;
+- міграції: бандл сам додає свою теку в `prependExtension` → `doctrine_migrations.migrations_paths`
+  (`'Acme\Reports\Migrations' => $this->getPath().'/migrations'`), і migrate деплою їх виконує. Міграція з DDL на MySQL —
+  з `isTransactional(): false`, бо MySQL комітить DDL сам і migrate падає з «There is no active transaction». Таблиці — зі
+  своїм префіксом (`acme_…`);
+- приклад з усім цим — фікстура `tests/Fixtures/extension-reports`: сервіс із конфігом, контролер, шаблон, функція Twig, міграція.
+
+**Живі шаблони розширень не бачать.** Шаблон, який пише студія чи адмінка (`theme:write`), не може викликати функцій
+Twig розширення чи підключати `@<бандл>/…`: білий список `LiveThemePolicy` не розширюється. Своє розширення показує на своїх
+маршрутах.
+
+**Відкат.** Реліз без розширення після релізу з ним працює. Таблиці розширення й записи його міграцій у
+`doctrine_migration_versions` лишаються, migrate попереднього релізу на них не падає, маршрути розширення дають 404.
+Прибрати дані можна лише вручну й свідомо.
 
 ## Редиректи зі старого сайту
 
