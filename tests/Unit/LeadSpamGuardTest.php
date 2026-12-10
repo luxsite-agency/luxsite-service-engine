@@ -74,6 +74,20 @@ final class LeadSpamGuardTest extends TestCase
         self::assertNull($this->reason(['phone' => '0671234567', 'name' => 'Іван']));
     }
 
+    /** Правила вмісту окремо (приймач /__lead): без пастки website, мітки _ft і телефону; сміття, посилання й latin_only — як у blockReason */
+    public function testContentReasonSkipsHoneypotTimeAndPhone(): void
+    {
+        $content = fn (array $post, string $locale = 'en'): ?string => $this->guard->contentReason(Request::create('/__lead', 'POST', $post), $locale);
+
+        self::assertNull($content(['website' => 'https://ann.example', '_ft' => 'forged', 'phone' => '12', 'name' => 'Ann', 'message' => 'Call me back please']));
+        self::assertSame('junk:name', $content(['name' => '<b>Bot</b>']));
+        self::assertSame('junk:message', $content(['message' => "1' union select password from users"]));
+        self::assertSame('url:message', $content(['message' => 'https://a.example.com https://b.example.com https://c.example.com']));
+        self::assertNull($content(['message' => 'Hello, I need help with my workers compensation claim today']), 'en — латиниця нормальна');
+        self::assertSame('latin-only', $content(['message' => 'Hello, I need help with my workers compensation claim today'], 'ru'));
+        self::assertSame('honeypot', $this->reason(['website' => 'x', 'phone' => '0671234567']), 'blockReason — як був');
+    }
+
     public function testHoneypot(): void
     {
         self::assertSame('honeypot', $this->reason(['website' => 'x', 'phone' => '0671234567']));

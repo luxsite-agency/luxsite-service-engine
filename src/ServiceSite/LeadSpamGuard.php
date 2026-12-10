@@ -185,6 +185,21 @@ final class LeadSpamGuard
             return $reason;
         }
 
+        return $this->contentReason($request, $locale, $strictFields, $textFields);
+    }
+
+    /**
+     * Лише правила вмісту: сміття й SQL у полях, посилання, latin_only за мовою сторінки, Turnstile (якщо задано), — без
+     * пастки website, мітки _ft і правил телефону. Для приймача /__lead (app.site_receiver): розмітку форм пак переносить
+     * як є, тож мітки часу в ній нема, website там може бути звичайним полем, а телефону — не бути (phone_or_email).
+     *
+     * @param list<string> $strictFields
+     * @param list<string> $textFields
+     */
+    public function contentReason(Request $request, string $locale = 'uk', array $strictFields = ['name'], array $textFields = ['message']): ?string
+    {
+        $post = $request->request;
+
         foreach ($strictFields as $field) {
             $value = (string) $post->get($field, '');
 
