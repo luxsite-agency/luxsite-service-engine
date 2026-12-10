@@ -5,11 +5,15 @@
 
 namespace App;
 
+use App\Extension\SiteExtensions;
 use App\ServiceSite\CalculatorRoutes;
 use App\ServiceSite\CatalogUrls;
 use App\ServiceSite\LocalizedRoutes;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\Config\Loader\LoaderInterface;
+use Symfony\Component\Config\Resource\FileExistenceResource;
+use Symfony\Component\Config\Resource\FileResource;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Kernel as BaseKernel;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
@@ -22,7 +26,11 @@ class Kernel extends BaseKernel
         configureContainer as private configureContainerDefaults;
         configureRoutes as private configureRoutesDefaults;
         loadRoutes as private loadRoutesDefaults;
+        registerBundles as private registerBundlesDefaults;
     }
+
+    /** false — ще не читали; null — файла розширень нема */
+    private SiteExtensions|false|null $extensions = false;
 
     /**
      * var/theme/templates — живі шаблони під токеном (ThemeService), перший шлях Twig; FilesystemLoader кидає виняток,
@@ -34,7 +42,45 @@ class Kernel extends BaseKernel
         if (!is_dir($dir)) {
             @mkdir($dir, 0775, true);
         }
+        // PSR-4 розширень — до parent::boot(): список бандлів береться з кешу (…bundles.php) без registerBundles()
+        $this->extensions()?->registerAutoload();
         parent::boot();
+    }
+
+    /** Файл розширень — ресурс контейнера: у debug зміна чи поява файла перебудовує кеш (і список бандлів) */
+    protected function build(ContainerBuilder $container): void
+    {
+        parent::build($container);
+        $file = $this->extensionsFile();
+        $container->addResource(is_file($file) ? new FileResource($file) : new FileExistenceResource($file));
+    }
+
+    /**
+     * Розширення паку (site.yaml → extensions): bin/site deploy кладе код у extensions/<ім'я>/ релізу й генерує цей файл.
+     * protected — тестове ядро (tests/Support/ExtensionKernel) бере розширення з тимчасової теки.
+     */
+    protected function extensionsFile(): string
+    {
+        return $this->getProjectDir() . '/config/site/extensions.php';
+    }
+
+    private function extensions(): ?SiteExtensions
+    {
+        if ($this->extensions === false) {
+            $this->extensions = SiteExtensions::load($this->extensionsFile(), $this->getProjectDir());
+        }
+
+        return $this->extensions;
+    }
+
+    /**
+     * Бандли рушія (config/bundles.php) і, якщо є config/site/extensions.php, — бандли розширень паку (PSR-4 кожного
+     * реєструється тут, до контейнера: composer рушія про них не знає). Файла нема — як без розширень.
+     */
+    public function registerBundles(): iterable
+    {
+        yield from $this->registerBundlesDefaults();
+        yield from $this->extensions()?->bundles() ?? [];
     }
 
     /**
@@ -57,6 +103,10 @@ class Kernel extends BaseKernel
 
         if ('test' !== $this->environment) {
             $container->import($this->getConfigDir().'/site/parameters.local.yaml', null, 'not_found');
+        }
+        // конфіг розширень із паку (config/extensions/<ім'я>.yaml → config/site/extensions/<ім'я>.yaml релізу)
+        foreach ($this->extensions()?->names() ?? [] as $name) {
+            $container->import(\dirname($this->extensionsFile()) . '/extensions/' . $name . '.yaml', null, 'not_found');
         }
     }
 
@@ -86,6 +136,10 @@ class Kernel extends BaseKernel
         // калькулятор: адреса з паку або типова за режимом (CalculatorRoutes через CalculatorRouteLoader); тут лише валідація параметра
         CalculatorRoutes::normalizePath($this->container->getParameter('app.calculator.path'));
         $routes->import('.', 'calculator');
+        // маршрути розширень паку: config/routes.yaml (чи .php) у репо розширення
+        foreach ($this->extensions()?->routeFiles() ?? [] as $file) {
+            $routes->import($file);
+        }
     }
 
     /**

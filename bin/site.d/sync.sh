@@ -50,12 +50,22 @@ for key in "${keys[@]}"; do
 ' "$doc" | sed -n 's/^release.engine_sha=//p' | head -n1)"
     have_pack="$(printf '%s
 ' "$doc" | sed -n 's/^release.pack_hash=//p' | head -n1)"
-    # хеш паку — та сама формула, що в deploy.sh (config/parameters.yaml, themes/<key>, translations, templates): змінився пак → деплой
-    want_pack=""
-    pack_dir="$S_PACK"; case "$pack_dir" in "" | /*) ;; *) pack_dir="$SITE_ENGINE_DIR/$pack_dir" ;; esac
+    # хеш паку — pack_hash з _lib.sh, як у deploy.sh (з ref/sha розширень): змінився пак чи тег розширення → деплой.
+    # Пак — звідки його бере deploy (pack_source: локальна тека або клон repo); не взявся — «?», і deploy скаже чому.
+    want_pack="" pack_dir=""
+    swork="$(mktemp -d "${TMPDIR:-/tmp}/site-sync-$key.XXXXXX")"
+    if [ -n "${SITE_PACK:-}$S_PACK$S_REPO" ]; then pack_dir="$( (pack_source "$swork") 2>/dev/null)" || want_pack="?"; fi
     if [ -n "$pack_dir" ] && [ -d "$pack_dir" ]; then
-        want_pack="$(cd "$pack_dir" && { find config/parameters.yaml "themes/$key" translations templates -type f 2>/dev/null || true; } | LC_ALL=C sort | xargs -r sha256sum | sha256sum | cut -c1-8)"
+        ext_lines="" ext_ok=1
+        while IFS=$'\t' read -r e_name e_repo e_ref e_bundle; do
+            [ -n "$e_name" ] || continue
+            if e_sha="$(ext_sha "$(ext_src "$pack_dir" "$e_repo")" "$e_ref")" && [ -n "$e_sha" ]; then
+                ext_lines+="$e_name $e_ref $e_sha $e_bundle"$'\n'
+            else ext_ok=0; fi
+        done < <(ext_list "$pack_dir")
+        if [ "$ext_ok" = 1 ]; then want_pack="$(pack_hash "$pack_dir" "$key" "$ext_lines")"; else want_pack="?ext"; fi
     fi
+    rm -rf "$swork"
     if [ "$DRY_RUN" = 1 ]; then have=""; fi
     if [ "$have" = "$want" ] && { [ -z "$want_pack" ] || [ "$have_pack" = "$want_pack" ]; }; then same+=("$key: $want-$have_pack"); continue; fi
     log "$key: на сервері ${have:-нічого}-${have_pack:-}, у реєстрі $S_ENGINE ($want) + пак ${want_pack:-?} → deploy"

@@ -199,3 +199,80 @@ put() {
 get() {
     if is_local_host; then run cp -p "$1" "$2/"; else run rsync -a --partial -e "ssh -o BatchMode=yes" "$(ssh_dest):$1" "$2/"; fi
 }
+
+# pack_source <тимчасова тека> — тека паку сайту, як її бере deploy (і sync для хешу): SITE_PACK, pack з реєстру (шлях від
+# рушія), інакше клон repo (owner/name на GitHub чи URL) у <тимчасова тека>/pack. stdout — шлях; нема паку — die.
+pack_source() {
+    local p="${SITE_PACK:-$S_PACK}" url
+    if [ -n "$p" ]; then
+        case "$p" in /*) ;; *) p="$SITE_ENGINE_DIR/$p" ;; esac
+        printf '%s\n' "$p"; return 0
+    fi
+    [ -n "$S_REPO" ] || die "$S_KEY: нема паку (--pack, SITE_PACK, pack або repo у реєстрі)"
+    url="$S_REPO"; case "$url" in *:* | /*) ;; *) url="git@github.com:$S_REPO.git" ;; esac
+    log "клон паку $url"
+    git clone -q --depth 1 "$url" "$1/pack" || die "не вдалося клонувати пак $url"
+    printf '%s\n' "$1/pack"
+}
+
+# ---------- Розширення паку (site.yaml extensions; docs/site-pack.md, «Розширення») ----------
+# ext_list <тека паку> — рядки «name<TAB>repo<TAB>ref<TAB>bundle» (формат уже перевірив validate); нема — порожньо
+ext_list() {
+    "${SITE_PYTHON:-python3}" - "$1/site.yaml" <<'PY' | tr -d '\r'
+import os, sys, yaml
+f = sys.argv[1]
+meta = (yaml.safe_load(open(f, encoding="utf-8")) or {}) if os.path.isfile(f) else {}
+for e in meta.get("extensions") or []:
+    print("\t".join(str(e[k]) for k in ("name", "repo", "ref", "bundle")))
+PY
+}
+
+# ext_src <тека паку> <repo> — звідки брати код: шлях (абсолютний; ./ і ../ — відносно паку) або GitHub owner/name
+ext_src() {
+    case "$2" in
+        /*) printf '%s\n' "$2" ;;
+        ./* | ../*) (cd "$1/$2" 2>/dev/null && pwd) || printf '%s\n' "$1/$2" ;;
+        *) printf 'git@github.com:%s.git\n' "$2" ;;
+    esac
+}
+
+ext_want() { if [[ "$1" =~ ^[0-9a-f]{40}$ ]]; then printf '%s\n' "$1"; else printf 'refs/tags/%s\n' "$1"; fi; }
+
+# ext_sha <джерело> <ref> — повний sha коміту без завантаження коду (sync): тег — через ls-remote (анотований — розіменований), sha — як є
+ext_sha() {
+    if [[ "$2" =~ ^[0-9a-f]{40}$ ]]; then printf '%s\n' "$2"; return 0; fi
+    local out
+    out="$(git ls-remote "$1" "refs/tags/$2" "refs/tags/$2^{}" 2>/dev/null)" || return 1
+    [ -n "$out" ] || return 1
+    { grep -F "refs/tags/$2^{}" <<<"$out" || head -n1 <<<"$out"; } | head -n1 | cut -f1
+}
+
+# ext_fetch <джерело> <ref> <тека> — код розширення на ref (тег чи повний sha; гілки не беруться) у <тека>: лише
+# composer.json, src/, templates/, migrations/, translations/, config/, LICENSE* (тести, .git, README — ні). stdout: повний sha.
+ext_fetch() {
+    local src="$1" ref="$2" dest="$3" g sha paths
+    g="$(mktemp -d "${TMPDIR:-/tmp}/site-ext.XXXXXX")"
+    git init -q --bare "$g"
+    if ! git -C "$g" fetch -q --depth 1 --no-tags "$src" "$(ext_want "$ref")" 2>"$g/fetch.err"; then
+        sed 's/^/   git: /' "$g/fetch.err" >&2; rm -rf "$g"; return 1
+    fi
+    sha="$(git -C "$g" rev-parse --verify -q "FETCH_HEAD^{commit}")" || { rm -rf "$g"; return 1; }
+    mapfile -t paths < <(git -C "$g" ls-tree --name-only "$sha" | grep -E '^(composer\.json|src|templates|migrations|translations|config|LICENSE.*)$')
+    mkdir -p "$dest"
+    if [ "${#paths[@]}" -gt 0 ]; then git -C "$g" archive --format=tar "$sha" -- "${paths[@]}" | tar -x -C "$dest"; fi
+    rm -rf "$g"
+    printf '%s\n' "$sha"
+}
+
+# pack_hash <тека паку> <key> [рядки розширень «name ref sha bundle»] — хеш паку в тезі релізу (deploy, sync — одна формула).
+# Без розширень — як до них (config/parameters.yaml, themes/<key>, translations, templates, public; site.yaml — лише зі
+# static_immutable: міняє nginx релізу). З розширеннями — ще config/extensions/ паку і ref/sha кожного: новий тег розширення → новий реліз.
+pack_hash() {
+    local files=(config/parameters.yaml "themes/$2" translations templates public)
+    grep -q '^static_immutable:' "$1/site.yaml" 2>/dev/null && files+=(site.yaml)
+    [ -z "${3-}" ] || files+=(config/extensions)
+    {
+        (cd "$1" && { find "${files[@]}" -type f 2>/dev/null || true; } | LC_ALL=C sort | xargs -r sha256sum)
+        [ -z "${3-}" ] || printf '%s\n' "$3"
+    } | sha256sum | cut -c1-8
+}

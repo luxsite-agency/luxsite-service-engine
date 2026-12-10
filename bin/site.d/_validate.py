@@ -5,6 +5,8 @@
 
   _validate.py registry <sites.yaml>
   _validate.py pack <тека рушія> <тека паку> <sites.yaml> [<key>]
+  _validate.py extension <composer.lock рушія> <тека розширення> <ім'я> <клас бандла>   (bin/site deploy, код уже взято;
+      успіх — JSON {"psr4": …} у stdout)
 
 Правила: docs/site-pack.md. Секретів ні в реєстрі, ні в паку бути не може — тут це перевіряється грубо (назви файлів,
 шаблони DSN/токенів), тонке — guard у CI рушія.
@@ -26,6 +28,14 @@ PUBLIC_EXT = {".css", ".js", ".mjs", ".map", ".txt", ".xml", ".json", ".webmanif
               ".avif", ".svg", ".ico", ".woff", ".woff2", ".ttf", ".otf", ".pdf"}
 PUBLIC_RESERVED = ("themes", "media", "theme-live", "bundles", "build")
 MAX_PACK_MB = 30
+# розширення паку (site.yaml extensions): ім'я, джерело, ref (тег версії чи повний sha, не гілка), клас бандла
+EXT_KEYS = {"name", "repo", "ref", "bundle"}
+EXT_NAME_RE = re.compile(r"^[a-z][a-z0-9-]{0,39}$")  # з літери: суто числове ім'я PHP зробив би цілим ключем
+EXT_REPO_RE = re.compile(r"^(?:[\w.-]+/[\w.-]+|/\S+|\.\.?/\S*)$")
+EXT_REF_RE = re.compile(r"^(?:[0-9a-f]{40}|v?\d+(?:\.\d+){0,3}(?:[-+][0-9A-Za-z][0-9A-Za-z.-]*)?)$")
+PHP_CLASS_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\\[A-Za-z_][A-Za-z0-9_]*)+$")
+# простори імен рушія: розширення їх не перекриває (класи рушія вантажить composer раніше, але нові класи туди — ні)
+ENGINE_NS = ("App\\", "DoctrineMigrations\\")
 MAX_FILE_MB = 5
 
 errors = []
@@ -336,6 +346,7 @@ def check_pack(engine_dir, pack_dir, reg_path, key=None):
                     err(f"{where}: site.yaml static_immutable: '{p}' — префікс теки від кореня, зі слешем у кінці (/assets/)")
                 elif p.split("/")[1] in PUBLIC_RESERVED:
                     err(f"{where}: site.yaml static_immutable: '{p}' — тека /{p.split('/')[1]}/ належить рушію чи deploy")
+    check_extensions(where, pack_dir, meta)
     # файли: секрети, розміри
     total = 0
     for dp, dirs, files in os.walk(pack_dir):
@@ -372,6 +383,253 @@ def check_pack(engine_dir, pack_dir, reg_path, key=None):
         warn(f"{where}: нема themes/{pkey}/ — тема лише з параметрів")
 
 
+def check_extensions(where, pack_dir, meta):
+    """site.yaml extensions і config/extensions/<ім'я>.yaml паку (docs/site-pack.md, «Розширення»)."""
+    ext = meta.get("extensions")
+    names = set()
+    if ext is not None:
+        if not isinstance(ext, list):
+            err(f"{where}: site.yaml extensions — список записів {{name, repo, ref, bundle}}")
+            ext = []
+        for i, e in enumerate(ext):
+            w = f"{where}: site.yaml extensions[{i}]"
+            if not isinstance(e, dict):
+                err(f"{w} — запис {{name, repo, ref, bundle}}")
+                continue
+            for k in sorted(set(e) - EXT_KEYS):
+                err(f"{w}: невідомий ключ '{k}' (лише name, repo, ref, bundle)")
+            for k in sorted(EXT_KEYS - set(e)):
+                err(f"{w}: нема {k}")
+            name = str(e.get("name", ""))
+            if "name" in e and not EXT_NAME_RE.match(name):
+                err(f"{w}: name '{name}' — з латинської літери, далі a-z, 0-9, '-', до 40 символів")
+            elif name in names:
+                err(f"{w}: розширення '{name}' уже є — імена не повторюються")
+            names.add(name)
+            repo = str(e.get("repo", ""))
+            if "repo" in e and not EXT_REPO_RE.match(repo):
+                err(f"{w}: repo '{repo}' — owner/name на GitHub або шлях до теки репо (/…, ./…, ../…)")
+            ref = str(e.get("ref", ""))
+            if "ref" in e and not EXT_REF_RE.match(ref):
+                err(f"{w}: ref '{ref}' — тег версії (v1.2.0) або повний sha коміту (40 hex); гілки (main…) заборонені: реліз має бути відтворюваним")
+            bundle = str(e.get("bundle", ""))
+            if "bundle" in e and not PHP_CLASS_RE.match(bundle):
+                err(f"{where}: site.yaml extensions[{i}]: bundle '{bundle}' — повне ім'я класу з простором імен (Acme\\Reports\\ReportsBundle)")
+            elif bundle.startswith(ENGINE_NS):
+                err(f"{w}: bundle '{bundle}' — простір імен рушія; розширення живе у своєму")
+    cdir = os.path.join(pack_dir, "config", "extensions")
+    if os.path.isdir(cdir):
+        for f in sorted(os.listdir(cdir)):
+            rel = f"config/extensions/{f}"
+            if not f.endswith(".yaml") or os.path.isdir(os.path.join(cdir, f)):
+                err(f"{where}: {rel} — тут лише <ім'я розширення>.yaml")
+                continue
+            if f[:-5] not in names:
+                err(f"{where}: {rel} — розширення '{f[:-5]}' нема в site.yaml extensions (конфіг без розширення)")
+            try:
+                load(os.path.join(cdir, f))
+            except Exception as e:  # noqa: BLE001
+                err(f"{where}: {rel} не читається ({e})")
+
+
+# ---------- обмеження версій Composer (підмножина: ^ ~ * x.y.* >= <= > < != = діапазон «a - b», ||, AND пробілом чи комою) ----------
+def _ver(v):
+    """'v8.1.11' → ((8, 1, 11, 0, стабільна 1 | передреліз 0), кількість частин) або None (dev-гілка)."""
+    v = str(v).strip()
+    if v[:1] in "vV":
+        v = v[1:]
+    if v.startswith("dev-") or v.endswith("-dev"):
+        return None
+    m = re.match(r"^(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:\.(\d+))?(?:[-+._]?([A-Za-z][0-9A-Za-z.-]*))?$", v)
+    if not m:
+        return None
+    parts = [x for x in m.group(1, 2, 3, 4) if x is not None]
+    nums = tuple(int(x) for x in parts) + (0,) * (4 - len(parts))
+    pre = (m.group(5) or "").lower()
+    stable = 1 if pre == "" or pre.startswith(("p", "pl", "patch")) else 0
+    return nums + (stable,), len(parts)
+
+
+def _bump(nums, n):
+    """Межа зверху: n-та частина +1, решта нулі (передреліз 0 — найменша версія цього рівня)."""
+    out = list(nums[:4])
+    out[n - 1] += 1
+    for i in range(n, 4):
+        out[i] = 0
+    return tuple(out) + (0,)
+
+
+def _one(c, v):
+    c = c.split("@")[0].strip()
+    if c in ("", "*"):
+        return True
+    m = re.fullmatch(r"(>=|<=|!=|==|>|<|=|\^|~)?(.+)", c)
+    op, rest = m.group(1) or "", m.group(2)
+    if re.fullmatch(r"v?\d+(\.\d+)*\.[*xX]", rest) and op in ("", "="):
+        parsed = _ver(re.sub(r"\.[*xX]$", "", rest))
+        if not parsed:
+            return False
+        lo, n = parsed
+        return lo[:4] + (0,) <= v < _bump(lo, n)
+    parsed = _ver(rest)
+    if not parsed:
+        return False
+    t, n = parsed
+    if op == "^":
+        k = next((i for i in range(n) if t[i] != 0), n - 1)
+        return t <= v < _bump(t, k + 1)
+    if op == "~":
+        return t <= v < _bump(t, max(1, n - 1))
+    return {">=": v >= t, "<=": v <= t, ">": v > t, "<": v < t, "!=": v != t}.get(op, v == t)
+
+
+def satisfies(constraint, version):
+    """Чи задовольняє версія з composer.lock обмеження з require (dev-версії — лише точний збіг рядка)."""
+    parsed = _ver(version)
+    if parsed is None:
+        return str(constraint).strip() == str(version).strip()
+    v = parsed[0]
+    for alt in re.split(r"\s*\|\|?\s*", str(constraint).strip()):
+        hy = re.fullmatch(r"(\S+)\s+-\s+(\S+)", alt)
+        if hy:
+            lo, hi = _ver(hy.group(1)), _ver(hy.group(2))
+            if lo and hi and lo[0] <= v and (v <= hi[0] if hi[1] >= 3 else v < _bump(hi[0], hi[1])):
+                return True
+            continue
+        alt = re.sub(r"(>=|<=|!=|==|>|<|=|\^|~)\s+", r"\1", alt)
+        if all(_one(p, v) for p in re.split(r"\s*,\s*|\s+", alt) if p):
+            return True
+    return False
+
+
+def _clause_iv(c):
+    """Одне обмеження → інтервал (низ, включно, верх, включно); None — без межі; False — не розібрано."""
+    c = c.split("@")[0].strip()
+    if c in ("", "*"):
+        return (None, True, None, True)
+    m = re.fullmatch(r"(>=|<=|!=|==|>|<|=|\^|~)?(.+)", c)
+    op, rest = m.group(1) or "", m.group(2)
+    if re.fullmatch(r"v?\d+(\.\d+)*\.[*xX]", rest) and op in ("", "="):
+        parsed = _ver(re.sub(r"\.[*xX]$", "", rest))
+        return (parsed[0][:4] + (0,), True, _bump(parsed[0], parsed[1]), False) if parsed else False
+    parsed = _ver(rest)
+    if not parsed:
+        return False
+    t, n = parsed
+    if op == "^":
+        k = next((i for i in range(n) if t[i] != 0), n - 1)
+        return (t, True, _bump(t, k + 1), False)
+    if op == "~":
+        return (t, True, _bump(t, max(1, n - 1)), False)
+    return {">=": (t, True, None, True), ">": (t, False, None, True), "<=": (None, True, t, True), "<": (None, True, t, False),
+            "!=": (None, True, None, True)}.get(op, (t, True, t, True))
+
+
+def _isect(a, b):
+    """Перетин двох інтервалів або None."""
+    alo, alin, ahi, ahin = a
+    blo, blin, bhi, bhin = b
+    if alo is None or (blo is not None and (blo > alo or (blo == alo and not blin))):
+        lo, lin = blo, blin
+    else:
+        lo, lin = alo, alin
+    if ahi is None or (bhi is not None and (bhi < ahi or (bhi == ahi and not bhin))):
+        hi, hin = bhi, bhin
+    else:
+        hi, hin = ahi, ahin
+    if lo is not None and hi is not None and (lo > hi or (lo == hi and not (lin and hin))):
+        return None
+    return (lo, lin, hi, hin)
+
+
+def _alternatives(constraint):
+    """Обмеження Composer → список інтервалів (альтернативи ||); нерозібрані частини відкидаються."""
+    out = []
+    for alt in re.split(r"\s*\|\|?\s*", str(constraint).strip()):
+        hy = re.fullmatch(r"(\S+)\s+-\s+(\S+)", alt)
+        if hy:
+            lo, hi = _ver(hy.group(1)), _ver(hy.group(2))
+            if lo and hi:
+                out.append((lo[0], True, hi[0], True) if hi[1] >= 3 else (lo[0], True, _bump(hi[0], hi[1]), False))
+            continue
+        alt = re.sub(r"(>=|<=|!=|==|>|<|=|\^|~)\s+", r"\1", alt)
+        iv = (None, True, None, True)
+        for part in [p for p in re.split(r"\s*,\s*|\s+", alt) if p]:
+            c = _clause_iv(part)
+            iv = _isect(iv, c) if c is not False and iv is not None else None
+        if iv is not None:
+            out.append(iv)
+    return out
+
+
+def overlaps(a, b):
+    """Чи є версія, що задовольняє обидва обмеження (require розширення і provide/replace пакета з composer.lock)."""
+    return any(_isect(x, y) is not None for x in _alternatives(a) for y in _alternatives(b))
+
+
+def check_extension(lock_path, ext_dir, name, bundle):
+    """Код розширення вже взято (bin/site deploy): require — у composer.lock рушія, бандл — за PSR-4 розширення."""
+    where = f"розширення {name}"
+    try:
+        comp = json.load(open(os.path.join(ext_dir, "composer.json"), encoding="utf-8"))
+    except Exception as e:  # noqa: BLE001
+        err(f"{where}: composer.json не читається ({e})")
+        return None
+    try:
+        lock = json.load(open(lock_path, encoding="utf-8"))
+    except Exception as e:  # noqa: BLE001
+        err(f"{where}: composer.lock рушія не читається ({e})")
+        return None
+    # пакет у lock: встановлена версія; provide/replace — обмеження, яке пакет-постачальник оголошує (self.version — його версія)
+    have = {}
+    for p in lock.get("packages") or []:
+        have.setdefault(p["name"], []).append(("version", p.get("version", ""), p["name"]))
+        for kind in ("replace", "provide"):
+            for n, c in (p.get(kind) or {}).items():
+                if c == "self.version":
+                    have.setdefault(n, []).append(("version", p.get("version", ""), p["name"]))
+                else:
+                    have.setdefault(n, []).append((kind, str(c), p["name"]))
+    for pkg, c in (comp.get("require") or {}).items():
+        if pkg == "php" or pkg.startswith(("ext-", "lib-", "composer-")):
+            continue
+        if pkg not in have:
+            err(f"{where}: пакета {pkg} ({c}) нема в composer.lock рушія — розширення не ставить своїх залежностей; додайте пакет у рушій або приберіть із require")
+        elif not any(satisfies(c, v) if kind == "version" else overlaps(c, v) for kind, v, _ in have[pkg]):
+            got = ", ".join(v if kind == "version" else f"{v} ({kind} від {src})" for kind, v, src in have[pkg])
+            err(f"{where}: {pkg} {c} — у composer.lock рушія {got}")
+    psr4 = (comp.get("autoload") or {}).get("psr-4") or {}
+    if not isinstance(psr4, dict) or not psr4:
+        err(f"{where}: composer.json — нема autoload.psr-4")
+        return None
+    norm = {}
+    for prefix, dirs in psr4.items():
+        dirs = [dirs] if isinstance(dirs, str) else list(dirs or [])
+        if not prefix or not prefix.endswith("\\") or prefix.startswith(ENGINE_NS):
+            err(f"{where}: autoload.psr-4 '{prefix}' — власний простір імен із «\\» у кінці, не рушія (App\\)")
+        for d in dirs:
+            if d.startswith("/") or ".." in d.split("/"):
+                err(f"{where}: autoload.psr-4 '{prefix}' → '{d}' — тека всередині розширення")
+        norm[prefix] = [d if d.endswith("/") or d == "" else d + "/" for d in dirs]
+    found = False
+    for prefix, dirs in sorted(norm.items(), key=lambda kv: -len(kv[0])):
+        if not bundle.startswith(prefix):
+            continue
+        rel = bundle[len(prefix):].replace("\\", "/") + ".php"
+        ns, short = bundle.rsplit("\\", 1)
+        for d in dirs:
+            f = os.path.join(ext_dir, d, rel)
+            if not os.path.isfile(f):
+                continue
+            src = open(f, encoding="utf-8", errors="ignore").read()
+            declared = re.search(r"^\s*namespace\s+([A-Za-z0-9_\\]+)\s*[;{]", src, re.M)
+            if declared and declared.group(1).strip("\\") == ns and re.search(r"^\s*(?:(?:final|abstract|readonly)\s+)*class\s+" + re.escape(short) + r"\b", src, re.M):
+                found = True
+    if not found:
+        err(f"{where}: клас бандла {bundle} не знайдено за PSR-4 розширення ({', '.join(f'{p} → {d}' for p, ds in norm.items() for d in ds)})")
+    return {"psr4": norm}
+
+
 def main():
     if len(sys.argv) < 3:
         print(__doc__)
@@ -379,6 +637,14 @@ def main():
     mode = sys.argv[1]
     if mode == "registry":
         check_registry(sys.argv[2])
+    elif mode == "extension":
+        res = check_extension(*sys.argv[2:6])
+        for e in errors:
+            print(f"ПОМИЛКА: {e}", file=sys.stderr)
+        if errors:
+            return 1
+        print(json.dumps(res, ensure_ascii=False))
+        return 0
     elif mode == "pack":
         engine_dir, pack_dir, reg_path = sys.argv[2:5]
         key = sys.argv[5] if len(sys.argv) > 5 else None

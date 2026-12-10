@@ -268,6 +268,8 @@ services:
     # this creates a service per class whose id is the fully-qualified class name
     App\:
         resource: '../src/'
+        # розширення паку (SiteExtensions) читає ядро до контейнера — не сервіс
+        exclude: '../src/Extension/'
 
     # маршрути калькулятора (адреса з паку або типова за режимом) — Kernel::configureRoutes імпортує тип «calculator»
     App\ServiceSite\CalculatorRouteLoader:
