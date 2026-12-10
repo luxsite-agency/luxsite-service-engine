@@ -49,14 +49,7 @@ fi
 # --- пак ---
 work="$(mktemp -d "${TMPDIR:-/tmp}/site-deploy-$key.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
-pack="${pack:-$S_PACK}"
-if [ -z "$pack" ]; then
-    [ -n "$S_REPO" ] || die "$key: нема паку (--pack, SITE_PACK, pack або repo у реєстрі)"
-    url="$S_REPO"; case "$url" in *:* | /*) ;; *) url="git@github.com:$S_REPO.git" ;; esac
-    log "клон паку $url"
-    git clone -q --depth 1 "$url" "$work/pack" || die "не вдалося клонувати пак $url"
-    pack="$work/pack"
-fi
+[ -n "$pack" ] || pack="$(pack_source "$work")" || exit 1
 [ -d "$pack" ] || die "нема теки паку $pack"
 pack="$(cd "$pack" && pwd)"
 [ -f "$pack/config/parameters.yaml" ] || die "у паку нема config/parameters.yaml ($pack)"
@@ -72,6 +65,10 @@ ext_lines="" ext_meta="$work/extensions.tsv"
 : > "$ext_meta"
 mapfile -t exts < <(ext_list "$pack")
 if [ "${#exts[@]}" -gt 0 ]; then
+    # рушій цього коміту має вміти розширення (ядро читає config/site/extensions.php) — інакше реліз пройшов би smoke без бандла
+    if ! git cat-file -e "$sha:src/Extension/SiteExtensions.php" 2>/dev/null || ! git show "$sha:src/Kernel.php" 2>/dev/null | grep -q 'SiteExtensions'; then
+        die "рушій $sha ($ref) не підтримує розширень паку (нема src/Extension/SiteExtensions.php), а пак оголошує extensions: деплойте новіший рушій (CHANGELOG, «Розширення паку») або приберіть extensions з site.yaml паку; на сервер нічого не відправлено"
+    fi
     git show "$sha:composer.lock" > "$work/engine.lock" 2>/dev/null || die "у рушії $sha нема composer.lock — розширення нема з чим звірити"
 fi
 for e in "${exts[@]}"; do

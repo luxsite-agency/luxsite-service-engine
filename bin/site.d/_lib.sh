@@ -200,6 +200,21 @@ get() {
     if is_local_host; then run cp -p "$1" "$2/"; else run rsync -a --partial -e "ssh -o BatchMode=yes" "$(ssh_dest):$1" "$2/"; fi
 }
 
+# pack_source <тимчасова тека> — тека паку сайту, як її бере deploy (і sync для хешу): SITE_PACK, pack з реєстру (шлях від
+# рушія), інакше клон repo (owner/name на GitHub чи URL) у <тимчасова тека>/pack. stdout — шлях; нема паку — die.
+pack_source() {
+    local p="${SITE_PACK:-$S_PACK}" url
+    if [ -n "$p" ]; then
+        case "$p" in /*) ;; *) p="$SITE_ENGINE_DIR/$p" ;; esac
+        printf '%s\n' "$p"; return 0
+    fi
+    [ -n "$S_REPO" ] || die "$S_KEY: нема паку (--pack, SITE_PACK, pack або repo у реєстрі)"
+    url="$S_REPO"; case "$url" in *:* | /*) ;; *) url="git@github.com:$S_REPO.git" ;; esac
+    log "клон паку $url"
+    git clone -q --depth 1 "$url" "$1/pack" || die "не вдалося клонувати пак $url"
+    printf '%s\n' "$1/pack"
+}
+
 # ---------- Розширення паку (site.yaml extensions; docs/site-pack.md, «Розширення») ----------
 # ext_list <тека паку> — рядки «name<TAB>repo<TAB>ref<TAB>bundle» (формат уже перевірив validate); нема — порожньо
 ext_list() {

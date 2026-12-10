@@ -658,8 +658,9 @@ do_doctor() {
     # розширення релізу: рядок ext.<ім'я>=ref=… sha=… bundle=… loaded=yes|no (bin/site-extensions.php релізу)
     if [ -f "$ROOT/current/config/site/extensions.php" ]; then
         local ext
-        if [ "$RUNTIME" = docker ]; then ext="$(php_in "$ROOT/current" bin/site-extensions.php 2>&1)"
-        else ext="$(php_in "$ROOT/current" "$ROOT/current/bin/site-extensions.php" "$ROOT/current" 2>&1)"; fi
+        # проба може впасти (битий список: ext.error і код 1) — doctor пише це й перевіряє далі (set -e не обриває)
+        if [ "$RUNTIME" = docker ]; then ext="$(php_in "$ROOT/current" bin/site-extensions.php 2>&1)" || true
+        else ext="$(php_in "$ROOT/current" "$ROOT/current/bin/site-extensions.php" "$ROOT/current" 2>&1)" || true; fi
         printf '%s\n' "$ext" | grep '^ext\.' || echo "ext.error=$(printf '%s' "$ext" | tail -n1)"
     fi
     if [ "$RUNTIME" = fastpanel ]; then

@@ -30,7 +30,7 @@ PUBLIC_RESERVED = ("themes", "media", "theme-live", "bundles", "build")
 MAX_PACK_MB = 30
 # розширення паку (site.yaml extensions): ім'я, джерело, ref (тег версії чи повний sha, не гілка), клас бандла
 EXT_KEYS = {"name", "repo", "ref", "bundle"}
-EXT_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
+EXT_NAME_RE = re.compile(r"^[a-z][a-z0-9-]{0,39}$")  # з літери: суто числове ім'я PHP зробив би цілим ключем
 EXT_REPO_RE = re.compile(r"^(?:[\w.-]+/[\w.-]+|/\S+|\.\.?/\S*)$")
 EXT_REF_RE = re.compile(r"^(?:[0-9a-f]{40}|v?\d+(?:\.\d+){0,3}(?:[-+][0-9A-Za-z][0-9A-Za-z.-]*)?)$")
 PHP_CLASS_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\\[A-Za-z_][A-Za-z0-9_]*)+$")
@@ -402,7 +402,7 @@ def check_extensions(where, pack_dir, meta):
                 err(f"{w}: нема {k}")
             name = str(e.get("name", ""))
             if "name" in e and not EXT_NAME_RE.match(name):
-                err(f"{w}: name '{name}' — [a-z0-9-], з літери чи цифри, до 40 символів")
+                err(f"{w}: name '{name}' — з латинської літери, далі a-z, 0-9, '-', до 40 символів")
             elif name in names:
                 err(f"{w}: розширення '{name}' уже є — імена не повторюються")
             names.add(name)
@@ -502,6 +502,71 @@ def satisfies(constraint, version):
     return False
 
 
+def _clause_iv(c):
+    """Одне обмеження → інтервал (низ, включно, верх, включно); None — без межі; False — не розібрано."""
+    c = c.split("@")[0].strip()
+    if c in ("", "*"):
+        return (None, True, None, True)
+    m = re.fullmatch(r"(>=|<=|!=|==|>|<|=|\^|~)?(.+)", c)
+    op, rest = m.group(1) or "", m.group(2)
+    if re.fullmatch(r"v?\d+(\.\d+)*\.[*xX]", rest) and op in ("", "="):
+        parsed = _ver(re.sub(r"\.[*xX]$", "", rest))
+        return (parsed[0][:4] + (0,), True, _bump(parsed[0], parsed[1]), False) if parsed else False
+    parsed = _ver(rest)
+    if not parsed:
+        return False
+    t, n = parsed
+    if op == "^":
+        k = next((i for i in range(n) if t[i] != 0), n - 1)
+        return (t, True, _bump(t, k + 1), False)
+    if op == "~":
+        return (t, True, _bump(t, max(1, n - 1)), False)
+    return {">=": (t, True, None, True), ">": (t, False, None, True), "<=": (None, True, t, True), "<": (None, True, t, False),
+            "!=": (None, True, None, True)}.get(op, (t, True, t, True))
+
+
+def _isect(a, b):
+    """Перетин двох інтервалів або None."""
+    alo, alin, ahi, ahin = a
+    blo, blin, bhi, bhin = b
+    if alo is None or (blo is not None and (blo > alo or (blo == alo and not blin))):
+        lo, lin = blo, blin
+    else:
+        lo, lin = alo, alin
+    if ahi is None or (bhi is not None and (bhi < ahi or (bhi == ahi and not bhin))):
+        hi, hin = bhi, bhin
+    else:
+        hi, hin = ahi, ahin
+    if lo is not None and hi is not None and (lo > hi or (lo == hi and not (lin and hin))):
+        return None
+    return (lo, lin, hi, hin)
+
+
+def _alternatives(constraint):
+    """Обмеження Composer → список інтервалів (альтернативи ||); нерозібрані частини відкидаються."""
+    out = []
+    for alt in re.split(r"\s*\|\|?\s*", str(constraint).strip()):
+        hy = re.fullmatch(r"(\S+)\s+-\s+(\S+)", alt)
+        if hy:
+            lo, hi = _ver(hy.group(1)), _ver(hy.group(2))
+            if lo and hi:
+                out.append((lo[0], True, hi[0], True) if hi[1] >= 3 else (lo[0], True, _bump(hi[0], hi[1]), False))
+            continue
+        alt = re.sub(r"(>=|<=|!=|==|>|<|=|\^|~)\s+", r"\1", alt)
+        iv = (None, True, None, True)
+        for part in [p for p in re.split(r"\s*,\s*|\s+", alt) if p]:
+            c = _clause_iv(part)
+            iv = _isect(iv, c) if c is not False and iv is not None else None
+        if iv is not None:
+            out.append(iv)
+    return out
+
+
+def overlaps(a, b):
+    """Чи є версія, що задовольняє обидва обмеження (require розширення і provide/replace пакета з composer.lock)."""
+    return any(_isect(x, y) is not None for x in _alternatives(a) for y in _alternatives(b))
+
+
 def check_extension(lock_path, ext_dir, name, bundle):
     """Код розширення вже взято (bin/site deploy): require — у composer.lock рушія, бандл — за PSR-4 розширення."""
     where = f"розширення {name}"
@@ -515,19 +580,24 @@ def check_extension(lock_path, ext_dir, name, bundle):
     except Exception as e:  # noqa: BLE001
         err(f"{where}: composer.lock рушія не читається ({e})")
         return None
+    # пакет у lock: встановлена версія; provide/replace — обмеження, яке пакет-постачальник оголошує (self.version — його версія)
     have = {}
     for p in lock.get("packages") or []:
-        have[p["name"]] = p.get("version", "")
+        have.setdefault(p["name"], []).append(("version", p.get("version", ""), p["name"]))
         for kind in ("replace", "provide"):
             for n, c in (p.get(kind) or {}).items():
-                have.setdefault(n, p.get("version", "") if c == "self.version" else "*")
+                if c == "self.version":
+                    have.setdefault(n, []).append(("version", p.get("version", ""), p["name"]))
+                else:
+                    have.setdefault(n, []).append((kind, str(c), p["name"]))
     for pkg, c in (comp.get("require") or {}).items():
         if pkg == "php" or pkg.startswith(("ext-", "lib-", "composer-")):
             continue
         if pkg not in have:
             err(f"{where}: пакета {pkg} ({c}) нема в composer.lock рушія — розширення не ставить своїх залежностей; додайте пакет у рушій або приберіть із require")
-        elif have[pkg] != "*" and not satisfies(c, have[pkg]):
-            err(f"{where}: {pkg} {c} — у composer.lock рушія {have[pkg]}")
+        elif not any(satisfies(c, v) if kind == "version" else overlaps(c, v) for kind, v, _ in have[pkg]):
+            got = ", ".join(v if kind == "version" else f"{v} ({kind} від {src})" for kind, v, src in have[pkg])
+            err(f"{where}: {pkg} {c} — у composer.lock рушія {got}")
     psr4 = (comp.get("autoload") or {}).get("psr-4") or {}
     if not isinstance(psr4, dict) or not psr4:
         err(f"{where}: composer.json — нема autoload.psr-4")
@@ -546,10 +616,14 @@ def check_extension(lock_path, ext_dir, name, bundle):
         if not bundle.startswith(prefix):
             continue
         rel = bundle[len(prefix):].replace("\\", "/") + ".php"
-        short = bundle.rsplit("\\", 1)[-1]
+        ns, short = bundle.rsplit("\\", 1)
         for d in dirs:
             f = os.path.join(ext_dir, d, rel)
-            if os.path.isfile(f) and re.search(r"^\s*(?:(?:final|abstract|readonly)\s+)*class\s+" + re.escape(short) + r"\b", open(f, encoding="utf-8", errors="ignore").read(), re.M):
+            if not os.path.isfile(f):
+                continue
+            src = open(f, encoding="utf-8", errors="ignore").read()
+            declared = re.search(r"^\s*namespace\s+([A-Za-z0-9_\\]+)\s*[;{]", src, re.M)
+            if declared and declared.group(1).strip("\\") == ns and re.search(r"^\s*(?:(?:final|abstract|readonly)\s+)*class\s+" + re.escape(short) + r"\b", src, re.M):
                 found = True
     if not found:
         err(f"{where}: клас бандла {bundle} не знайдено за PSR-4 розширення ({', '.join(f'{p} → {d}' for p, ds in norm.items() for d in ds)})")

@@ -575,7 +575,7 @@ Dev-хости: `<slug>.localhost:8113` (апекс-місто сайту), `<ci
 ```yaml
 # site.yaml паку
 extensions:
-    - name: reports                        # [a-z0-9-]: тека extensions/<name> релізу, config/extensions/<name>.yaml паку
+    - name: reports                        # з латинської літери, далі a-z, 0-9, '-': тека extensions/<name>, config/extensions/<name>.yaml
       repo: acme/reports                   # GitHub owner/name (через ssh, як repo паку) або шлях: /…, ./…, ../… (від теки паку)
       ref: v1.2.0                          # тег версії або повний sha (40 hex); гілки заборонені — реліз має відтворюватись
       bundle: Acme\Reports\ReportsBundle   # клас бандла у своєму просторі імен (не App\)
@@ -591,12 +591,14 @@ reports:
 ```
 
 **Що робить `bin/site deploy`:**
-1. validate паку: формат записів, імена без повторів, ref — тег версії чи sha, конфіг без запису.
+1. validate паку: формат записів, імена без повторів, ref — тег версії чи sha, конфіг без запису. Рушій коміту, що деплоїться,
+   має підтримувати розширення (`src/Extension/SiteExtensions.php`); старіший рушій + пак з `extensions` — відмова до відправки.
 2. `git fetch --depth 1` тегу чи sha. У реліз `extensions/<name>/` іде лише `composer.json`, `src/`, `templates/`,
    `migrations/`, `translations/`, `config/`, `LICENSE*`; тести, README і `.git` — ні.
 3. Звірка з рушієм, поки на сервер нічого не пішло. Кожен пакет із `require` розширення (крім `php`, `ext-*`, `lib-*`) має
-   бути в `composer.lock` рушія з версією, що задовольняє обмеження (`^`, `~`, `*`, `>=`, `||`, діапазон `a - b`). Клас
-   бандла має знаходитись за `autoload.psr-4` розширення. Інакше деплой зупиняється й називає пакет чи клас. Своїх
+   бути в `composer.lock` рушія з версією, що задовольняє обмеження (`^`, `~`, `*`, `>=`, `||`, діапазон `a - b`); віртуальний
+   пакет (`provide`/`replace`, напр. `psr/log-implementation`) — з обмеженням постачальника, що перетинається з потрібним. Клас
+   бандла має знаходитись за `autoload.psr-4` розширення: файл оголошує саме цей простір імен і клас. Інакше деплой зупиняється й називає пакет чи клас. Своїх
    залежностей розширення не ставить: потрібен новий пакет — PR у рушій.
 4. `config/site/extensions.php` релізу (ім'я → бандл, шлях, ref, sha, PSR-4) і конфіг → `config/site/extensions/<name>.yaml`.
    ref і sha входять у хеш паку (новий тег розширення = новий тег релізу, і `bin/site sync` його бачить) та в `SITE_RELEASE`

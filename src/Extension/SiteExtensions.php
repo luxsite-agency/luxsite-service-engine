@@ -43,8 +43,8 @@ final class SiteExtensions
         }
         $list = [];
         foreach ($data as $name => $e) {
-            if (!\is_string($name) || !preg_match('/^[a-z0-9][a-z0-9-]*$/', $name) || !\is_array($e) || !\is_string($e['bundle'] ?? null) || !\is_string($e['path'] ?? null)) {
-                throw new \LogicException(sprintf('%s: запис розширення «%s» некоректний (потрібні bundle і path).', $file, (string) $name));
+            if (!\is_string($name) || !preg_match('/^[a-z][a-z0-9-]*$/', $name) || !\is_array($e) || !\is_string($e['bundle'] ?? null) || !\is_string($e['path'] ?? null)) {
+                throw new \LogicException(sprintf('%s: запис розширення «%s» некоректний (ім\'я з латинської літери, потрібні bundle і path).', $file, (string) $name));
             }
             $psr4 = [];
             foreach ((array) ($e['psr4'] ?? []) as $prefix => $dirs) {
@@ -151,8 +151,12 @@ final class SiteExtensions
             }
             foreach ($dirs as $dir) {
                 $file = $this->dir($name) . '/' . trim($dir, '/') . '/' . str_replace('\\', '/', substr($class, \strlen($prefix))) . '.php';
-                $short = substr($class, (int) strrpos($class, '\\') + 1);
-                if (is_file($file) && preg_match('/^\s*(?:final\s+|abstract\s+|readonly\s+)*class\s+' . preg_quote($short, '/') . '\b/m', (string) file_get_contents($file))) {
+                $pos = (int) strrpos($class, '\\');
+                [$namespace, $short] = [substr($class, 0, $pos), substr($class, $pos + 1)];
+                $source = is_file($file) ? (string) file_get_contents($file) : '';
+                // повне ім'я: простір імен у файлі (не лише коротке ім'я класу)
+                if (preg_match('/^\s*namespace\s+([A-Za-z0-9_\\\\]+)\s*[;{]/m', $source, $m) && trim($m[1], '\\') === $namespace
+                    && preg_match('/^\s*(?:final\s+|abstract\s+|readonly\s+)*class\s+' . preg_quote($short, '/') . '\b/m', $source)) {
                     return true;
                 }
             }
