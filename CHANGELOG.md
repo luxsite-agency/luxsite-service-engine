@@ -4,6 +4,10 @@
 
 ## Невипущене
 
+- **Додаткові поля `app.custom_fields` для робіт/кейсів (`work`) і майстрів команди (`member`).** Так само, як для `item|post|category|page`:
+  поля описує пак, значення в JSON-колонці `extra`, адмінка показує їх сама, шаблони — `custom_fields(entity, locale)`.
+  Дія: виконати міграції (`Version20261210100000`: `service_work.extra`, `service_team_member.extra`); без `app.custom_fields.work|member` нічого не змінюється.
+
 - **Приймач `POST /__lead` і `POST /__visit` (`app.site_receiver`, типово вимкнено).** Для сайту, що переїжджає з
   воркера з власною розміткою форм: заявка → `ServiceLead` і Telegram, 303 на `_next` свого домену; звіти візитів і
   натиснутий дзвінок → Telegram. Канали заявки (`store`, `telegram`, `email`) вмикаються окремо; не прийняв жоден — 503 з телефоном. Захист: `Origin` свого домену (403), 6 запитів на хвилину з IP (429), honeypot `_honey`,
