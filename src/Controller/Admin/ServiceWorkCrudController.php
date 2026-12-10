@@ -32,6 +32,7 @@ use Vich\UploaderBundle\Form\Type\VichImageType;
 class ServiceWorkCrudController extends AbstractCrudController
 {
     use CancelActionTrait;
+    use RelationsTabTrait;
     use FieldHintTrait;
 
     /** У списку виноситься наперед: назва роботи, а не місто */
@@ -168,5 +169,7 @@ class ServiceWorkCrudController extends AbstractCrudController
             ->formatValue(static fn ($v, $e) => $e->getCity()?->getNameNomUk() ?? 'усі міста');
         yield AssociationField::new('item', 'Послуга')->onlyOnIndex()
             ->formatValue(static fn ($v, $e) => $e->getItem()?->getTitleUk() ?? 'усі послуги');
+
+        yield from $this->relationsTab('work', $this->customFields->has('work'));
     }
 }

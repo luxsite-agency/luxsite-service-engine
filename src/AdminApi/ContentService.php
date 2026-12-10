@@ -112,6 +112,7 @@ final class ContentService
         private readonly ImageInfo $images,
         private readonly ValidatorInterface $validator,
         private readonly RootSlugs $rootSlugs,
+        private readonly \App\ServiceSite\RelationManager $relations,
     ) {
     }
 
@@ -190,8 +191,23 @@ final class ContentService
         }
         $site = $this->site($siteSlug);
         $e = $this->find($site, $kind, $id);
-        $changed = $this->apply($kind, $e, $data);
+        // relations: {ключ app.relations: [slug_uk…]} — зв'язки з іншими записами (список замінює попередній)
+        $relations = $data['relations'] ?? null;
+        unset($data['relations']);
+        if ($relations !== null && !\is_array($relations)) {
+            throw new ApiProblem('relations — мапа {ключ: [slug_uk…]}', 422);
+        }
+        $changed = $data === [] && $relations !== null ? [] : $this->apply($kind, $e, $data);
         $this->validate($e, array_values(array_filter(['en', 'es'], static fn (string $l): bool => isset($changed['slug_' . $l]))));
+        foreach ((array) $relations as $key => $slugs) {
+            try {
+                $before = $this->relations->ids($e, (string) $key);
+                $this->relations->stageSlugs($e, (string) $key, (array) $slugs);
+            } catch (\InvalidArgumentException $ex) {
+                throw new ApiProblem($ex->getMessage(), 422);
+            }
+            $changed['relations.' . $key] = [$before, (array) $slugs];
+        }
         $this->em->flush();
         $this->audit('update', $kind, $e, $changed);
 
@@ -508,6 +524,14 @@ final class ContentService
         }
         if (ImageInfo::hasImage($kind)) {
             $row['image'] = $this->images->describe($kind, $e, $site);
+        }
+        // зв'язки app.relations (прямі): {ключ: [ід записів]}
+        $type = \App\ServiceSite\Relations::typeOf($e);
+        if ($type !== null && ($forward = $this->relations->relations()->forward($type, $e instanceof ServicePage ? $e->getParent()?->getSlugUk() : null)) !== []) {
+            $row['relations'] = [];
+            foreach ($forward as $def) {
+                $row['relations'][$def['key']] = $this->relations->ids($e, $def['key']);
+            }
         }
 
         return $row;
