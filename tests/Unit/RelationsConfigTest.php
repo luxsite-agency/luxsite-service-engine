@@ -49,6 +49,17 @@ final class RelationsConfigTest extends TestCase
         self::assertSame([], $r->forward('page', null));
     }
 
+    public function testParentsAcceptStringOrList(): void
+    {
+        $r = new Relations(['a' => ['from' => 'post', 'to' => 'page', 'to_parent' => ['team', 'staff']], 'b' => ['from' => 'post', 'to' => 'page', 'to_parent' => 'team']]);
+
+        self::assertSame(['team', 'staff'], $r->get('a')['to_parent']);
+        self::assertSame(['team'], $r->get('b')['to_parent']);
+        self::assertSame([], (new Relations(['c' => ['from' => 'post', 'to' => 'page']]))->get('c')['to_parent']);
+        $this->expectException(\InvalidArgumentException::class);
+        new Relations(['d' => ['from' => 'post', 'to' => 'page', 'to_parent' => [['x']]]]);
+    }
+
     public function testTypeOf(): void
     {
         self::assertSame('post', Relations::typeOf(new ServicePost()));

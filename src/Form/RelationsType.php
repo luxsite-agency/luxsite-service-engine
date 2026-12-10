@@ -63,7 +63,7 @@ final class RelationsType extends AbstractType
             });
         }
         foreach ($relations->reverse($type) as $def) {
-            $related = $this->manager->related($record, $def['reverse']['key']);
+            $related = $this->manager->all($record, $def['reverse']['key']);
             $choices = [];
             foreach ($related as $r) {
                 $choices[Relations::recordLabel($r)] = (int) $r->getId();
@@ -109,8 +109,8 @@ final class RelationsType extends AbstractType
         if ($def['multiple'] && $def['ordered']) {
             $parts[] = $def['primary'] ? 'Перший у списку — основний; порядок = порядок вибору.' : 'Порядок = порядок вибору.';
         }
-        if ($def['to_parent'] !== null) {
-            $parts[] = 'Лише сторінки з батьком «' . $def['to_parent'] . '».';
+        if ($def['to_parent'] !== []) {
+            $parts[] = 'Лише сторінки з батьком «' . implode('», «', $def['to_parent']) . '».';
         }
         if ($def['to_category'] !== []) {
             $parts[] = 'Розділи: ' . implode(', ', $def['to_category']) . '.';

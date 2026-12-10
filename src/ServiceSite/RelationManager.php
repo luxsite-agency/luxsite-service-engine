@@ -63,7 +63,7 @@ final class RelationManager
                 return [];
             }
             $rows = $conn->fetchFirstColumn(
-                'SELECT from_id FROM service_relation WHERE to_type = ? AND to_id = ? AND rel_key = ? ORDER BY id',
+                'SELECT from_id FROM service_relation WHERE to_type = ? AND to_id = ? AND rel_key = ? ORDER BY position, id',
                 [$type, $id, $def['key']],
             );
         }
@@ -78,6 +78,18 @@ final class RelationManager
      */
     public function related(object $entity, string $key, ?string $locale = null): array
     {
+        $active = array_values(array_filter($this->all($entity, $key), static fn (object $r): bool => !method_exists($r, 'isActive') || $r->isActive()));
+
+        return $this->locales->only($active, $locale);
+    }
+
+    /**
+     * Усі пов'язані записи без фільтра активності й мови (адмінка), у порядку зв'язку; ід, яких уже нема, пропускаються.
+     *
+     * @return list<object>
+     */
+    public function all(object $entity, string $key): array
+    {
         $resolved = $this->relations->resolve($key);
         $ids = $this->ids($entity, $key);
         if ($resolved === null || $ids === []) {
@@ -86,9 +98,6 @@ final class RelationManager
         $type = $resolved['reverse'] ? $resolved['def']['from'] : $resolved['def']['to'];
         $found = [];
         foreach ($this->em->getRepository(Relations::TYPES[$type])->findBy(['id' => $ids]) as $record) {
-            if (method_exists($record, 'isActive') && !$record->isActive()) {
-                continue;
-            }
             $found[$record->getId()] = $record;
         }
         $ordered = [];
@@ -98,7 +107,7 @@ final class RelationManager
             }
         }
 
-        return $this->locales->only($ordered, $locale);
+        return $ordered;
     }
 
     /** Основний запис зв'язку (primary: true — перший у списку), мовою сторінки; null — нема. */
@@ -290,9 +299,9 @@ final class RelationManager
         if ($fromSite !== null && $toSite !== null && $fromSite->getId() !== $toSite->getId()) {
             return false;
         }
-        if ($def['to_parent'] !== null) {
+        if ($def['to_parent'] !== []) {
             $parent = method_exists($record, 'getParent') ? $record->getParent() : null;
-            if ($parent === null || $parent->getSlugUk() !== $def['to_parent']) {
+            if ($parent === null || !\in_array($parent->getSlugUk(), $def['to_parent'], true)) {
                 return false;
             }
         }

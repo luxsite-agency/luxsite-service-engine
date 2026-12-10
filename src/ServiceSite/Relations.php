@@ -23,9 +23,9 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *       authors:                          # ключ зв'язку [a-z0-9_], до 40 символів
  *           from: post                    # звідки: item | post | category | page | work | member | review
  *           to: page                      # куди
- *           to_parent: member             # to: page — лише сторінки з цим батьком (slug_uk)
+ *           to_parent: member             # to: page — лише сторінки з цим батьком (slug_uk; можна списком [a, b])
  *           to_category: [vehicles]       # to: item — лише послуги цих розділів (slug_uk)
- *           from_parent: case             # from: page — зв'язок є лише в сторінок з цим батьком (slug_uk)
+ *           from_parent: case             # from: page — зв'язок є лише в сторінок з цим батьком (slug_uk; можна списком)
  *           multiple: true                # false = одне значення
  *           ordered: true                 # порядок вибору зберігається (інакше — за ід)
  *           primary: false                # true = перший у списку основний (related_primary), адресу й крихти сам не змінює; потребує multiple
@@ -50,7 +50,7 @@ final class Relations
 
     public const KEY_PATTERN = '/^[a-z0-9_]{1,40}$/';
 
-    /** @var array<string, array{key: string, from: string, from_parent: ?string, to: string, to_parent: ?string, to_category: list<string>, multiple: bool, ordered: bool, primary: bool, label: array<string, string>, reverse: ?array{key: string, label: array<string, string>}}> */
+    /** @var array<string, array{key: string, from: string, from_parent: list<string>, to: string, to_parent: list<string>, to_category: list<string>, multiple: bool, ordered: bool, primary: bool, label: array<string, string>, reverse: ?array{key: string, label: array<string, string>}}> */
     private readonly array $defs;
 
     /** @var array<string, string> зворотний ключ → прямий ключ */
@@ -77,13 +77,13 @@ final class Relations
                     throw new \InvalidArgumentException(sprintf('%s.%s: «%s» — очікується %s.', $where, $side, $type, implode(' | ', array_keys(self::TYPES))));
                 }
             }
-            $fromParent = self::slugOrNull($def['from_parent'] ?? null);
-            $toParent = self::slugOrNull($def['to_parent'] ?? null);
+            $fromParent = self::slugList($def['from_parent'] ?? null);
+            $toParent = self::slugList($def['to_parent'] ?? null);
             $toCategory = array_values(array_map('strval', (array) ($def['to_category'] ?? [])));
-            if ($fromParent !== null && $from !== 'page') {
+            if ($fromParent !== [] && $from !== 'page') {
                 throw new \InvalidArgumentException(sprintf('%s.from_parent: лише для from: page.', $where));
             }
-            if ($toParent !== null && $to !== 'page') {
+            if ($toParent !== [] && $to !== 'page') {
                 throw new \InvalidArgumentException(sprintf('%s.to_parent: лише для to: page.', $where));
             }
             if ($toCategory !== [] && $to !== 'item') {
@@ -174,7 +174,7 @@ final class Relations
     {
         $out = [];
         foreach ($this->defs as $def) {
-            if ($def['from'] === $type && ($def['from_parent'] === null || $def['from_parent'] === $parentSlug)) {
+            if ($def['from'] === $type && ($def['from_parent'] === [] || \in_array($parentSlug, $def['from_parent'], true))) {
                 $out[] = $def;
             }
         }
@@ -225,10 +225,20 @@ final class Relations
         ];
     }
 
-    private static function slugOrNull(mixed $value): ?string
+    /** Slug-и батьків: один рядок чи список; порожнє — без обмеження. @return list<string> */
+    private static function slugList(mixed $value): array
     {
-        $value = trim((string) $value);
+        $out = [];
+        foreach (\is_array($value) ? $value : [$value] as $slug) {
+            if (!\is_scalar($slug) && $slug !== null) {
+                throw new \InvalidArgumentException('app.relations: from_parent / to_parent — slug_uk або список slug_uk.');
+            }
+            $slug = trim((string) $slug);
+            if ($slug !== '') {
+                $out[] = $slug;
+            }
+        }
 
-        return $value === '' ? null : $value;
+        return $out;
     }
 }
