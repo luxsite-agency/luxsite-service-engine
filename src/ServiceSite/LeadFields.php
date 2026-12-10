@@ -85,9 +85,17 @@ final class LeadFields implements ResetInterface
         #[AutowireIterator('app.lead_option_source')]
         iterable $sources = [],
         private readonly ?LoggerInterface $logger = null,
+        #[Autowire('%app.lead.extra_fields%')]
+        array $extraFields = [],
     ) {
         $fields = [];
         $seen = [];
+        // app.lead.extra_fields (#80) — той самий набір додаткових полів іншим шляхом (поле форми name="<key>", значення
+        // в ServiceLead.extra); обидва разом можна, але той самий ключ в обох — помилка, а не мовчазне перекриття
+        $extraKeys = [];
+        foreach ($extraFields as $e) {
+            $extraKeys[\is_array($e) ? (string) ($e['key'] ?? '') : (string) $e] = true;
+        }
         foreach ($config as $i => $f) {
             $f = (array) $f;
             $key = (string) ($f['key'] ?? '');
@@ -97,6 +105,9 @@ final class LeadFields implements ResetInterface
             $type = (string) ($f['type'] ?? 'text');
             if (!\in_array($type, self::TYPES, true)) {
                 throw new \InvalidArgumentException(sprintf('app.lead_fields.%s: type — %s.', $key, implode('|', self::TYPES)));
+            }
+            if (isset($extraKeys[$key])) {
+                throw new \InvalidArgumentException(sprintf('app.lead_fields.%s: ключ «%s» уже є в app.lead.extra_fields — одне поле має бути в одному з двох списків.', $key, $key));
             }
             $seen[$key] = true;
 
@@ -130,6 +141,9 @@ final class LeadFields implements ResetInterface
                 'min_days' => $minDays,
                 'max_days' => $maxDays,
             ];
+        }
+        if ($fields !== [] && isset($extraKeys['details'])) {
+            throw new \InvalidArgumentException('app.lead.extra_fields: ключ «details» зайнятий полями заявки app.lead_fields (details[<key>]).');
         }
         $this->fields = $fields;
         $this->sourceList = $sources;

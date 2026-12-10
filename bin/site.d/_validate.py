@@ -248,6 +248,16 @@ def check_pack(engine_dir, pack_dir, reg_path, key=None):
                 err(f"{where}: app.calculator.path.uk — шлях із сегментів [a-z0-9-] зі слешем на кінці, отримано {cpath['uk']!r}")
             if not re.fullmatch(r"/ru(/[a-z0-9-]+)+/", cpath["ru"]):
                 err(f"{where}: app.calculator.path.ru — шлях /ru/…/ із сегментів [a-z0-9-], отримано {cpath['ru']!r}")
+    # поля заявки: app.lead_fields (#3) і app.lead.extra_fields (#80) разом можна, той самий ключ в обох — ні
+    # (дзеркало перевірки в App\ServiceSite\LeadFields::__construct)
+    lf, xf = pp.get("app.lead_fields"), pp.get("app.lead.extra_fields")
+    if isinstance(lf, list) and isinstance(xf, list):
+        lkeys = {str(f.get("key", "")) for f in lf if isinstance(f, dict)}
+        xkeys = {str(f.get("key", "")) if isinstance(f, dict) else str(f) for f in xf}
+        for k in sorted((lkeys & xkeys) - {""}):
+            err(f"{where}: ключ «{k}» є і в app.lead_fields, і в app.lead.extra_fields — одне поле має бути в одному з двох списків")
+        if lkeys and "details" in xkeys:
+            err(f"{where}: app.lead.extra_fields: ключ «details» зайнятий полями заявки app.lead_fields (details[<key>])")
     crm = pp.get("app.crm")
     if crm is not None:
         if not isinstance(crm, dict):

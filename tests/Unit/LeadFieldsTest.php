@@ -239,6 +239,13 @@ final class LeadFieldsTest extends TestCase
     public function testSameKeyInExtraFieldsFailsLoudly(): void
     {
         new LeadFields([['key' => 'route']], [], null, ['address', ['key' => 'topic']]);
+        new LeadFields([], [], null, ['details']);
+        try {
+            new LeadFields([['key' => 'route']], [], null, ['details']);
+            self::fail('details у extra_fields разом із полями заявки');
+        } catch (\InvalidArgumentException $e) {
+            self::assertStringContainsString('details', $e->getMessage());
+        }
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('address');
         new LeadFields([['key' => 'address']], [], null, [['key' => 'address', 'label' => 'Адреса']]);
