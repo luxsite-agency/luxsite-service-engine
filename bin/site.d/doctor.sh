@@ -80,7 +80,7 @@ doctor_one() {
     while read -r eline; do
         [ -n "$eline" ] || continue
         ename="${eline%%=*}"; erest="${eline#*=}"
-        if [ "$ename" = error ]; then bad "розширення: список релізу не читається ($erest)"; continue; fi
+        if [ "$ename" = error ] && [[ "$erest" != ref=* ]]; then bad "розширення: список релізу не читається ($erest)"; continue; fi
         eref="$(sed -n 's/.*ref=\([^ ]*\).*/\1/p' <<<"$erest")"; esha="$(sed -n 's/.*sha=\([^ ]*\).*/\1/p' <<<"$erest")"
         ebundle="$(sed -n 's/.*bundle=\([^ ]*\).*/\1/p' <<<"$erest")"
         if [[ "$erest" == *" loaded=yes" ]]; then ok "розширення $ename: $eref ($esha), бандл $ebundle завантажується"
