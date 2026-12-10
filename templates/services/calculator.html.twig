@@ -180,6 +180,7 @@
 
             <form id="calc-form" method="post" action="{{ path('sv_calc_lead') }}" data-lead-form>
                 <input type="hidden" name="_token" value="{{ csrf_token('sv_calc_lead') }}">
+                <input type="hidden" name="_ft" value="{{ lead_form_ts() }}">
                 <input type="hidden" name="loc" value="{{ locale }}">
                 <input type="text" name="website" value="" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
                 <input type="tel" name="phone" required placeholder="{{ 'lead.phone'|trans({}, 'servicesite') }}" aria-label="{{ 'lead.phone'|trans({}, 'servicesite') }}">
@@ -187,6 +188,7 @@
                 {# додаткові поля заявки (app.lead_fields), якщо пак увімкнув їх і для калькулятора -#}
                 {% if calc.lead_fields ?? false %}{% include 'services/partials/_lead_fields.html.twig' %}{% endif %}
                 {{- include('services/partials/_lead_consent.html.twig') }}
+                {{- include('services/partials/_turnstile.html.twig') }}
                 <button class="btn" type="submit">{{ 'calc.submit'|trans({}, 'servicesite') }}</button>
             </form>
             {{ include('services/partials/_city_note.html.twig', {cls: 'disclaimer'}) }}
