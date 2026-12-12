@@ -47,7 +47,8 @@ final class LeadAttribution
     }
 
     /** Рядок для листа й для CRM: «google / cpc / spring-sale». */
-    public static function summary(ServiceLead $lead): string
+    /** @param string $locale мова листа/нотатки: 'en' — англійські «direct visit» / «referral from»; інші — як було */
+    public static function summary(ServiceLead $lead, string $locale = 'uk'): string
     {
         $parts = array_filter([
             $lead->getUtmSource(),
@@ -58,11 +59,12 @@ final class LeadAttribution
             return implode(' / ', $parts);
         }
 
+        $en = 'en' === $locale;
         $referrer = $lead->getReferrer();
         if ($referrer !== null && $referrer !== '') {
-            return 'перехід з ' . (parse_url($referrer, PHP_URL_HOST) ?: $referrer);
+            return ($en ? 'referral from ' : 'перехід з ') . (parse_url($referrer, PHP_URL_HOST) ?: $referrer);
         }
 
-        return 'прямий захід';
+        return $en ? 'direct visit' : 'прямий захід';
     }
 }
