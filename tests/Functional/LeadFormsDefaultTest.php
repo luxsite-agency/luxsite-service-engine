@@ -10,6 +10,7 @@ namespace App\Tests\Functional;
 use App\Entity\ServiceCalcType;
 use App\Entity\ServiceLead;
 use App\Entity\ServiceSite;
+use App\Tests\Support\CalcMiniPage;
 
 /**
  * Пак без app.lead_fields, app.lead_consent, app.lead_spam і app.calculator.area — форми й заявки як до #3/#40/#41:
@@ -18,6 +19,8 @@ use App\Entity\ServiceSite;
  */
 final class LeadFormsDefaultTest extends SeoTestCase
 {
+    use CalcMiniPage;
+
     public function testFormsMarkupWithoutNewPackParams(): void
     {
         $em = $this->em();
@@ -36,6 +39,17 @@ final class LeadFormsDefaultTest extends SeoTestCase
             self::assertStringNotContainsString('lead-consent', $html, $page . ': ні згоди, ні її стилів');
             self::assertStringNotContainsString('name="consent"', $html, $page);
         }
+    }
+
+    public function testMiniCalculatorAsBeforeWithoutAreaParams(): void
+    {
+        $mini = $this->calcMini();
+        self::assertStringContainsString('id="calc-mini-range" min="20" max="300" step="5" value="50"', $mini);
+        self::assertStringContainsString('id="calc-mini-area" value="50" min="10" max="5000"', $mini);
+        self::assertStringContainsString('|| 0, 10), 5000)', $mini);
+        self::assertStringContainsString("value + ' ' + areaOut", $mini);
+        self::assertStringContainsString('<a class="calc-mini-full" href="/calculator-cleaning/"', $mini);
+        self::assertStringContainsString('<button type="submit" class="btn">', $mini);
     }
 
     public function testLeadProtectionAsBeforeWithoutLeadSpam(): void
