@@ -107,7 +107,9 @@ final class PostSectionsTest extends SeoTestCase
         // фільтр за розділом (EasyAdmin малює форму фільтрів окремим запитом; застосований фільтр видно в посиланнях списку)
         $index = (string) $this->http('GET', 'https://' . $this->adminHost . '/admin/service-post?filters[section][comparison]=%3D&filters[section][value]=blog')->getContent();
         self::assertStringContainsString('filters[section]', urldecode($index), 'фільтр за розділом');
-        self::assertStringContainsString('data-column="section"', $index, 'колонка «Розділ»');
+        // колонку видно, лише коли в списку є рядки (порожній список EasyAdmin малює без шапки) — список без фільтра
+        $all = (string) $this->http('GET', 'https://' . $this->adminHost . '/admin/service-post')->getContent();
+        self::assertStringContainsString('data-column="section"', $all, 'колонка «Розділ»');
 
         $before = $this->em()->getRepository(ServiceRedirect::class)->count([]);
         $this->em()->find(ServicePost::class, $this->postId)?->setSection('blog');
