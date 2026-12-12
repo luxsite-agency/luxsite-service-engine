@@ -121,6 +121,7 @@ final class ServiceSiteExtension extends AbstractExtension
             new TwigFunction('reviews_title_city', $this->reviewsTitleCity(...)),
             new TwigFunction('page_meta', $this->pageMeta(...)),
             new TwigFunction('custom_fields', $this->customFieldsOf(...)),
+            new TwigFunction('custom_field', $this->customFieldOf(...)),
             // зв'язки між записами (app.relations): пов'язані записи мовою сторінки; reverse.key читає протилежний бік
             new TwigFunction('related', fn (object $entity, string $key, ?string $locale = null): array => $this->relationManager?->related($entity, $key, $locale) ?? []),
             new TwigFunction('related_primary', fn (object $entity, string $key, ?string $locale = null): ?object => $this->relationManager?->primary($entity, $key, $locale)),
@@ -342,6 +343,12 @@ final class ServiceSiteExtension extends AbstractExtension
     public function customFieldsOf(object $entity, string $locale): array
     {
         return $this->customFields?->display($entity, $locale) ?? [];
+    }
+
+    /** Значення одного додаткового поля мовою сторінки: рядок, список чи вкладена мапа (list, group, link, gallery); null — не заповнено. */
+    public function customFieldOf(object $entity, string $key, string $locale): mixed
+    {
+        return $this->customFields?->valueOf($entity, $key, $locale);
     }
 
     /**

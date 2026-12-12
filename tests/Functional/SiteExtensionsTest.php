@@ -99,6 +99,27 @@ final class SiteExtensionsTest extends HttpKernelTestCase
         self::assertFalse(static::getContainer()->has('Acme\\Reports\\ReportCounter'));
     }
 
+    /**
+     * Веб-сервер не викликає Kernel::boot(): перший запит іде через handle() → preBoot(), і список бандлів береться з кешу.
+     * Автозавантажувач розширення має бути готовий до цього — інакше «Class …Bundle not found» на кожному запиті, хоча
+     * консоль і тести (вони йдуть через boot()) працюють. Чистий процес: тут клас бандла вже завантажений.
+     */
+    public function testFirstWebRequestInFreshProcessLoadsExtensionBundle(): void
+    {
+        $this->install();
+        $script = escapeshellarg(\dirname(__DIR__) . '/Support/extension-handle.php');
+        $root = escapeshellarg($this->root);
+
+        exec(escapeshellarg(\PHP_BINARY) . " $script $root boot 2>&1", $warm, $warmCode);
+        self::assertSame(0, $warmCode, "прогрів кешу: " . implode("\n", $warm));
+
+        exec(escapeshellarg(\PHP_BINARY) . " $script $root handle 2>&1", $out, $code);
+        $text = implode("\n", $out);
+        self::assertSame(0, $code, "перший запит без boot(): $text");
+        self::assertStringContainsString('ReportsBundle', $text, 'бандл розширення завантажено на веб-шляху');
+        self::assertMatchesRegularExpression('/status \d{3}/', $text, 'запит дав відповідь, а не фатальну помилку');
+    }
+
     public function testBundleServiceConfigRouteAndTemplateFromExtension(): void
     {
         $this->install();

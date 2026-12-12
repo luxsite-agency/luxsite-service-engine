@@ -22,6 +22,12 @@ final class PageSeedKernel extends Kernel
             ['key' => 'price', 'label' => ['uk' => 'Ціна', 'en' => 'Price'], 'filter' => true],
             ['key' => 'village', 'label' => ['uk' => 'Селище', 'en' => 'Village']],
             ['key' => 'note', 'label' => ['uk' => 'Примітка', 'en' => 'Note'], 'localized' => true],
+            ['key' => 'faq', 'type' => 'list', 'label' => ['uk' => 'FAQ', 'en' => 'FAQ'], 'fields' => [
+                ['key' => 'question', 'type' => 'text', 'localized' => true],
+                ['key' => 'answer', 'type' => 'html', 'localized' => true],
+                ['key' => 'links', 'type' => 'list', 'fields' => [['key' => 'cta', 'type' => 'link']]],
+            ]],
+            ['key' => 'kind', 'type' => 'select', 'label' => ['uk' => 'Тип', 'en' => 'Kind'], 'options' => ['a' => 'A', 'b' => 'B']],
         ]]);
     }
 

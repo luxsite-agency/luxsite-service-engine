@@ -49,7 +49,7 @@ final class LiveThemePolicy
         'application_form',
         // мови розгортання (app.locales): перемикач, hreflang, lang
         'sv_default_locale', 'sv_district_groups', 'sv_has', 'sv_legal_path', 'sv_page_path', 'sv_locale', 'sv_locale_code', 'sv_locales', 'sv_path_locale',
-        'calculator_available', 'city_in', 'city_switcher', 'custom_fields', 'related', 'related_primary', 'footer_catalog', 'item_text', 'ov', 'page_meta', 'page_schema_enabled', 'page_schema', 'page_crumb_parent', 'reviews_title_city',
+        'calculator_available', 'city_in', 'city_switcher', 'custom_fields', 'custom_field', 'related', 'related_primary', 'footer_catalog', 'item_text', 'ov', 'page_meta', 'page_schema_enabled', 'page_schema', 'page_crumb_parent', 'reviews_title_city',
         'service_path', 'site_brand', 'site_has_blog', 'site_has_calculator', 'site_lead_js', 'site_tags',
         'footer_pages', 'fixed_page_path',
         'lead_consent', 'lead_fields',
@@ -96,7 +96,7 @@ final class LiveThemePolicy
         'title', 'consent', 'files', 'required', 'fields', 'type', 'options',
         'a', 'aboutFor', 'aboutUk', 'address', 'apexDomain', 'avatarUrl', 'avg', 'base', 'beforeAlt', 'beforeName', 'bingVerification',
         'calcType', 'category', 'city', 'clarityId', 'colors', 'configured', 'consentBanner', 'consultation_cost', 'count', 'cssVars',
-        'dirt_level', 'displayName', 'districts', 'email', 'experience', 'extraValue', 'filter', 'first', 'fleet', 'founder', 'get',
+        'dirt_level', 'displayName', 'districts', 'email', 'experience', 'extraValue', 'extraData', 'filter', 'first', 'fleet', 'founder', 'get',
         'googleVerification', 'gtagIds', 'gtagLoaderId', 'gtmId', 'hasMessengers', 'hasPair', 'heroImagePath', 'host', 'hours',
         'htmlBodyEnd', 'htmlBodyStart', 'htmlHead', 'icon', 'id', 'imageAlt', 'imageName', 'includes_site', 'index', 'index0',
         'inlineCss', 'isApex', 'isDefault', 'isPrimary', 'item', 'items', 'key', 'kind', 'l', 'label', 'landing', 'last', 'lastmod',

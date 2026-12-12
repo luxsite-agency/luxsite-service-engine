@@ -19,6 +19,14 @@
   «Приймач форм і візитів».
   **Дія для паків зі stage/lead-calc: дописати `app.lead_spam: true` (або мапу правил), інакше захист вимкнеться.**
 
+- **Типи додаткових полів `app.custom_fields` і вкладені `list`/`group`.** Поле має `type`: `text` (як було), `textarea`, `html`,
+  `select`, `url`, `number`, `checkbox`, `image`, `file`, `gallery`, `link`, `group`, `list`; `group` і `list` мають `fields` тих же
+  описів, вкладеність довільна (повторювані рядки FAQ/пакетів/кроків з підсписками). Файли — у `public/media/service_extra/`.
+  Twig: `custom_field(entity, key, locale)`, `custom_fields()` повертає `type` і `data`; seed `pages[].extra` приймає вкладені списки й мапи.
+  Дія: нема (міграцій немає, старі значення `extra` читаються як раніше); без `type` поле текстове. Файли-сироти
+  прибирає `app:extra-media:prune` (крон раз на добу, `--dry-run`).
+  Опис — `docs/site-pack.md`, «Типи додаткових полів».
+
 - **Зв'язки між записами `app.relations`.** Пак описує зв'язки («стаття → автор», «кейс → послуги», «стаття → рубрики»:
   `from`, `to`, `to_parent`/`to_category`, `from_parent`, `multiple`, `ordered`, `primary`, `reverse`), рушій дає таблицю
   `service_relation`, вкладку «Зв'язки» в адмінці, `related(entity, key)` / `related_primary()` у Twig, `relations:` у seed і в
