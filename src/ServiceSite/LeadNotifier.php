@@ -68,12 +68,15 @@ final class LeadNotifier
                     $lead->getPhone(),
                     $lead->getName() ?? '-',
                     $this->extraLines($lead),
+                    // додаткові поля форми (app.lead_fields) уже в кінці message рядками «Поле: значення»
                     $lead->getMessage() ?? '-',
                     $this->fileLines($lead),
                     LeadAttribution::summary($lead),
                     self::pageLink($lead, $city->getHost()),
                     $city->getHost(),
-                ));
+                ) . ($lead->getConsentAt() !== null
+                    ? "\nЗгода на обробку персональних даних: так (" . $lead->getConsentAt()->format('d.m.Y H:i') . ')'
+                    : ''));
             // відповідь на лист іде людині, що лишила заявку (адресу вже перевірено у формі)
             if ($lead->getEmail() !== null) {
                 $mail->replyTo($lead->getEmail());
