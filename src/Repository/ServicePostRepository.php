@@ -40,10 +40,14 @@ class ServicePostRepository extends ServiceEntityRepository
         };
     }
 
-    /** @return ServicePost[] */
-    public function findPublishedBySite(ServiceSite $site, int $limit = 50, ?string $locale = null): array
+    /**
+     * @param array{key: string, default: bool, others: list<string>}|null $section розділ статей (PostSections::filter), null — усі
+     *
+     * @return ServicePost[]
+     */
+    public function findPublishedBySite(ServiceSite $site, int $limit = 50, ?string $locale = null, ?array $section = null): array
     {
-        return $this->published($site, $locale)
+        return $this->published($site, $locale, $section)
             ->orderBy('p.publishedAt', 'DESC')
             ->setMaxResults($limit)
             ->getQuery()->getResult();
@@ -52,11 +56,13 @@ class ServicePostRepository extends ServiceEntityRepository
     /**
      * Сторінка списку блогу (/blog/page/N/): $perPage статей зі зсувом; $perPage <= 0 = усі.
      *
+     * @param array{key: string, default: bool, others: list<string>}|null $section
+     *
      * @return ServicePost[]
      */
-    public function findPublishedBySitePage(ServiceSite $site, int $page, int $perPage, ?string $locale = null): array
+    public function findPublishedBySitePage(ServiceSite $site, int $page, int $perPage, ?string $locale = null, ?array $section = null): array
     {
-        $qb = $this->published($site, $locale)
+        $qb = $this->published($site, $locale, $section)
             ->orderBy('p.publishedAt', 'DESC')
             ->addOrderBy('p.id', 'DESC');
         if ($perPage > 0) {
@@ -66,16 +72,25 @@ class ServicePostRepository extends ServiceEntityRepository
         return $qb->getQuery()->getResult();
     }
 
-    /** Чи є хоч одна опублікована стаття (меню й sitemap ховають порожній блог). */
-    public function countPublishedBySite(ServiceSite $site, ?string $locale = null): int
+    /**
+     * Чи є хоч одна опублікована стаття (меню й sitemap ховають порожній блог).
+     *
+     * @param array{key: string, default: bool, others: list<string>}|null $section
+     */
+    public function countPublishedBySite(ServiceSite $site, ?string $locale = null, ?array $section = null): int
     {
-        return (int) $this->published($site, $locale)
+        return (int) $this->published($site, $locale, $section)
             ->select('COUNT(p.id)')
             ->getQuery()->getSingleScalarResult();
     }
 
-    /** Опубліковані статті сайту (+ умова мови, якщо задано) */
-    private function published(ServiceSite $site, ?string $locale): \Doctrine\ORM\QueryBuilder
+    /**
+     * Опубліковані статті сайту (+ умова мови й розділу, якщо задано). Типовий розділ — статті без розділу й з розділом,
+     * якого вже нема в паку (others — решта ключів app.post_sections).
+     *
+     * @param array{key: string, default: bool, others: list<string>}|null $section
+     */
+    private function published(ServiceSite $site, ?string $locale, ?array $section = null): \Doctrine\ORM\QueryBuilder
     {
         $qb = $this->createQueryBuilder('p')
             ->where('p.site = :site')->setParameter('site', $site)
@@ -84,6 +99,14 @@ class ServicePostRepository extends ServiceEntityRepository
         $cond = self::localeCondition($locale);
         if ($cond !== null) {
             $qb->andWhere($cond);
+        }
+        if ($section !== null && $section['default']) {
+            // єдиний розділ — усі статті сайту
+            if ($section['others'] !== []) {
+                $qb->andWhere('p.section IS NULL OR p.section NOT IN (:sectionOthers)')->setParameter('sectionOthers', $section['others']);
+            }
+        } elseif ($section !== null) {
+            $qb->andWhere('p.section = :section')->setParameter('section', $section['key']);
         }
 
         return $qb;

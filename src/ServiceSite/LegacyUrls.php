@@ -106,13 +106,13 @@ final class LegacyUrls
 
     public function defaultStripQueryPaths(): string
     {
-        $blog = preg_quote($this->catalogUrls->blogPrefix(), '#');
+        $blog = implode('|', array_map(static fn (string $p): string => preg_quote($p, '#'), $this->catalogUrls->postPrefixes()));
         $prefixes = implode('|', array_map(static fn (string $l): string => preg_quote($l, '#'), \array_slice($this->siteLocales?->deployment() ?? LocalizedRoutes::DECLARED, 1)));
         $prefix = $prefixes === '' ? '' : '(?:(?:' . $prefixes . ')/)?';
         if (!$this->catalogUrls->categoriesAtRoot()) {
             return '#^/' . $prefix . '(services|districts|' . $blog . ')(/|$)#';
         }
-        $reserved = implode('|', array_map(static fn (string $s) => preg_quote($s, '#'), array_diff($this->catalogUrls->reservedSegments(), ['services', 'districts', $this->catalogUrls->blogPrefix()])));
+        $reserved = implode('|', array_map(static fn (string $s) => preg_quote($s, '#'), array_diff($this->catalogUrls->reservedSegments(), ['services', 'districts', ...$this->catalogUrls->postPrefixes()])));
 
         return '#^/' . $prefix . '(services|districts|' . $blog . '|(?!(' . $reserved . ')(/|$))[a-z0-9-]+)(/|$)#';
     }

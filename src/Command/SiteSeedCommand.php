@@ -50,7 +50,8 @@ use Vich\UploaderBundle\Storage\StorageInterface;
  *   reviews: [{city, author_uk, text_uk, stars?, date?}]
  *   team: [{city, name_uk, role_uk?, desc_uk?, position?}]
  *   (categories, items, posts, pages: relations?: {<ключ app.relations>: [slug_uk…]} — зв'язки з іншими записами; список замінює попередній)
- *   posts: [{slug, title_uk, lead_uk?, desc_uk?, meta_title_uk?, meta_desc_uk?, published?: YYYY-MM-DD}]
+ *   posts: [{slug, title_uk, lead_uk?, desc_uk?, meta_title_uk?, meta_desc_uk?, published?: YYYY-MM-DD, section?: ключ app.post_sections}]
+ *     — section не задано чи null — типовий розділ
  *   pages: [{slug, slug_ru?, slug_en?, parent?: slug, title_uk, title_ru?, title_en?, h1_uk?, lead_uk?, desc_uk? (або body_uk?), meta_title_uk?,
  *            meta_desc_uk?, template?: page|hub|sitemap|form:<ключ>|view:<ключ>, items?: [slug послуги] (hub), noindex?, in_sitemap?,
  *            position?, footer?: bool, active?: bool, hidden_cities?: [slug],
@@ -93,6 +94,7 @@ final class SiteSeedCommand
         private readonly CustomFields $customFields,
         #[Autowire('%app.locales%')]
         private readonly array $locales = ['uk', 'ru'],
+        private readonly ?\App\ServiceSite\PostSections $postSections = null,
     ) {
     }
 
@@ -404,6 +406,13 @@ final class SiteSeedCommand
         $this->ownSlugs($post, $d);
         $this->loc($post, $d, ['title' => 'title', 'lead' => 'lead', 'desc' => 'desc', 'meta_title' => 'metaTitle', 'meta_desc' => 'metaDesc']);
         $post->setPublishedAt($this->date($d['published'] ?? 'now'));
+        if (\array_key_exists('section', $d)) {
+            $section = $d['section'] !== null && $d['section'] !== '' ? (string) $d['section'] : null;
+            if ($section !== null && !($this->postSections?->isKnown($section) ?? false)) {
+                throw new \RuntimeException(sprintf('posts: невідомий розділ «%s» (стаття %s); є: %s.', $section, $d['slug'], implode(', ', $this->postSections?->keys() ?? []) ?: 'розділів нема (app.post_sections)'));
+            }
+            $post->setSection($section);
+        }
         $post->setActive(true);
         $this->em->persist($post);
         $this->count('post', $new);

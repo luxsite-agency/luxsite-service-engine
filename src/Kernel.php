@@ -9,6 +9,7 @@ use App\Extension\SiteExtensions;
 use App\ServiceSite\CalculatorRoutes;
 use App\ServiceSite\CatalogUrls;
 use App\ServiceSite\LocalizedRoutes;
+use App\ServiceSite\PostSections;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\Config\Resource\FileExistenceResource;
@@ -64,6 +65,17 @@ class Kernel extends BaseKernel
         parent::build($container);
         $file = $this->extensionsFile();
         $container->addResource(is_file($file) ? new FileResource($file) : new FileExistenceResource($file));
+        // розділи статей (app.post_sections): вимога й типове значення параметра blog_section маршрутів статей
+        // (%app.post_prefix_requirement%, %app.post_prefix_default% в атрибутах BlogController) — з параметрів паку
+        $container->addCompilerPass(new class implements \Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface {
+            public function process(ContainerBuilder $container): void
+            {
+                $default = $container->getParameter('app.post_section_default');
+                $sections = new PostSections((array) $container->getParameter('app.post_sections'), \is_string($default) ? $default : null, (string) $container->getParameter('app.blog_prefix'));
+                $container->setParameter('app.post_prefix_requirement', $sections->requirement());
+                $container->setParameter('app.post_prefix_default', $sections->defaultPrefix());
+            }
+        });
     }
 
     /**
@@ -143,6 +155,10 @@ class Kernel extends BaseKernel
         if (\in_array($blog, [...array_diff(CatalogUrls::RESERVED_SEGMENTS, ['blog', 'news']), ...$this->container->getParameter('app.locales')], true)) {
             throw new \InvalidArgumentException(sprintf('app.blog_prefix: «%s» — зарезервований сегмент іншого розділу сайту.', $blog));
         }
+        // розділи статей: ключі, унікальні незарезервовані префікси, типовий розділ (PostSections)
+        $default = $this->container->getParameter('app.post_section_default');
+        PostSections::validate((array) $this->container->getParameter('app.post_sections'), \is_string($default) ? $default : null,
+            $this->container->getParameter('app.locales'), array_filter([CalculatorRoutes::firstSegment($this->container->getParameter('app.calculator.path'))]));
         $routes->import($this->getConfigDir().'/routes/catalog/'.$scheme.'.yaml');
         // калькулятор: адреса з паку або типова за режимом (CalculatorRoutes через CalculatorRouteLoader); тут лише валідація параметра
         CalculatorRoutes::normalizePath($this->container->getParameter('app.calculator.path'));

@@ -29,6 +29,7 @@ use Vich\UploaderBundle\Mapping\Attribute as Vich;
 #[ORM\UniqueConstraint(name: 'uniq_svc_post_site_slug_es', columns: ['site_id', 'slug_es'])]
 #[ORM\UniqueConstraint(name: 'uniq_svc_post_site_studio_group', columns: ['site_id', 'studio_group_id'])]
 #[ORM\Index(columns: ['site_id', 'active', 'published_at'], name: 'idx_svc_post_site_published')]
+#[ORM\Index(columns: ['site_id', 'section'])]
 #[Vich\Uploadable]
 class ServicePost implements TimestampableInterface
 {
@@ -96,6 +97,10 @@ class ServicePost implements TimestampableInterface
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $publishedAt = null;
+
+    /** Розділ статей (ключ app.post_sections: news, blog…); null — типовий розділ. Без app.post_sections не діє. */
+    #[ORM\Column(length: 32, nullable: true)]
+    private ?string $section = null;
 
     #[ORM\Column(type: Types::BOOLEAN, options: ['default' => true])]
     private bool $active = true;
@@ -335,6 +340,19 @@ class ServicePost implements TimestampableInterface
     public function getPublishedAt(): ?\DateTimeImmutable
     {
         return $this->publishedAt;
+    }
+
+    public function getSection(): ?string
+    {
+        return $this->section;
+    }
+
+    public function setSection(?string $section): self
+    {
+        $section = $section !== null ? trim($section) : null;
+        $this->section = $section !== '' ? $section : null;
+
+        return $this;
     }
 
     public function setPublishedAt(?\DateTimeImmutable $publishedAt): self

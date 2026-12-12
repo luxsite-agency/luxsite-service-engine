@@ -104,8 +104,10 @@ final class PostSectionsTest extends SeoTestCase
         $this->login($this->adminHost, $this->adminEmail, $this->password);
         $form = (string) $this->http('GET', 'https://' . $this->adminHost . '/admin/service-post/' . $this->postId . '/edit')->getContent();
         self::assertStringContainsString('name="ServicePost[section]"', $form, 'вибір розділу у формі');
-        $index = (string) $this->http('GET', 'https://' . $this->adminHost . '/admin/service-post')->getContent();
-        self::assertStringContainsString('filters[section]', $index, 'фільтр за розділом');
+        // фільтр за розділом (EasyAdmin малює форму фільтрів окремим запитом; застосований фільтр видно в посиланнях списку)
+        $index = (string) $this->http('GET', 'https://' . $this->adminHost . '/admin/service-post?filters[section][comparison]=%3D&filters[section][value]=blog')->getContent();
+        self::assertStringContainsString('filters[section]', urldecode($index), 'фільтр за розділом');
+        self::assertStringContainsString('data-column="section"', $index, 'колонка «Розділ»');
 
         $before = $this->em()->getRepository(ServiceRedirect::class)->count([]);
         $this->em()->find(ServicePost::class, $this->postId)?->setSection('blog');
@@ -189,7 +191,9 @@ final class PostSectionsTest extends SeoTestCase
         self::assertSame('news', $this->em()->find(ServicePost::class, $this->postId)?->getSection());
         $bad = $this->mcp($token, ['name' => 'update', 'arguments' => ['site' => $this->slug, 'kind' => 'posts', 'id' => $this->postId, 'fields' => ['section' => 'nope']]]);
         self::assertTrue((bool) ($bad['result']['isError'] ?? isset($bad['error'])), 'MCP: невідомий розділ — помилка');
-        self::assertStringContainsString('422', json_encode($bad, \JSON_UNESCAPED_UNICODE) ?: '');
+        // MCP віддає помилку моделі текстом (isError), без HTTP-коду: перевіряємо, що це відмова саме за розділом
+        self::assertStringContainsString('section', json_encode($bad, \JSON_UNESCAPED_UNICODE) ?: '');
+        self::assertSame('news', $this->em()->find(ServicePost::class, $this->postId)?->getSection(), 'відмова нічого не записала');
     }
 
     public function testStudioDefaultsToDefaultSectionAndTakesOptionalOne(): void

@@ -52,6 +52,7 @@ final class SitemapController extends AbstractController
         private readonly ServiceCategoryCityRepository $categoryTexts,
         private readonly ServiceReviewRepository $reviews,
         private readonly SiteSettings $settings,
+        private readonly ?\App\ServiceSite\PostSections $sections = null,
     ) {
     }
 
@@ -169,21 +170,27 @@ final class SitemapController extends AbstractController
         // апексі, і canonical веде саме туди. Карта має містити лише ті адреси,
         // які ми хочемо бачити в індексі.
         // Усі статті, але адреси — лише мовами, у яких стаття існує (en може не мати uk-слага).
-        $posts = [];
-        $blogLocales = [];
-        foreach ($this->container->get(SiteLocales::class)->enabled($site) as $l) {
-            foreach ($this->posts->findPublishedBySite($site, 50, $l) as $post) {
-                $posts[(int) $post->getId()] = $post;
-                $blogLocales[$l] = true;
-            }
-        }
+        // Розділи статей (app.post_sections): свій список і статті під своїм префіксом, до 50 статей на розділ і мову;
+        // без розділів — один розділ з app.blog_prefix, як було.
+        $sections = $this->sections ?? new \App\ServiceSite\PostSections([], null, (string) $this->getParameter('app.blog_prefix'));
         $apex = $this->cities->findActiveApex($site);
         $blogBelongsHere = $apex === null || $apex->getId() === $city->getId();
-        if ($posts !== [] && $blogBelongsHere) {
-            $published = array_reduce($posts, static fn ($date, $post) => $newest($date, $post->getPublishedAt()), null);
-            $add('sv_blog', static fn (string $l): ?array => isset($blogLocales[$l]) ? [] : null, $published);
-            foreach ($posts as $post) {
-                $add('sv_blog_post', static fn (string $l): ?array => $post->existsIn($l) ? ['slug' => $post->slug($l)] : null, $post->getPublishedAt());
+        foreach ($sections->enabled() ? $sections->keys() : [null] as $sectionKey) {
+            $prefix = $sections->prefixFor($sectionKey);
+            $posts = [];
+            $blogLocales = [];
+            foreach ($this->container->get(SiteLocales::class)->enabled($site) as $l) {
+                foreach ($this->posts->findPublishedBySite($site, 50, $l, $sections->filter($sectionKey)) as $post) {
+                    $posts[(int) $post->getId()] = $post;
+                    $blogLocales[$l] = true;
+                }
+            }
+            if ($posts !== [] && $blogBelongsHere) {
+                $published = array_reduce($posts, static fn ($date, $post) => $newest($date, $post->getPublishedAt()), null);
+                $add('sv_blog', static fn (string $l): ?array => isset($blogLocales[$l]) ? ['blog_section' => $prefix] : null, $published);
+                foreach ($posts as $post) {
+                    $add('sv_blog_post', static fn (string $l): ?array => $post->existsIn($l) ? ['slug' => $post->slug($l), 'blog_section' => $prefix] : null, $post->getPublishedAt());
+                }
             }
         }
         // «Про нас»: текст бренду; місто з власним текстом — новіша з двох дат

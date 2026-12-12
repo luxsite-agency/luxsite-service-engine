@@ -64,7 +64,9 @@ final class ContentService
             'title_en' => 'titleEn', 'lead_en' => 'leadEn', 'desc_en' => 'descEn', 'meta_title_en' => 'metaTitleEn',
             'title_es' => 'titleEs', 'lead_es' => 'leadEs', 'desc_es' => 'descEs', 'meta_title_es' => 'metaTitleEs',
             'meta_desc_en' => 'metaDescEn', 'image_alt_en' => 'imageAltEn',
-            'meta_desc_es' => 'metaDescEs', 'image_alt_es' => 'imageAltEs'],
+            'meta_desc_es' => 'metaDescEs', 'image_alt_es' => 'imageAltEs',
+            // розділ статей (app.post_sections): ключ розділу, null — типовий
+            'section' => 'section'],
         'prices' => ['name_uk' => 'nameUk', 'name_ru' => 'nameRu', 'desc_uk' => 'descUk', 'desc_ru' => 'descRu', 'price' => 'price', 'price_prefix' => 'pricePrefix',
             'price_text_uk' => 'priceTextUk', 'price_text_ru' => 'priceTextRu', 'unit_uk' => 'unitUk', 'unit_ru' => 'unitRu', 'position' => 'position', 'active' => 'active', 'in_calculator' => 'inCalculator',
             'name_en' => 'nameEn', 'desc_en' => 'descEn', 'price_text_en' => 'priceTextEn', 'unit_en' => 'unitEn',
@@ -113,6 +115,7 @@ final class ContentService
         private readonly ValidatorInterface $validator,
         private readonly RootSlugs $rootSlugs,
         private readonly \App\ServiceSite\RelationManager $relations,
+        private readonly ?\App\ServiceSite\PostSections $postSections = null,
     ) {
     }
 
@@ -409,6 +412,17 @@ final class ContentService
                 $value = (string) $value;
                 if ($value === '' && $before === null) {
                     $value = null;
+                }
+            }
+            if ($kind === 'posts' && $key === 'section' && $value === '') {
+                $value = null;
+            }
+            if ($kind === 'posts' && $key === 'section' && $value !== null) {
+                $sections = $this->postSections ?? new \App\ServiceSite\PostSections();
+                if (!$sections->isKnown($value)) {
+                    throw new ApiProblem($sections->enabled()
+                        ? sprintf('section: невідомий розділ «%s»; є: %s (null — типовий)', $value, implode(', ', $sections->keys()))
+                        : 'section: розділів статей на сайті нема (app.post_sections) — лише null', 422);
                 }
             }
             if ($before === $value) {

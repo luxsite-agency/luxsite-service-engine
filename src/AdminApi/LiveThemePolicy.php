@@ -55,6 +55,8 @@ final class LiveThemePolicy
         'lead_consent', 'lead_fields',
         // мітка часу форм заявки (LeadSpamGuard, приховане поле _ft) і віджет Cloudflare Turnstile (app.lead_spam.turnstile)
         'lead_form_ts', 'lead_turnstile',
+        // розділи статей (app.post_sections)
+        'site_has_posts', 'post_path', 'post_url', 'post_section_trans',
     ];
 
     /** Тести. Поза списком: constant. */
@@ -113,6 +115,8 @@ final class LiveThemePolicy
         'group', 'label_full', 'max', 'min', 'options', 'placeholder', 'policy_text', 'policy_url', 'required', 'selected', 'text', 'type',
         // калькулятор «за площею» (app.calculator.area: calc у calculator.html.twig, calc_area у _calc_mini)
         'lead_fields', 'quantity', 'quote',
+        // розділ статей у шаблонах блогу (section.key, section.prefix, section.has_posts, section.default)
+        'prefix', 'has_posts', 'default',
     ];
 
     /** Короткий опис правил для list().rules, 422 і описів MCP. */

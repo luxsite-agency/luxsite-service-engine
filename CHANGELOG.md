@@ -4,6 +4,17 @@
 
 ## Невипущене
 
+- **Розділи статей `app.post_sections` (типово вимкнено).** Кілька списків статей зі своїми адресами
+  (`{news: {prefix: news}, blog: {prefix: blog}}`, `app.post_section_default`):
+  - список, пагінація й статті під префіксом свого розділу; стаття під чужим префіксом відповідає 301;
+  - canonical, hreflang, `app.page_meta` (`sv_blog.<ключ>`), карта сайту й хлібні крихти — свої для кожного розділу;
+  - адмінка показує поле, колонку й фільтр «Розділ»; REST/MCP мають поле `section`, невідомий ключ — 422;
+  - content-studio і `app:site:seed` приймають `section`;
+  - у Twig — `section`, `site_has_posts`, `post_path`, `post_url`, `post_section_trans`.
+
+  Без параметра все як було (`app.blog_prefix`, HTML без змін). Міграція `Version20261212100000` (`service_post.section`)
+  адитивна. **Дія: нема.** Опис — `docs/site-pack.md`, «Розділи статей».
+
 - **Форми заявок: поля, згода, захист від спаму, калькулятор без ціни (#3, #40, #41, #42; усе типово вимкнено).**
   `app.lead_fields` — додаткові поля форми (text, number, email, tel, select зі списку/послуг/команди міста, date) у
   `ServiceLead.details`, листі, адмінці й CRM (Bitrix24 — `detail.<key>`, `details`); коротка форма без `details` їх не
