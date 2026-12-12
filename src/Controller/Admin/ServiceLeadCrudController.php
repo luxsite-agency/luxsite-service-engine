@@ -131,6 +131,14 @@ class ServiceLeadCrudController extends AbstractCrudController
             return $this->redirect($back);
         }
 
+        // згода обов'язкова (app.lead_consent), а в заявці її нема — не відпускаємо: без згоди лист і CRM не можна.
+        // Заявка приймача /__lead (app.site_receiver) згоди не вимагає — її можна
+        if ($this->leadConsent->enabled() && $lead->getConsentAt() === null && $lead->getCrmSystem() !== ServiceLead::CRM_SITE_RECEIVER) {
+            $this->addFlash('danger', sprintf('Заявку #%d не відправлено: вона без згоди на обробку персональних даних, а на сайті згода обов\'язкова. Заявка лишається в спамі; зв\'яжіться з людиною напряму, якщо вона справжня.', $lead->getId()));
+
+            return $this->redirect($back);
+        }
+
         $reason = (string) $lead->getSpamReason();
         $lead->setSpamReason(null);
         $this->em->flush();

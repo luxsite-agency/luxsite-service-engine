@@ -29,7 +29,7 @@ final class LeadFormsKernel extends Kernel
         ]);
         $p->set('app.lead.extra_fields', [['key' => 'address', 'label' => 'Адреса']]);
         $p->set('app.lead_consent', ['enabled' => true, 'text' => [], 'policy_text' => [], 'policy_url' => []]);
-        $p->set('app.calculator.area', ['quote' => true, 'quantity' => true, 'min' => 10, 'max' => 5000, 'lead_fields' => true]);
+        $p->set('app.calculator.area', ['quote' => true, 'quantity' => true, 'min' => 30, 'max' => 200, 'lead_fields' => true]);
     }
 
     public function getCacheDir(): string

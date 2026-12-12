@@ -13,6 +13,7 @@ use App\Entity\ServiceItem;
 use App\Entity\ServiceLead;
 use App\Entity\ServicePrice;
 use App\Entity\ServiceSite;
+use App\Tests\Support\CalcMiniPage;
 use App\Tests\Support\LeadFormsKernel;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -23,6 +24,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class LeadFormsTest extends SeoTestCase
 {
+    use CalcMiniPage;
+
     protected static function getKernelClass(): string
     {
         return LeadFormsKernel::class;
@@ -139,6 +142,30 @@ final class LeadFormsTest extends SeoTestCase
         self::assertEquals(['route' => 'Київ - Варшава', 'time' => 'Ранок'], $lead->getDetails());
         self::assertSame(['address' => 'вул. Франка, 2'], $lead->getExtra(), 'довільні поля паку — і з калькулятора');
         self::assertStringContainsString('Генеральне', (string) $lead->getMessage());
+    }
+
+    /** Рев'ю PR #115: з полями заявки й згодою в калькуляторі за площею галочка згоди одна (її вже малює _lead_fields) */
+    public function testAreaCalculatorRendersConsentOnce(): void
+    {
+        $em = $this->em();
+        $em->persist((new ServiceCalcType())->setSite($em->getReference(ServiceSite::class, $this->siteId))->setNameUk('Генеральне')->setPricePerSqm('50')->setMinPrice('1000')->setActive(true));
+        $em->flush();
+        $em->clear();
+
+        $html = (string) $this->http('GET', 'https://' . $this->apex . '/calculator-cleaning/')->getContent();
+        self::assertSame(1, preg_match('~<form id="calc-form".*?</form>~s', $html, $m));
+        self::assertStringContainsString('name="details[route]"', $m[0]);
+        self::assertSame(1, substr_count($m[0], 'name="consent"'), 'одна галочка згоди у формі калькулятора');
+    }
+
+    /** Рев'ю PR #115: міні-калькулятор бере межі площі з app.calculator.area (тут 30–200), як і сервер, — не 10–5000 */
+    public function testMiniCalculatorUsesConfiguredAreaBounds(): void
+    {
+        $mini = $this->calcMini();
+        self::assertStringContainsString('<div class="calc-mini-field">', $mini, 'крок площі є');
+        self::assertStringContainsString('id="calc-mini-range" min="30" max="200" step="5" value="50"', $mini);
+        self::assertStringContainsString('id="calc-mini-area" value="50" min="30" max="200"', $mini);
+        self::assertStringContainsString('|| 0, 30), 200)', $mini, 'оцінка обрізається тими самими межами');
     }
 
     /** @param array<string, mixed> $params */

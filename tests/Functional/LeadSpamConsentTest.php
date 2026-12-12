@@ -10,7 +10,7 @@ namespace App\Tests\Functional;
 use App\Entity\ServiceCity;
 use App\Entity\ServiceLead;
 use App\ServiceSite\LeadSpamGuard;
-use App\Tests\Support\LeadSpamConsentKernel;
+use App\Tests\Support\LeadFormsGuardKernel;
 use App\Tests\Support\RecordingCrm;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -27,7 +27,7 @@ final class LeadSpamConsentTest extends SeoTestCase
 
     protected static function getKernelClass(): string
     {
-        return LeadSpamConsentKernel::class;
+        return LeadFormsGuardKernel::class;
     }
 
     protected function setUp(): void

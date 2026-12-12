@@ -25,6 +25,7 @@ final class LeadSpamRecorder
         private readonly LeadRateLimit $rateLimit,
         private readonly LeadSpamGuard $guard,
         private readonly LeadAttribution $attribution,
+        private readonly LeadConsent $consent,
     ) {
     }
 
@@ -47,7 +48,9 @@ final class LeadSpamRecorder
             ->setContext(self::nullable(mb_substr(self::text($post->get('context')), 0, 255)))
             ->setPageUrl(mb_substr($pageUrl, 0, 512))
             ->setLocale($locale)
-            ->setSpamReason(mb_substr($reason, 0, 120));
+            ->setSpamReason(mb_substr($reason, 0, 120))
+            // правила спаму перевіряються раніше за згоду: галочка була — consent_at і тут, щоб «Не спам» міг відпустити заявку
+            ->setConsentAt($this->consent->enabled() && $this->consent->accepted($post->get('consent')) ? new \DateTimeImmutable() : null);
         $this->attribution->apply($request, $lead);
         $this->em->persist($lead);
         $this->em->flush();

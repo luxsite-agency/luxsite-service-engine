@@ -186,8 +186,9 @@
                 <input type="tel" name="phone" required placeholder="{{ 'lead.phone'|trans({}, 'servicesite') }}" aria-label="{{ 'lead.phone'|trans({}, 'servicesite') }}">
                 <input type="text" name="name" placeholder="{{ 'lead.name'|trans({}, 'servicesite') }}" aria-label="{{ 'lead.name'|trans({}, 'servicesite') }}">
                 {#- додаткові поля заявки (app.lead_fields), якщо пак увімкнув їх і для калькулятора; без них розмітка як була #}
+                {#- згода: у полях заявки вона вже є (_lead_fields), окремо — лише без них #}
                 {{- (calc.lead_fields ?? false) ? include('services/partials/_lead_fields.html.twig') }}
-                {{- include('services/partials/_lead_consent.html.twig') }}
+                {{- not (calc.lead_fields ?? false) ? include('services/partials/_lead_consent.html.twig') }}
                 {{- include('services/partials/_turnstile.html.twig') }}
                 <button class="btn" type="submit">{{ 'calc.submit'|trans({}, 'servicesite') }}</button>
             </form>
