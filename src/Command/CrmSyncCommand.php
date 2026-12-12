@@ -62,6 +62,8 @@ class CrmSyncCommand
             // заявку приймача сайту (app.site_receiver) власник уже отримав від нього самого
             ->andWhere('l.crmSystem IS NULL OR l.crmSystem <> :receiver')
             ->setParameter('receiver', ServiceLead::CRM_SITE_RECEIVER)
+            // спам (LeadSpamGuard) у CRM не йде; «Не спам» в адмінці відправляє його сам
+            ->andWhere('l.spamReason IS NULL')
             ->andWhere('l.createdAt >= :since')
             // щойно створені відправляє сам запит форми; крон бере їх лише за 2 хв, щоб не поїхали двічі
             ->andWhere('l.createdAt <= :fresh')

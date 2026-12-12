@@ -52,6 +52,9 @@ final class LiveThemePolicy
         'calculator_available', 'city_in', 'city_switcher', 'custom_fields', 'custom_field', 'related', 'related_primary', 'footer_catalog', 'item_text', 'ov', 'page_meta', 'page_schema_enabled', 'page_schema', 'page_crumb_parent', 'reviews_title_city',
         'service_path', 'site_brand', 'site_has_blog', 'site_has_calculator', 'site_lead_js', 'site_tags',
         'footer_pages', 'fixed_page_path',
+        'lead_consent', 'lead_fields',
+        // мітка часу форм заявки (LeadSpamGuard, приховане поле _ft) і віджет Cloudflare Turnstile (app.lead_spam.turnstile)
+        'lead_form_ts', 'lead_turnstile',
     ];
 
     /** Тести. Поза списком: constant. */
@@ -87,8 +90,8 @@ final class LiveThemePolicy
      * Масиви з таким ключем — x['token'], x['parent'] (ARRAY_CALL на об'єкті без ArrayAccess методів не викликає).
      */
     public const array ATTRIBUTES = [
-        // форма заявки з файлами (lead_files())
-        'enabled', 'accept', 'max_files', 'max_file_mb', 'max_total_mb',
+        // форма заявки з файлами (lead_files()) і Turnstile (lead_turnstile())
+        'enabled', 'accept', 'max_files', 'max_file_mb', 'max_total_mb', 'site_key',
         // форма анкети (application_form()): поля з конфігурації паку
         'title', 'consent', 'files', 'required', 'fields', 'type', 'options',
         'a', 'aboutFor', 'aboutUk', 'address', 'apexDomain', 'avatarUrl', 'avg', 'base', 'beforeAlt', 'beforeName', 'bingVerification',
@@ -106,6 +109,10 @@ final class LiveThemePolicy
         'images', 'parentPage', 'path', 'caption',
         // шаблони сторінок app.pages (H1, вид шаблону) і HTML-карта сайту (HtmlSitemap: розділи, назви, дочірні)
         'h1', 'templateKind', 'formKey', 'viewKey', 'template', 'title', 'children', 'catalog', 'pages', 'posts', 'fixed',
+        // поля форми заявки й згода (app.lead_fields, app.lead_consent; partials _lead_fields, _lead_consent)
+        'group', 'label_full', 'max', 'min', 'options', 'placeholder', 'policy_text', 'policy_url', 'required', 'selected', 'text', 'type',
+        // калькулятор «за площею» (app.calculator.area: calc у calculator.html.twig, calc_area у _calc_mini)
+        'lead_fields', 'quantity', 'quote',
     ];
 
     /** Короткий опис правил для list().rules, 422 і описів MCP. */
