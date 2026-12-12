@@ -4,6 +4,32 @@
 
 ## Невипущене
 
+- **Розділи статей `app.post_sections` (типово вимкнено).** Кілька списків статей зі своїми адресами
+  (`{news: {prefix: news}, blog: {prefix: blog}}`, `app.post_section_default`):
+  - список, пагінація й статті під префіксом свого розділу; стаття під чужим префіксом відповідає 301;
+  - canonical, hreflang, `app.page_meta` (`sv_blog.<ключ>`), карта сайту й хлібні крихти — свої для кожного розділу;
+  - адмінка показує поле, колонку й фільтр «Розділ»; REST/MCP мають поле `section`, невідомий ключ — 422;
+  - content-studio і `app:site:seed` приймають `section`;
+  - у Twig — `section`, `site_has_posts`, `post_path`, `post_url`, `post_section_trans`.
+
+  Без параметра все як було (`app.blog_prefix`, HTML без змін). Міграція `Version20261212100000` (`service_post.section`)
+  адитивна. **Дія: нема.** Опис — `docs/site-pack.md`, «Розділи статей».
+
+- **Форми заявок: поля, згода, захист від спаму, калькулятор без ціни (#3, #40, #41, #42; усе типово вимкнено).**
+  `app.lead_fields` — додаткові поля форми (text, number, email, tel, select зі списку/послуг/команди міста, date) у
+  `ServiceLead.details`, листі, адмінці й CRM (Bitrix24 — `detail.<key>`, `details`); коротка форма без `details` їх не
+  вимагає. `app.lead_consent` — обов'язковий чекбокс згоди у формі заявки й обох калькуляторах (`consent_at`).
+  `app.lead_spam` — правила `LeadSpamGuard` (мітка часу `_ft`, сміття в полях, посилання, латиниця, телефон, Turnstile),
+  спам зберігається зі `spam_reason`, дія «Не спам» в адмінці. `app.calculator.area` — калькулятор за площею без ціни,
+  без кроку площі, з полями заявки. Калькулятор тепер приймає й `app.lead.extra_fields`; той самий ключ в `app.lead_fields` і `app.lead.extra_fields` —
+  помилка validate і контейнера. Приймач `/__lead` (`app.site_receiver`) згоди не вимагає (з `app.lead_consent`
+  `consent=1/on` → `consent_at`), з `app.lead_spam` застосовує лише правила вмісту (спам — зі `spam_reason`, без Telegram і
+  листа); `/__visit` не змінився. Міграції `Version20261211150000` (`details`, `consent_at`) і `Version20261211150100`
+  (`spam_reason`), адитивні; на БД із колонками зі `stage/lead-calc` нічого не роблять. Дія: нема для сайтів без цих
+  параметрів. Опис — `docs/site-pack.md`, «Поля форми заявки й згода», «Форми заявок: захист від ботів», «Калькулятор»,
+  «Приймач форм і візитів».
+  **Дія для паків зі stage/lead-calc: дописати `app.lead_spam: true` (або мапу правил), інакше захист вимкнеться.**
+
 - **Типи додаткових полів `app.custom_fields` і вкладені `list`/`group`.** Поле має `type`: `text` (як було), `textarea`, `html`,
   `select`, `url`, `number`, `checkbox`, `image`, `file`, `gallery`, `link`, `group`, `list`; `group` і `list` мають `fields` тих же
   описів, вкладеність довільна (повторювані рядки FAQ/пакетів/кроків з підсписками). Файли — у `public/media/service_extra/`.

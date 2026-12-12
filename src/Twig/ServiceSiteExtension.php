@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace App\Twig;
 
 use App\Entity\ServiceItem;
+use App\Entity\ServicePost;
 use App\Entity\ServiceSite;
 use App\Entity\ServiceCity;
 use App\EventSubscriber\ServiceHostSubscriber;
@@ -22,6 +23,8 @@ use App\ServiceSite\CalculatorAvailability;
 use App\ServiceSite\CatalogUrls;
 use App\ServiceSite\CustomFields;
 use App\ServiceSite\SiteLocales;
+use App\ServiceSite\LeadConsent;
+use App\ServiceSite\LeadFields;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -33,7 +36,7 @@ use Twig\TwigFunction;
  * порожній розділ не повинен світитись ні в меню, ні в
  * карті сайту, тож наявність блогу перевіряється по факту публікацій.
  */
-final class ServiceSiteExtension extends AbstractExtension
+final class ServiceSiteExtension extends AbstractExtension implements \Symfony\Contracts\Service\ResetInterface
 {
     /** @var array<string, bool> memo на запит: сайт + мова, меню рендериться двічі (шапка + підвал) */
     private array $hasBlog = [];
@@ -66,8 +69,18 @@ final class ServiceSiteExtension extends AbstractExtension
         private readonly ?SiteLocales $siteLocales = null,
         private readonly ?\App\ServiceSite\FixedPages $fixedPages = null,
         private readonly ?ServiceDistrictRepository $districts = null,
+        private readonly ?LeadFields $leadFields = null,
+        private readonly ?LeadConsent $leadConsent = null,
         private readonly ?\App\ServiceSite\RelationManager $relationManager = null,
+        private readonly ?\App\ServiceSite\PostSections $postSections = null,
+        private readonly ?\Symfony\Contracts\Translation\TranslatorInterface $translator = null,
     ) {
+    }
+
+    /** Memo «чи є статті» — на запит (воркер між запитами його скидає: kernel.reset) */
+    public function reset(): void
+    {
+        $this->hasBlog = [];
     }
 
     /**
@@ -102,6 +115,11 @@ final class ServiceSiteExtension extends AbstractExtension
     {
         return [
             new TwigFunction('site_has_blog', $this->siteHasBlog(...)),
+            // розділи статей (app.post_sections): чи є статті в розділі, адреса статті під префіксом її розділу, заголовки розділу
+            new TwigFunction('site_has_posts', $this->siteHasPosts(...)),
+            new TwigFunction('post_path', $this->postPath(...)),
+            new TwigFunction('post_url', $this->postUrl(...)),
+            new TwigFunction('post_section_trans', $this->postSectionTrans(...)),
             new TwigFunction('site_has_calculator', $this->siteHasCalculator(...)),
             new TwigFunction('calculator_available', $this->calculatorAvailable(...)),
             new TwigFunction('service_path', $this->servicePath(...)),
@@ -133,6 +151,8 @@ final class ServiceSiteExtension extends AbstractExtension
             // посилання паку на сторінку app.pages за її uk-слагом (uk-шляхом «батько/слаг»): адреса мовою сторінки або null
             new TwigFunction('sv_page_path', $this->pagePath(...)),
             new TwigFunction('sv_path_locale', fn (): string => $this->locales()->fromPath()),
+            new TwigFunction('lead_fields', $this->leadFieldsFor(...)),
+            new TwigFunction('lead_consent', $this->leadConsentFor(...)),
         ];
     }
 
@@ -299,6 +319,68 @@ final class ServiceSiteExtension extends AbstractExtension
         return $this->cities->findAllActiveBySite($site);
     }
 
+    /**
+     * Чи є опубліковані статті в розділі $key (app.post_sections) поточною мовою — меню не показує порожній розділ.
+     * Невідомий ключ — false; без розділів — як site_has_blog (єдиний розділ).
+     */
+    public function siteHasPosts(ServiceSite $site, string $key): bool
+    {
+        $sections = $this->postSections ?? new \App\ServiceSite\PostSections();
+        if (!$sections->enabled()) {
+            return $this->siteHasBlog($site);
+        }
+        if (!$sections->isKnown($key)) {
+            return false;
+        }
+        $locale = $this->locales()->current();
+
+        return $this->hasBlog[$site->getId() . ':' . $locale . ':' . $key] ??= $this->posts->countPublishedBySite($site, $locale, $sections->filter($key)) > 0;
+    }
+
+    /** Шлях статті під префіксом її розділу (замість path('sv_blog_post', {slug})); мова типово поточна */
+    public function postPath(ServicePost $post, ?string $locale = null): string
+    {
+        return $this->postRoute($post, $locale, UrlGeneratorInterface::ABSOLUTE_PATH);
+    }
+
+    public function postUrl(ServicePost $post, ?string $locale = null): string
+    {
+        return $this->postRoute($post, $locale, UrlGeneratorInterface::ABSOLUTE_URL);
+    }
+
+    private function postRoute(ServicePost $post, ?string $locale, int $type): string
+    {
+        $locale ??= $this->locales()->current();
+        $prefix = ($this->postSections ?? new \App\ServiceSite\PostSections([], null, $this->catalogUrls->blogPrefix()))->prefixOf($post);
+
+        return $this->urls->generate('sv_blog_post', ['slug' => $post->slug($locale), 'blog_section' => $prefix, '_locale' => $locale], $type);
+    }
+
+    /**
+     * Заголовок розділу статей ($field: title|h1|nav|meta) з перекладу blog.section.<key>.<field> (servicesite), без нього
+     * чи без розділів — спільний $fallback (title.blog, blog.h1, nav.blog, meta.blog).
+     *
+     * @param array{key?: ?string}|null $section змінна section шаблонів блогу
+     * @param array<string, mixed>      $params
+     */
+    public function postSectionTrans(?array $section, string $field, string $fallback, array $params = []): string
+    {
+        $t = $this->translator;
+        if ($t === null) {
+            return $fallback;
+        }
+        $key = $section['key'] ?? null;
+        if (\is_string($key) && $key !== '') {
+            $id = 'blog.section.' . $key . '.' . $field;
+            $text = $t->trans($id, $params, 'servicesite');
+            if ($text !== $id) {
+                return $text;
+            }
+        }
+
+        return $t->trans($fallback, $params, 'servicesite');
+    }
+
     public function siteHasBlog(ServiceSite $site): bool
     {
         $locale = $this->locales()->current();
@@ -346,6 +428,35 @@ final class ServiceSiteExtension extends AbstractExtension
     }
 
     /**
+     * Додаткові поля форми заявки з паку (app.lead_fields) мовою сторінки, варіанти select — для міста запиту; [] — форма
+     * як була. $preset — заздалегідь обраний варіант за джерелом: {services: item.slugUk} на сторінці послуги.
+     *
+     * @param array<string, string> $preset
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function leadFieldsFor(string $locale, array $preset = []): array
+    {
+        if ($this->leadFields === null || !$this->leadFields->enabled()) {
+            return [];
+        }
+        $city = $this->requests->getCurrentRequest()?->attributes->get('service_city');
+
+        return $this->leadFields->forForm($locale, $city instanceof ServiceCity ? $city : null, $preset);
+    }
+
+    /**
+     * Чекбокс згоди на обробку персональних даних (app.lead_consent): {text, policy_text, policy_url} мовою сторінки
+     * (порожнє — дефолт рушія в шаблоні); null — вимкнено.
+     *
+     * @return array{text: string, policy_text: string, policy_url: string}|null
+     */
+    public function leadConsentFor(string $locale): ?array
+    {
+        return $this->leadConsent?->forForm($locale);
+    }
+
+    /**
      * SEO-перевизначення фіксованої сторінки з паку (app.page_meta): title/desc поточного маршруту мовою сторінки —
      * для сторінок, чий заголовок рушій будує з перекладів (/about/, /news/, /privacy-policy/ …), коли після міграції
      * треба зберегти старий <title> 1:1. Ключ — назва маршруту без локалі (sv_blog). null = як у шаблоні.
@@ -357,7 +468,19 @@ final class ServiceSiteExtension extends AbstractExtension
             return null;
         }
         $route = (string) ($request->attributes->get('_canonical_route') ?? $request->attributes->get('_route') ?? '');
-        $value = $this->pageMeta[$route][$field . '_' . $this->locales()->current()] ?? null;
+        $routes = [$route];
+        // розділи статей: спершу «sv_blog.<ключ розділу>»; голий sv_blog — лише для типового розділу
+        $prefix = $request->attributes->get('blog_section');
+        if ($this->postSections?->enabled() && \is_string($prefix) && ($key = $this->postSections->keyForPrefix($prefix)) !== null) {
+            $routes = $key === $this->postSections->defaultKey() ? [$route . '.' . $key, $route] : [$route . '.' . $key];
+        }
+        $value = null;
+        foreach ($routes as $r) {
+            $value = $this->pageMeta[$r][$field . '_' . $this->locales()->current()] ?? null;
+            if (\is_string($value) && trim($value) !== '') {
+                break;
+            }
+        }
 
         return \is_string($value) && trim($value) !== '' ? trim($value) : null;
     }

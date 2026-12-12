@@ -57,7 +57,13 @@ final class StudioArticleController extends AbstractController
         #[Autowire(param: 'kernel.project_dir')]
         private readonly string $projectDir,
         private readonly SiteLocales $locales,
+        private readonly ?\App\ServiceSite\PostSections $sections = null,
     ) {
+    }
+
+    private function sections(): \App\ServiceSite\PostSections
+    {
+        return $this->sections ?? new \App\ServiceSite\PostSections([], null, (string) $this->getParameter('app.blog_prefix'));
     }
 
     /** Заголовок дописаного блоку мовою статті (невідома мова — як uk, так було до en) */
@@ -115,6 +121,13 @@ final class StudioArticleController extends AbstractController
         }
         if (trim(strip_tags($body)) === '') {
             $errors['body_html'] = 'Порожній текст.';
+        }
+        // розділ статей (app.post_sections): необов'язковий; нема — нова стаття в типовому, наявна лишає свій
+        $section = \array_key_exists('section', $data) && $data['section'] !== '' ? $data['section'] : false;
+        if ($section !== false && $section !== null && (!\is_string($section) || !$this->sections()->isKnown($section))) {
+            $errors['section'] = $this->sections()->enabled()
+                ? 'Невідомий розділ; є: ' . implode(', ', $this->sections()->keys()) . '.'
+                : 'Розділів статей на сайті нема (app.post_sections).';
         }
         if ($errors !== []) {
             return $this->json(['error' => 'Невалідні дані.', 'fields' => $errors], Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -199,12 +212,15 @@ final class StudioArticleController extends AbstractController
         } elseif ($publishedAt !== null && $created) {
             $post->setPublishedAt($publishedAt);
         }
+        if ($section !== false) {
+            $post->setSection($section);
+        }
         $post->setActive(true)->setStudioSyncedAt(new \DateTimeImmutable());
 
         $this->em->persist($post);
         $this->em->flush();
 
-        $url = $this->generateUrl('sv_blog_post', ['slug' => $post->slug($lang), '_locale' => $lang], UrlGeneratorInterface::ABSOLUTE_URL);
+        $url = $this->generateUrl('sv_blog_post', ['slug' => $post->slug($lang), '_locale' => $lang, 'blog_section' => $this->sections()->prefixOf($post)], UrlGeneratorInterface::ABSOLUTE_URL);
 
         return $this->json([
             'id' => (string) $post->getId(),
@@ -405,7 +421,7 @@ final class StudioArticleController extends AbstractController
                 if (!$p->existsIn($l)) {
                     continue;
                 }
-                $push('post', $l, $url('sv_blog_post', ['slug' => $p->slug($l)], $l), (string) $p->loc('title', $l), $p->loc('lead', $l), [], 6);
+                $push('post', $l, $url('sv_blog_post', ['slug' => $p->slug($l), 'blog_section' => $this->sections()->prefixOf($p)], $l), (string) $p->loc('title', $l), $p->loc('lead', $l), [], 6);
             }
         }
         foreach ($em->getRepository(\App\Entity\ServiceDistrict::class)->findBy(['active' => true]) as $d) {

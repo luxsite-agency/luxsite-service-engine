@@ -9,7 +9,10 @@ namespace App\Controller\Services;
 
 use App\Entity\ServiceLead;
 use App\ServiceSite\LeadAttribution;
+use App\ServiceSite\LeadConsent;
 use App\ServiceSite\LeadNotifier;
+use App\ServiceSite\LeadRateLimit;
+use App\ServiceSite\LeadSpamGuard;
 use App\ServiceSite\Receiver\SiteReceiverMessages;
 use App\ServiceSite\Receiver\TelegramOutbox;
 use App\ServiceSite\ServiceCityAware;
@@ -31,6 +34,9 @@ use Symfony\Component\Routing\Attribute\Route;
  * POST /__lead — форма (`<form action="/__lead">`): Origin/Referer лише свого домену (інакше 403), ліміт на IP (429),
  *   honeypot `_honey`; поля без `_` → ServiceLead і повідомлення в Telegram; 303 на `_next` свого домену
  *   (інакше — default_next), а коли заявку не прийняв жоден канал — 503 з телефоном сайту. CSRF-токена нема: розмітку форм пак переносить як є, захист — Origin і ліміт.
+ *   З app.lead_consent: згода не вимагається (помилку показати нема де), consent=1/on → consent_at, у extra поле не йде.
+ *   З app.lead_spam: лише правила вмісту LeadSpamGuard::contentReason — спам зберігається зі spam_reason (ліміт записів
+ *   з IP — app.lead_spam.ip_per_hour), без Telegram і листа, відповідь та сама 303.
  * POST /__visit — JSON від visit.js: звіт про візит або гаряча подія (event: call) → Telegram; інші події, боти, чужий Origin,
  *   порожній маршрут — мовчки 204.
  * Місто відвідувача — із заголовків Cloudflare (cf-ipcity, cf-region, cf-ipcountry), коли сайт за ним; без них — «Unknown location».
@@ -70,6 +76,9 @@ final class SiteReceiverController extends AbstractController
         private readonly LeadAttribution $attribution,
         private readonly LeadNotifier $notifier,
         private readonly LoggerInterface $logger,
+        private readonly LeadConsent $consent,
+        private readonly LeadSpamGuard $spamGuard,
+        private readonly LeadRateLimit $spamLimit,
         #[Target('site_receiver_lead_ip')]
         private readonly RateLimiterFactoryInterface $leadLimiter,
         #[Target('site_receiver_visit_ip')]
@@ -114,8 +123,26 @@ final class SiteReceiverController extends AbstractController
         $page = (string) (parse_url($next, \PHP_URL_PATH) ?: '/consultation/');
         $lang = str_contains($next, '/ru/') ? 'ru' : (str_contains($next, '/es/') ? 'es' : 'en');
 
+        // згода (app.lead_consent; вимкнено — consent лишається звичайним полем): не вимагається, галочка → consent_at
+        $consentAt = null;
+        if ($this->consent->enabled() && \array_key_exists('consent', $fields)) {
+            $consentAt = $this->consent->accepted($fields['consent']) ? new \DateTimeImmutable() : null;
+            unset($fields['consent']);
+        }
+        // захист форм (app.lead_spam; вимкнено — як було): лише правила вмісту; спам — запис зі spam_reason, без
+        // Telegram і листа, відвідувач бачить ту саму 303
+        if ($fields !== [] && $this->spamGuard->enabled() && null !== $reason = $this->spamGuard->contentReason($request, $lang)) {
+            $stored = $this->store && $this->spamLimit->acceptsSpamRecord($request);
+            $this->spamGuard->logBlocked($request, $reason, 'receiver', $stored);
+            if ($stored) {
+                $this->store($request, $fields, $page, $lang, $consentAt, $reason);
+            }
+
+            return $redirect;
+        }
+
         // «надіслано» — лише коли заявку прийняв хоча б один канал (у порожній формі губити нічого)
-        $accepted = $fields === [] || (($this->store || $this->email) && $this->store($request, $fields, $page, $lang));
+        $accepted = $fields === [] || (($this->store || $this->email) && $this->store($request, $fields, $page, $lang, $consentAt));
         if ($this->toTelegram) {
             $event = ['event' => 'form', 'p' => [$page], 'lang' => $lang, 'fields' => $fields];
             $loc = $this->location($request);
@@ -208,13 +235,13 @@ final class SiteReceiverController extends AbstractController
     }
 
     /**
-     * Запис у БД і лист (які ввімкнено).
+     * Запис у БД і лист (які ввімкнено); спам ($spamReason) — лише запис, без листа.
      *
      * @param array<string, string> $fields
      *
      * @return bool заявка є в БД або її прийняв поштовий сервер
      */
-    private function store(Request $request, array $fields, string $page, string $lang): bool
+    private function store(Request $request, array $fields, string $page, string $lang, ?\DateTimeImmutable $consentAt = null, ?string $spamReason = null): bool
     {
         // колонки заявки: телефон, email, ім'я, повідомлення; phone_or_email — у ту колонку, на яку схоже; решта (і те,
         // що в колонку не лягло) — у extra, щоб нічого з форми не загубилось
@@ -256,6 +283,8 @@ final class SiteReceiverController extends AbstractController
             ->setExtra($extra !== [] ? $extra : null)
             ->setPageUrl(mb_substr($page, 0, 512))
             ->setLocale($lang)
+            ->setConsentAt($consentAt)
+            ->setSpamReason($spamReason !== null ? mb_substr($spamReason, 0, 120) : null)
             ->setCrmSystem(ServiceLead::CRM_SITE_RECEIVER);
         $this->attribution->apply($request, $lead);
         $accepted = false;
@@ -271,7 +300,7 @@ final class SiteReceiverController extends AbstractController
         }
         // лист — лише на явно задані адреси міста («Пересилка заявок», lead_emails), без запасного email міста:
         // адресу на сайті може не обслуговувати пошта, а адресата задає власник, не рушій
-        if ($this->email && trim((string) $lead->getCity()?->getLeadEmails()) !== '') {
+        if ($spamReason === null && $this->email && trim((string) $lead->getCity()?->getLeadEmails()) !== '') {
             $accepted = $this->notifier->notify($lead, 'Заявка', $request->getHost()) || $accepted;
         }
 

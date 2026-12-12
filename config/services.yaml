@@ -32,6 +32,8 @@ parameters:
     # IP, які не впираються в ліміт заявок (свої, для тестів); кома між адресами,
     # приймає й підмережі
     env(LEAD_RATE_LIMIT_ALLOWLIST): ''
+    # Cloudflare Turnstile (app.lead_spam.turnstile): секрет лише в .env.local сайту; порожньо = перевірки нема
+    env(TURNSTILE_SECRET): ''
 
     # ---- Дефолти рушія; сайт перекриває їх у config/site/parameters.local.yaml (пак, поза git) ----
     # Схема URL каталогу: flat = /services/<послуга>/, nested = /services/<категорія>/<послуга>/,
@@ -66,6 +68,13 @@ parameters:
     app.currency: UAH
     # Префікс розділу статей: /blog/ (типово) або інший сегмент (/news/ — сайт з Joomla). Лише [a-z0-9-].
     app.blog_prefix: blog
+    # Розділи статей: кілька списків зі своїми адресами (новини й блог…). Порожньо (типово) — один розділ з app.blog_prefix, як було.
+    #   app.post_sections: { news: { prefix: news }, blog: { prefix: blog } }   # ключ [a-z][a-z0-9-]* до 32 => префікс адреси
+    #   app.post_section_default: news                                         # розділ статті без розділу; типово — перший ключ
+    # Задано — app.blog_prefix не діє; стаття живе лише під префіксом свого розділу (ServicePost.section), під чужим — 301.
+    # Опис — docs/site-pack.md, «Статті: розділи» (App\ServiceSite\PostSections).
+    app.post_sections: {}
+    app.post_section_default: ~
     # Калькулятор (docs/site-pack.md «Калькулятор»): режим auto = «за площею», якщо в сайту є типи прибирання (service_calc_type),
     # інакше «за прайсом» — позиції прайсу міста з in_calculator=1 (стандарт рушія з 24.10.2026); area|pricelist — примусово; off — нема.
     app.calculator.mode: auto
@@ -83,6 +92,12 @@ parameters:
         ru: { hreflang: ru-UA, og: ru_UA, schema: ru-UA, label: RU }
         en: { hreflang: en, og: en_US, schema: en, label: EN }
         es: { hreflang: es, og: es_ES, schema: es, label: ES }
+    # Режим «за площею» (типи, коефіцієнти, опції):
+    #   quote: true — сума наживо (тип × площа × коефіцієнти + опції); false — без ціни, заявка на розрахунок: вибір типу
+    #     й коефіцієнтів без сум і без платних опцій, у заявці — перелік вибраного (сайт, у якого ще нема тарифів);
+    #   quantity: true — крок «площа» (м², межі min/max); false — без кроку, кількість 1;
+    #   lead_fields: true — у формі калькулятора ще й додаткові поля заявки (app.lead_fields), значення — у ServiceLead.details.
+    app.calculator.area: { quote: true, quantity: true, min: 10, max: 5000, lead_fields: false }
     # SEO-перевизначення фіксованих сторінок (коли після міграції треба зберегти старий <title>/description 1:1):
     #   { sv_blog: { title_uk: 'Новини - Бренд', title_ru: '…', desc_uk: '…', desc_ru: '…' }, sv_privacy: {…} }
     # Ключ — назва маршруту без локалі (sv_about, sv_blog, sv_privacy, sv_reviews, sv_contacts, sv_faq, sv_services…);
@@ -127,6 +142,17 @@ parameters:
     # strip_comments: false — лишити як є (пак, якому коментарі потрібні, напр. для чужого інструменту)
     app.html:
         strip_comments: true
+    # Додаткові поля форми заявки (запис на прийом, запит на розрахунок). Порожньо = форма як була (телефон, ім'я, повідомлення).
+    #   - { key: service, label: { uk: …, ru: … }, type: text|number|email|tel|select|date, required: true, group: { uk: … },
+    #       unit: { uk: кг }, placeholder: { uk: … }, source: services|team|list (select), options: [...] (list),
+    #       min_days: 0, max_days: 366 (date) }
+    # У формі — name="details[<key>]" (Twig: lead_fields(locale), partial services/partials/_lead_fields.html.twig);
+    # значення — ServiceLead.details + читабельним блоком у message; у CRM — джерело detail.<key> (App\ServiceSite\LeadFields).
+    app.lead_fields: []
+    # Обов'язковий чекбокс згоди на обробку персональних даних у формах заявки й калькулятора (App\ServiceSite\LeadConsent):
+    #   { enabled: true, text: { uk: '… {policy}', ru: … }, policy_text: { uk: …, ru: … }, policy_url: { uk: /privacy-policy/, ru: … } }
+    # Порожні тексти — переклади lead.consent / lead.consent_policy, порожній policy_url — сторінка sv_privacy.
+    app.lead_consent: { enabled: false, text: {}, policy_text: {}, policy_url: {} }
     # Тема публічного сайту: задаються лише відмінні від дефолту ключі (повний перелік і дефолти —
     # App\ServiceSite\SiteTheme::DEFAULTS). Шляхи файлів — від кореня public/ (themes/<key>/…)
     app.theme: {}
@@ -199,6 +225,40 @@ parameters:
     app.lead.extra_fields: []
     # Приватна тека файлів заявок: на проді bin/site deploy веде var/lead-files релізу в shared/lead-files
     app.lead_files_dir: '%kernel.project_dir%/var/lead-files'
+    # Захист форм заявок від спаму (/lead, /calculator/lead; docs/site-pack.md «Форми заявок: захист від ботів»): правила
+    # LeadSpamGuard, ліміт LeadRateLimit. Пак перекриває лише потрібні ключі (дефолти — LeadSpamGuard::DEFAULTS). Спам не губиться:
+    # заявка зберігається зі spam_reason (адмінка → Заявки: бейдж, фільтр «Спам», дія «Не спам»), у пошту/CRM не йде, людина бачить
+    # подяку без події конверсії (/thank-you/?src=ok).
+    # Типово вимкнено (false): форми й заявки — як до захисту (пастка website, дубль 600 с, 5 заявок з IP за годину). Увімкнути —
+    # `app.lead_spam: true` (правила нижче як є) або мапою зі зміненими ключами (`{phone_country_codes: ['380', '0']}`);
+    # `{enabled: false, …}` — вимкнено з тими самими ключами. Правила й дефолти (LeadSpamGuard::DEFAULTS):
+    #   app.lead_spam:
+    #       # мітка часу показу форми _ft: заповнена швидше, с — бот («спробуйте ще раз», повтор проходить); 0 = не перевіряти
+    #       min_seconds: 3
+    #       # _ft старша за стільки годин — застаріла вкладка чи збережена сторінка («спробуйте ще раз»); 0 = не перевіряти
+    #       max_age_hours: 24
+    #       # посилань у повідомленні — спам від цієї кількості; посилання в імені — спам завжди; повідомлення без кирилиці
+    #       # з посиланням на uk/ru-сторінці — спам (разом з latin_only); 0 = посилання не перевіряти
+    #       max_urls: 3
+    #       # повідомлення від 40 символів без жодної кирилиці на uk/ru-сторінці — спам; на сторінках інших мов не діє
+    #       latin_only: true
+    #       # цифр у телефоні менше — «Перевірте номер телефону» (запис зі spam_reason phone:short)
+    #       phone_min_digits: 9
+    #       # дозволені префікси номера (цифри після + чи 00): ['380', '0'] = міжнародний український або національний з 0;
+    #       # [] = не перевіряти
+    #       phone_country_codes: []
+    #       # заявок з однієї IP за годину (ковзне вікно; свої адреси — LEAD_RATE_LIMIT_ALLOWLIST) і стільки ж спам-записів
+    #       # з IP за годину в БД (далі лише лог lead.blocked); 0 = без ліміту
+    #       ip_per_hour: 5
+    #       # той самий номер у місті за стільки секунд — дубль: другу заявку не створюємо, подяка без повторної конверсії (src=dup)
+    #       dedup_seconds: 600
+    #       # Cloudflare Turnstile: заданий site_key і секрет у змінній secret_env (.env.local) — віджет у 4 формах рушія
+    #       # (partials/_turnstile.html.twig) і перевірка на сервері (siteverify, 3 с; Cloudflare недоступний — пропускаємо з
+    #       # warning у лог). Без ключів нічого не рендериться й не перевіряється.
+    #       turnstile:
+    #           site_key: ''
+    #           secret_env: TURNSTILE_SECRET
+    app.lead_spam: false
     # Форми анкет (анкета перекладача, резюме, заявка партнера): POST /application/<ключ>, адмінка «Анкети», лист на
     # «Адресу для анкет» (адмінка → Налаштування) або email форми; не в CRM і не конверсія. {} — анкет нема.
     # Схема — App\ServiceSite\Applications, docs/site-pack.md «Анкети».

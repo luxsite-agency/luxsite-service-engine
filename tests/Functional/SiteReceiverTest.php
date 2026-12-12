@@ -128,6 +128,20 @@ final class SiteReceiverTest extends SeoTestCase
         self::assertSame([], array_filter(array_keys($extra), static fn (string $k): bool => mb_strlen($k) > 40));
     }
 
+    /** Без app.lead_consent і app.lead_spam (#3, #40) приймач як був: consent — звичайне поле в extra, вміст не фільтрується */
+    public function testWithoutLeadConsentAndLeadSpamConsentIsExtraAndContentIsNotFiltered(): void
+    {
+        $this->lead(['name' => '<b>Bob</b>', 'phone' => '+1 212 555 0102', 'consent' => 'on',
+            'message' => "Best SEO https://a.example.com https://b.example.com https://c.example.com 1' union select 1 --"]);
+
+        $lead = $this->lastLead();
+        self::assertSame('<b>Bob</b>', $lead->getName());
+        self::assertNull($lead->getSpamReason());
+        self::assertNull($lead->getConsentAt());
+        self::assertSame(['consent' => 'on'], $lead->getExtra());
+        self::assertCount(1, $this->telegram()->texts());
+    }
+
     /** Бриф, тест 4 */
     public function testHoneypotRedirectsAndSendsNothing(): void
     {

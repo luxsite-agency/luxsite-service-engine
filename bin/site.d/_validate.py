@@ -235,6 +235,41 @@ def check_pack(engine_dir, pack_dir, reg_path, key=None):
             err(f"{where}: app.blog_prefix — сегмент [a-z0-9-] (blog, news…), отримано {blog!r}")
         elif blog in RESERVED_SEGMENTS - {"blog", "news"}:
             err(f"{where}: app.blog_prefix '{blog}' — зарезервований сегмент іншого розділу сайту")
+    # розділи статей (дзеркало App\ServiceSite\PostSections::validate): ключ => {prefix}, префікси різні й не зайняті
+    sections = pp.get("app.post_sections")
+    sdefault = pp.get("app.post_section_default")
+    if sections not in (None, {}, []):
+        if not isinstance(sections, dict):
+            err(f"{where}: app.post_sections — мапа {{<ключ>: {{prefix: <сегмент>}}}}")
+        else:
+            locs = pp.get("app.locales") or ["uk", "ru"]
+            calc = pp.get("app.calculator.path")
+            calc_seg = [str(calc["uk"]).strip("/").split("/")[0]] if isinstance(calc, dict) and isinstance(calc.get("uk"), str) and calc["uk"].strip("/") else []
+            taken = (RESERVED_SEGMENTS - {"blog", "news"}) | set(map(str, locs if isinstance(locs, list) else [])) | set(calc_seg)
+            seen = {}
+            for key, sec in sections.items():
+                key = str(key)
+                if not re.fullmatch(r"[a-z][a-z0-9-]{0,31}", key):
+                    err(f"{where}: app.post_sections: ключ «{key}» — латинська мала літера, далі [a-z0-9-], до 32 символів")
+                    continue
+                prefix = sec.get("prefix", key) if isinstance(sec, dict) else sec
+                if not isinstance(prefix, str) or not re.fullmatch(r"[a-z0-9-]+", prefix):
+                    err(f"{where}: app.post_sections.{key}.prefix — сегмент [a-z0-9-] (news, blog…), отримано {prefix!r}")
+                elif prefix in taken:
+                    err(f"{where}: app.post_sections.{key}.prefix '{prefix}' — зарезервований сегмент іншого розділу сайту чи мови")
+                elif prefix in seen:
+                    err(f"{where}: app.post_sections: префікс '{prefix}' у розділів {seen[prefix]} і {key} — префікси мають бути різні")
+                else:
+                    seen[prefix] = key
+            if sdefault not in (None, "") and str(sdefault) not in map(str, sections.keys()):
+                err(f"{where}: app.post_section_default '{sdefault}' — нема такого ключа в app.post_sections")
+            dkey = str(sdefault) if sdefault not in (None, "") and str(sdefault) in map(str, sections.keys()) else str(next(iter(sections)))
+            dsec = sections.get(dkey) if dkey in sections else None
+            dprefix = dsec.get("prefix", dkey) if isinstance(dsec, dict) else (dsec if isinstance(dsec, str) else dkey)
+            if blog is not None and blog != dprefix:
+                warn(f"{where}: app.blog_prefix '{blog}' ігнорується: задано app.post_sections (типовий розділ {dkey} — /{dprefix}/); прибери app.blog_prefix")
+    elif sdefault not in (None, ""):
+        err(f"{where}: app.post_section_default '{sdefault}' без app.post_sections — нема такого розділу")
     # калькулятор (дзеркало App\ServiceSite\CalculatorRoutes::normalizePath і CalculatorAvailability::MODES)
     mode = pp.get("app.calculator.mode")
     if mode is not None and mode not in ("auto", "area", "pricelist", "off"):
@@ -248,6 +283,16 @@ def check_pack(engine_dir, pack_dir, reg_path, key=None):
                 err(f"{where}: app.calculator.path.uk — шлях із сегментів [a-z0-9-] зі слешем на кінці, отримано {cpath['uk']!r}")
             if not re.fullmatch(r"/ru(/[a-z0-9-]+)+/", cpath["ru"]):
                 err(f"{where}: app.calculator.path.ru — шлях /ru/…/ із сегментів [a-z0-9-], отримано {cpath['ru']!r}")
+    # поля заявки: app.lead_fields (#3) і app.lead.extra_fields (#80) разом можна, той самий ключ в обох — ні
+    # (дзеркало перевірки в App\ServiceSite\LeadFields::__construct)
+    lf, xf = pp.get("app.lead_fields"), pp.get("app.lead.extra_fields")
+    if isinstance(lf, list) and isinstance(xf, list):
+        lkeys = {str(f.get("key", "")) for f in lf if isinstance(f, dict)}
+        xkeys = {str(f.get("key", "")) if isinstance(f, dict) else str(f) for f in xf}
+        for k in sorted((lkeys & xkeys) - {""}):
+            err(f"{where}: ключ «{k}» є і в app.lead_fields, і в app.lead.extra_fields — одне поле має бути в одному з двох списків")
+        if lkeys and "details" in xkeys:
+            err(f"{where}: app.lead.extra_fields: ключ «details» зайнятий полями заявки app.lead_fields (details[<key>])")
     crm = pp.get("app.crm")
     if crm is not None:
         if not isinstance(crm, dict):

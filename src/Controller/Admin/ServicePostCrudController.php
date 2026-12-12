@@ -10,6 +10,7 @@ namespace App\Controller\Admin;
 use App\Entity\ServicePost;
 use App\Form\ExtraFieldsType;
 use App\ServiceSite\CustomFields;
+use App\ServiceSite\PostSections;
 use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
@@ -17,12 +18,14 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IdField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\BooleanFilter;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\ChoiceFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\EntityFilter;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
@@ -45,7 +48,20 @@ class ServicePostCrudController extends AbstractCrudController
         private readonly CustomFields $customFields,
         #[Autowire('%app.locales%')]
         private readonly array $locales = ['uk', 'ru'],
+        private readonly ?PostSections $sections = null,
     ) {
+    }
+
+    /**
+     * Вибір розділу (app.post_sections) — лише коли розділів більше одного: ключ => ключ; без вибору — типовий.
+     *
+     * @return array<string, string>|null
+     */
+    private function sectionChoices(): ?array
+    {
+        $keys = $this->sections?->keys() ?? [];
+
+        return \count($keys) > 1 ? array_combine($keys, $keys) : null;
     }
 
     private function has(string $locale): bool
@@ -73,9 +89,14 @@ class ServicePostCrudController extends AbstractCrudController
 
     public function configureFilters(Filters $filters): Filters
     {
-        return $filters
+        $filters
             ->add(EntityFilter::new('site', 'Сайт'))
             ->add(BooleanFilter::new('active', 'Активний'));
+        if (($choices = $this->sectionChoices()) !== null) {
+            $filters->add(ChoiceFilter::new('section', 'Розділ')->setChoices($choices));
+        }
+
+        return $filters;
     }
 
     public function configureActions(Actions $actions): Actions
@@ -125,6 +146,12 @@ class ServicePostCrudController extends AbstractCrudController
                 ->setHelp('Стаття існує іспанською, лише коли є і заголовок, і слаг en.');
             yield TextField::new('slugEs', 'Слаг es')->setColumns(6)->setRequired($this->locales[0] === 'es')
                 ->setHelp('Частина адреси латиницею. ⚠️ Після публікації краще не міняти.');
+        }
+        if (($choices = $this->sectionChoices()) !== null) {
+            yield ChoiceField::new('section', 'Розділ')->setChoices($choices)->setColumns(6)
+                ->setFormTypeOption('placeholder', sprintf('типовий (%s)', $this->sections?->defaultKey()))
+                ->setRequired(false)
+                ->setHelp('Розділ статей — від нього залежить адреса статті (/<префікс розділу>/<слаг>/). Порожньо — типовий розділ. Зміна розділу переносить статтю: стара адреса відповідає 301 сама.');
         }
         yield FormField::addFieldset('Публікація');
         yield DateTimeField::new('publishedAt', 'Опубліковано')->setColumns(6)
