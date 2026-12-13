@@ -12,10 +12,10 @@ use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * Завантаження зображення за URL для ImageService без SSRF: лише http/https; хост резолвиться ДО запиту, приватні,
+ * Завантаження зображення за URL для ImageService і StudioInlineImages без SSRF: лише http/https; хост резолвиться ДО запиту, приватні,
  * локальні та службові адреси відкидаються (10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, ::1, fc00::/7, fe80::/10,
  * 0/8, 100.64/10, 224/4, 240/4, IPv4-mapped IPv6); запит іде на перевірену IP (resolve — захист від DNS rebinding);
- * редиректи — вручну, кожен хоп перевіряється знову, не більше 3; таймаут 10 с; тіло читається потоком і обривається
+ * редиректи — вручну, кожен хоп перевіряється знову, не більше 3; таймаут типово 10 с; тіло читається потоком і обривається
  * понад ліміт. Повертає шлях до тимчасового файлу — викликач його прибирає.
  */
 final class ImageFetcher
@@ -28,17 +28,28 @@ final class ImageFetcher
         '224.0.0.0/4', '240.0.0.0/4', '::/128', '::1/128', 'fc00::/7', 'fe80::/10', '::ffff:0:0/96', '64:ff9b::/96',
     ];
 
-    public function __construct(#[Autowire(service: 'app.image_http_client')] private readonly HttpClientInterface $http)
-    {
+    public function __construct(
+        #[Autowire(service: 'app.image_http_client')] private readonly HttpClientInterface $http,
+        private readonly HostResolver $resolver,
+    ) {
     }
 
-    /** @return string шлях до тимчасового файлу з тілом відповіді */
-    public function fetch(string $url, int $maxBytes): string
+    /**
+     * @param (\Closure(string): bool)|null $allow   додаткова умова на адресу: перевіряється перед кожним запитом, і
+     *                                               першим, і після редиректу; null — будь-який публічний хост
+     * @param int                           $timeout секунд на кожен запит
+     *
+     * @return string шлях до тимчасового файлу з тілом відповіді
+     */
+    public function fetch(string $url, int $maxBytes, ?\Closure $allow = null, int $timeout = self::TIMEOUT): string
     {
         for ($hop = 0; $hop <= self::MAX_REDIRECTS; ++$hop) {
+            if ($allow !== null && !$allow($url)) {
+                throw new ApiProblem('url: адреса поза дозволеними', 422);
+            }
             [$host, $ip] = $this->check($url);
             $response = $this->http->request('GET', $url, [
-                'timeout' => self::TIMEOUT, 'max_duration' => self::TIMEOUT, 'max_redirects' => 0,
+                'timeout' => $timeout, 'max_duration' => $timeout, 'max_redirects' => 0,
                 'resolve' => [$host => $ip],
                 'headers' => ['Accept' => 'image/jpeg, image/png, image/webp, image/*;q=0.8, */*;q=0.1'],
             ]);
@@ -66,12 +77,12 @@ final class ImageFetcher
                 throw new ApiProblem(sprintf('url: файл понад %d МБ (Content-Length)', intdiv($maxBytes, 1_000_000)), 413);
             }
 
-            return $this->download($response, $maxBytes);
+            return $this->download($response, $maxBytes, $timeout);
         }
         throw new ApiProblem('url: понад ' . self::MAX_REDIRECTS . ' редиректів', 422);
     }
 
-    private function download(\Symfony\Contracts\HttpClient\ResponseInterface $response, int $maxBytes): string
+    private function download(\Symfony\Contracts\HttpClient\ResponseInterface $response, int $maxBytes, int $timeout): string
     {
         $tmp = tempnam(sys_get_temp_dir(), 'img-url-');
         if ($tmp === false) {
@@ -80,9 +91,9 @@ final class ImageFetcher
         $fh = fopen($tmp, 'wb');
         $size = 0;
         try {
-            foreach ($this->http->stream($response, self::TIMEOUT) as $chunk) {
+            foreach ($this->http->stream($response, $timeout) as $chunk) {
                 if ($chunk->isTimeout()) {
-                    throw new ApiProblem('url: таймаут ' . self::TIMEOUT . ' с', 422);
+                    throw new ApiProblem('url: таймаут ' . $timeout . ' с', 422);
                 }
                 $data = $chunk->getContent();
                 $size += \strlen($data);
@@ -127,7 +138,7 @@ final class ImageFetcher
         if ($host === 'localhost' || str_ends_with($host, '.localhost') || str_ends_with($host, '.local') || str_ends_with($host, '.internal')) {
             throw new ApiProblem('url: локальні адреси заборонені', 422);
         }
-        $ips = filter_var($host, \FILTER_VALIDATE_IP) !== false ? [$host] : $this->resolveHost($host);
+        $ips = filter_var($host, \FILTER_VALIDATE_IP) !== false ? [$host] : $this->resolver->resolve($host);
         if ($ips === []) {
             throw new ApiProblem('url: хост не резолвиться: ' . $host, 422);
         }
@@ -138,27 +149,6 @@ final class ImageFetcher
         }
 
         return [$host, $ips[0]];
-    }
-
-    /** @return list<string> */
-    private function resolveHost(string $host): array
-    {
-        $ips = [];
-        // на невдачі обидві функції віддають false ((array) false = [false] → TypeError), тому ?: []
-        foreach (@dns_get_record($host, \DNS_A | \DNS_AAAA) ?: [] as $rec) {
-            if (isset($rec['ip'])) {
-                $ips[] = $rec['ip'];
-            } elseif (isset($rec['ipv6'])) {
-                $ips[] = $rec['ipv6'];
-            }
-        }
-        if ($ips === []) {
-            foreach (@gethostbynamel($host) ?: [] as $ip) {
-                $ips[] = $ip;
-            }
-        }
-
-        return array_values(array_unique($ips));
     }
 
     public static function isBlocked(string $ip): bool
