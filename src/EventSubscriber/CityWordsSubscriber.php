@@ -33,6 +33,8 @@ final class CityWordsSubscriber implements EventSubscriberInterface
 
     /** Прийменники, які українською перед голосною міняються: «у Одесі» → «в Одесі». */
     private const EUPHONY = ['у ' => 'в ', 'У ' => 'В '];
+    /** Слова, перед якими «у», а не «в» (як ServiceSiteExtension::cityIn) */
+    private const NEEDS_U = '/^([ВФ]|Льв|Св|Тв|Хв|Зв|Дв)/u';
 
     private const VOWELS = 'АЕЄИІЇОУЮЯ';
 
@@ -144,6 +146,11 @@ final class CityWordsSubscriber implements EventSubscriberInterface
                 $to = (string) $target[$case];
                 if ($locale === 'uk' && $this->startsWithVowel($to)) {
                     foreach (self::EUPHONY as $from => $fixed) {
+                        $map[$from . $word] = $fixed . $to;
+                    }
+                } elseif ($locale === 'uk' && preg_match(self::NEEDS_U, $to) === 1) {
+                    // «в Києві» → «у Львові»: перед в/ф і збігом приголосних — «у» (як city_in)
+                    foreach (self::EUPHONY as $fixed => $from) {
                         $map[$from . $word] = $fixed . $to;
                     }
                 }

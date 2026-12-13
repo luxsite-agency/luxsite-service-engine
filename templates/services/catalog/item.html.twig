@@ -119,7 +119,9 @@
     </nav>
     <div class="hero">
         <div class="hero-content">
-            <h1>{{ ov(txt, item, 'title', locale) }}</h1>
+            {# у теці міста (/kharkiv/…) H1 з містом, як у title; на апексі й піддоменах — як було -#}
+            {% set _h1 = ov(txt, item, 'title', locale) %}{% set _h1loc = city.loc('nameLoc', locale) ?: city.name(locale) %}
+            <h1>{{ _h1 }}{% if path_city() and _h1loc not in _h1 and not (_h1 matches '/\\s(у|в|во)\\s\\p{Lu}/u') %} {{ city_in(city, locale) }} {{ _h1loc }}{% endif %}</h1>
             {% set _lead = (txt and txt.loc('lead', locale)) ? txt.loc('lead', locale) : item.loc('lead', locale) %}
             {% if _lead %}
             <p class="hero-sub">{{ _lead|striptags }}</p>

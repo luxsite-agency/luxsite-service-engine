@@ -33,7 +33,9 @@
     {# верх як на сторінці послуги (на всіх сайтах, рішення власника 11.10.2026): H1 + лід (desc без HTML) + кнопки; картинка справа -#}
     <div class="hero">
         <div class="hero-content">
-            <h1>{{ ov(override|default(null), category, 'title', locale) }}</h1>
+            {# у теці міста (/kharkiv/…) H1 з містом, як у title; на апексі й піддоменах — як було -#}
+            {% set _h1 = ov(override|default(null), category, 'title', locale) %}{% set _h1loc = city.loc('nameLoc', locale) ?: city.name(locale) %}
+            <h1>{{ _h1 }}{% if path_city() and _h1loc not in _h1 and not (_h1 matches '/\\s(у|в|во)\\s\\p{Lu}/u') %} {{ city_in(city, locale) }} {{ _h1loc }}{% endif %}</h1>
             {% if _clead %}<p class="hero-sub">{{ _clead|striptags }}</p>{% elseif _cdesc %}<p class="hero-sub">{{ _cdesc|striptags }}</p>{% endif %}
             <p class="hero-actions">
                 <button class="btn" onclick="document.getElementById('lead-modal').showModal()">{{ 'lead.cta'|trans({}, 'servicesite') }}</button>

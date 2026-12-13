@@ -160,6 +160,31 @@ final class ApexCityPathTest extends SeoTestCase
         }
     }
 
+    public function testFolderServiceH1HasCity(): void
+    {
+        $this->enablePath();
+        $city = $this->city($this->branchCityId);
+        $city->setNameLocUk('Філії');
+        $this->em()->flush();
+        $path = '/services/item-' . $this->s . '/';
+        $folder = (string) $this->http('GET', 'https://' . $this->apex . '/filial' . $path)->getContent();
+        self::assertSame(1, preg_match('~<h1>([^<]*)</h1>~', $folder, $m));
+        self::assertStringEndsWith(' Філії', $m[1], 'у теці H1 з містом');
+        $apex = (string) $this->http('GET', 'https://' . $this->apex . $path)->getContent();
+        self::assertSame(1, preg_match('~<h1>([^<]*)</h1>~', $apex, $m2));
+        self::assertStringNotContainsString('Філії', $m2[1], 'на апексі H1 без міста');
+
+        // заголовок уже з містом апекса: підміна дасть «у Філії», дописувати вдруге не можна
+        $this->city($this->apexCityId)->setNameGenUk('Головного')->setNameDatUk('Головному')->setNameLocUk('Головному');
+        $city = $this->city($this->branchCityId);
+        $city->setNameGenUk('Філії')->setNameDatUk('Філії');
+        $this->em()->find(ServiceItem::class, $this->itemId)->setTitleUk('Послуга у Головному');
+        $this->em()->flush();
+        $folder = (string) $this->http('GET', 'https://' . $this->apex . '/filial' . $path)->getContent();
+        self::assertSame(1, preg_match('~<h1>([^<]*)</h1>~', $folder, $m3));
+        self::assertSame('Послуга у Філії', $m3[1]);
+    }
+
     public function testFolderReviewsGoogleSignInStartsOnApexAndReturnsToFolder(): void
     {
         $this->enablePath();
@@ -182,6 +207,21 @@ final class ApexCityPathTest extends SeoTestCase
         }
         // старт OAuth — на апексі (redirect URI у Google без теки), повернення — у теку міста
         self::assertStringContainsString('href="https://' . $this->apex . '/connect/google?return=%2Ffilial%2Freviews%2F"', $html);
+    }
+
+    public function testCityWordsUseUBeforeLviv(): void
+    {
+        $this->enablePath();
+        $path = '/services/item-' . $this->s . '/';
+        $em = $this->em();
+        $city = $this->city($this->branchCityId);
+        $city->setNameNomUk('Львів')->setNameGenUk('Львова')->setNameDatUk('Львову')->setNameLocUk('Львові');
+        $this->city($this->apexCityId)->setNameGenUk('Головного')->setNameDatUk('Головному')->setNameLocUk('Головному');
+        $em->persist((new ServiceItemCity())->setItem($em->find(ServiceItem::class, $this->itemId))->setCity($city)->setDescUk('<p>Працюємо в Головному щодня.</p>'));
+        $em->flush();
+        $em->clear();
+        $html = (string) $this->http('GET', 'https://' . $this->apex . '/filial' . $path)->getContent();
+        self::assertStringContainsString('Працюємо у Львові щодня.', $html, '«в Києві» → «у Львові», не «в Львові»');
     }
 
     public function testFolderServiceContentLanguageSwitchAndIndexPaths(): void

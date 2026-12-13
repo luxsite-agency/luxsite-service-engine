@@ -14,6 +14,8 @@ use Liip\ImagineBundle\Imagine\Filter\FilterConfiguration;
 use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireDecorated;
+use Symfony\Component\HttpFoundation\RequestStack;
+use App\EventSubscriber\ServiceHostSubscriber;
 
 /**
  * Адреса файлу в кеші LiipImagine з розширенням формату фільтра (26.11.2026). Liip кешує результат за шляхом оригіналу,
@@ -37,6 +39,7 @@ final class FormatExtensionResolver implements ResolverInterface
         private readonly ResolverInterface $inner,
         #[Autowire(service: 'liip_imagine.filter.configuration')]
         private readonly FilterConfiguration $filters,
+        private readonly ?RequestStack $requests = null,
     ) {
     }
 
@@ -47,7 +50,21 @@ final class FormatExtensionResolver implements ResolverInterface
 
     public function resolve($path, $filter): string
     {
-        return $this->inner->resolve($this->cachePath((string) $path, (string) $filter), $filter);
+        return $this->withoutCityFolder($this->inner->resolve($this->cachePath((string) $path, (string) $filter), $filter));
+    }
+
+    /**
+     * У теці міста (/kharkiv/…) base URL запиту — тека, і web-path резолвер Liip дописує її до адреси кешу:
+     * https://апекс/kharkiv/media/cache/… — такого файлу нема (404). Файли кешу лежать у корені, теку прибираємо.
+     */
+    private function withoutCityFolder(string $url): string
+    {
+        $folder = $this->requests?->getMainRequest()?->attributes->get(ServiceHostSubscriber::ATTR_CITY_FOLDER);
+        if (!\is_string($folder) || $folder === '') {
+            return $url;
+        }
+
+        return preg_replace('~^((?:https?://[^/]+)?)' . preg_quote($folder, '~') . '(?=/media/)~', '$1', $url) ?? $url;
     }
 
     public function store(BinaryInterface $binary, $path, $filter): void
