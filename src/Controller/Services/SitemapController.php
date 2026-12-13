@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace App\Controller\Services;
 
 use App\Repository\ServiceCategoryCityRepository;
+use App\Entity\ServiceCity;
 use App\Repository\ServiceCategoryRepository;
 use App\Repository\ServiceCityRepository;
 use App\Repository\ServiceDistrictRepository;
@@ -78,6 +79,9 @@ final class SitemapController extends AbstractController
         }
         $site = $this->serviceSite($request);
         $city = $this->serviceCity($request);
+        $locales = $this->container->get(SiteLocales::class);
+        $base = $request->getSchemeAndHttpHost() . $request->getBaseUrl();
+        $folders = $city->isApex() ? $this->cityFolders($city) : [];
         // місто в розробці карти сайту не має взагалі
         if ($city->isNoindex()) {
             throw $this->createNotFoundException('Місто закрите від пошуковиків.');
@@ -87,7 +91,7 @@ final class SitemapController extends AbstractController
         // запис карти: URL сторінки мовами бренду (мова → URL) + lastmod; параметри, що різняться між мовами, — функцією від мови
         // $content — запис сторінки: мовами, якими його нема (en без перекладу), адреси в карті нема (#71);
         // вимкнена фіксована сторінка (app.fixed_pages: false або адреса) — поза картою (#57)
-        $add = function (string $route, array|\Closure $params = [], ?\DateTimeInterface $lastmod = null, ?object $content = null) use (&$entries, $site): void {
+        $add = function (string $route, array|\Closure $params = [], ?\DateTimeInterface $lastmod = null, ?object $content = null) use (&$entries, $site, $city, $base, $locales, $folders): void {
             if (str_starts_with($route, 'sv_') && in_array(substr($route, 3), \App\ServiceSite\FixedPages::KEYS, true) && !$this->fixedPages->enabled(substr($route, 3))) {
                 return;
             }
@@ -95,6 +99,22 @@ final class SitemapController extends AbstractController
                 return;
             }
             $urls = $this->altUrls($route, $params, $content);
+            if ($city->livesOnApex() && $urls !== []) {
+                $default = $urls[$locales->default()] ?? null;
+                $urls = array_filter($urls, static function (string $url) use ($city, $base, $locales, $default): bool {
+                    $path = (string) parse_url(substr($default ?? $url, strlen($base)), PHP_URL_PATH);
+
+                    return $city->isApexPathIndexable($locales->withoutPrefix($path));
+                });
+            }
+            if ($route === 'sv_page' && $folders !== []) {
+                $urls = array_filter($urls, static function (string $url) use ($base, $locales, $folders): bool {
+                    $path = $locales->withoutPrefix(substr($url, strlen($base)));
+                    $segment = explode('/', substr($path, 1), 2)[0];
+
+                    return !isset($folders['/' . $segment]);
+                });
+            }
             if ($urls !== []) {
                 // route і record — для шаблону паку (свої lastmod/priority за полями запису); record головної й розділів — null
                 $entries[] = ['urls' => $urls, 'lastmod' => $lastmod, 'route' => $route, 'record' => $content];
@@ -239,7 +259,7 @@ final class SitemapController extends AbstractController
                     }
                 }
                 if ($has) {
-                    $maps[] = ['loc' => $request->getSchemeAndHttpHost() . '/sitemap-' . $l . '.xml', 'lastmod' => $date, 'locale' => $l];
+                    $maps[] = ['loc' => $base . '/sitemap-' . $l . '.xml', 'lastmod' => $date, 'locale' => $l];
                 }
             }
             $response = $this->render('services/sitemap-index.xml.twig', ['sitemaps' => $maps, 'entries' => $entries]);
@@ -291,7 +311,8 @@ final class SitemapController extends AbstractController
             return new Response("User-agent: *\nDisallow: /\n", 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
         }
 
-        if ($this->serviceCity($request)->isNoindex()) {
+        $city = $this->serviceCity($request);
+        if ($city->isNoindex()) {
             return new Response("User-agent: *
 Disallow: /
 ", 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
@@ -306,9 +327,17 @@ Disallow: /
             'Disallow: /connect/',
             'Disallow: /login',
         ];
-        $sitemaps = [$request->getSchemeAndHttpHost() . '/sitemap.xml'];
+        $base = $request->getSchemeAndHttpHost() . $request->getBaseUrl();
+        $sitemaps = [$base . '/sitemap.xml'];
         foreach ($this->sitemapLocales() ?? [] as $l) {
-            $sitemaps[] = $request->getSchemeAndHttpHost() . '/sitemap-' . $l . '.xml';
+            $sitemaps[] = $base . '/sitemap-' . $l . '.xml';
+        }
+        if ($city->isApex()) {
+            foreach ($this->cityFolders($city) as $folder => $folderCity) {
+                if (!$folderCity->isNoindex()) {
+                    $sitemaps[] = $base . $folder . '/sitemap.xml';
+                }
+            }
         }
 
         // шаблон: пак може задати свої правила (templates/services/robots.txt.twig); гілки вище (адмінка, noindex) він не перекриває
@@ -318,5 +347,21 @@ Disallow: /
         $response->setMaxAge(3600);
 
         return $response;
+    }
+
+    /** @return array<string, ServiceCity> */
+    private function cityFolders(ServiceCity $apex): array
+    {
+        $folders = [];
+        foreach ($this->cities->findAllActiveBySite($apex->getSite()) as $city) {
+            if ($city->livesOnApex()) {
+                $folder = $city->apexFolder();
+                if (!isset($folders[$folder]) || $city->getId() < $folders[$folder]->getId()) {
+                    $folders[$folder] = $city;
+                }
+            }
+        }
+
+        return $folders;
     }
 }

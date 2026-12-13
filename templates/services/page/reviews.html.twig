@@ -80,7 +80,8 @@
         </form>
         {% else %}
         <p>{{ 'review.login_hint'|trans({}, 'servicesite') }}</p>
-        <a class="btn" href="{{ path('connect_google_start', {return: app.request.pathInfo}) }}">{{ 'review.login_google'|trans({}, 'servicesite') }}</a>
+        {# у теці міста вхід стартує на апексі (redirect URI у Google — без теки), а повертає в теку #}
+        <a class="btn" href="{{ app.request.schemeAndHttpHost ~ '/connect/google?return=' ~ (app.request.baseUrl ~ app.request.pathInfo)|url_encode }}">{{ 'review.login_google'|trans({}, 'servicesite') }}</a>
         {% endif %}
     </section>
     {% endif %}

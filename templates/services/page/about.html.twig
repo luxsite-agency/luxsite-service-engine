@@ -16,7 +16,7 @@
         '@context': 'https://schema.org',
         '@type': 'AboutPage',
         'url': altUrls[locale],
-        'mainEntity': {'@id': app.request.schemeAndHttpHost ~ '/#business'},
+        'mainEntity': {'@id': app.request.schemeAndHttpHost ~ app.request.baseUrl ~ '/#business'},
     }) }}
 {% endblock %}
 

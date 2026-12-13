@@ -19,7 +19,7 @@ use Symfony\Component\Routing\RouterInterface;
 /**
  * Підставляє в RequestContext сегмент типової адреси калькулятора за режимом міста ({_calc} у sv_calculator /
  * sv_calc_lead, див. CalculatorRoutes): path('sv_calculator') дає /calculator-cleaning/ для режиму «за площею» і
- * /calculator/ для «за прайсом». Після ServiceHostSubscriber (34) — потрібні сайт і місто; до RouterListener (32) не
+ * /calculator/ для «за прайсом». Після ServiceHostSubscriber (35) — потрібні сайт і місто; до RouterListener (32) не
  * обов'язково, але так параметр є вже на момент матчингу. Без калькулятора лишається дефолт маршруту.
  */
 final class CalculatorRouteSubscriber implements EventSubscriberInterface

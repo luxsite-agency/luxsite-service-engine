@@ -78,9 +78,9 @@
             'areaServed': {'@type': 'City', 'name': city.name(locale)},
             'provider': {
                 '@type': site.schemaType,
-                '@id': app.request.schemeAndHttpHost ~ '/#business',
+                '@id': app.request.schemeAndHttpHost ~ app.request.baseUrl ~ '/#business',
                 'name': site.name ~ ' - ' ~ city.name(locale),
-                'url': app.request.schemeAndHttpHost ~ '/',
+                'url': app.request.schemeAndHttpHost ~ app.request.baseUrl ~ '/',
             },
         }) %}
     {% endif %}

@@ -283,7 +283,8 @@ final class CatalogController extends AbstractController
                 continue;
             }
 
-            return $request->getScheme() . '://' . $this->crossCity->hostFor($other, $site, $request) . $path;
+            return $request->getScheme() . '://' . $this->crossCity->hostFor($other, $site, $request) . $other->apexFolder()
+                . substr($path, strlen($request->getBaseUrl()));
         }
 
         return null;

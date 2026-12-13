@@ -44,9 +44,12 @@ class ServiceCity implements TimestampableInterface
     #[ORM\Column(length: 128, unique: true)]
     private string $host;
 
-    /** Місто живе на апексі в розділі /<apexPath>/ (не з піддомену): хост віддає 301 туди, заявки розділу — на це місто */
+    /** Тека повного сайту міста на апексі, піддомен перенаправляє до неї сторінка в сторінку */
     #[ORM\Column(length: 64, nullable: true)]
     private ?string $apexPath = null;
+
+    #[ORM\Column(type: Types::TEXT, length: 65535, nullable: true)]
+    private ?string $apexIndexPaths = null;
 
     /** Латинський ідентифікатор; збігається з dev-піддоменом <slug>.<site>.localhost */
     #[ORM\Column(length: 64)]
@@ -370,10 +373,60 @@ class ServiceCity implements TimestampableInterface
         return !$this->isApex && $this->apexPath !== null && $this->apexPath !== '';
     }
 
+    public function apexFolder(): string
+    {
+        return $this->livesOnApex() ? '/' . $this->apexPath : '';
+    }
+
+    public function getApexIndexPaths(): ?string
+    {
+        return $this->apexIndexPaths;
+    }
+
+    public function setApexIndexPaths(?string $paths): self
+    {
+        $paths = trim($paths ?? '');
+        $this->apexIndexPaths = $paths !== '' ? $paths : null;
+
+        return $this;
+    }
+
+    public function isApexPathIndexable(string $path): bool
+    {
+        $paths = array_map('trim', preg_split('/\R/', trim($this->apexIndexPaths ?? '') ?: '/') ?: []);
+
+        return \in_array('*', $paths, true) || \in_array($path, $paths, true);
+    }
+
     /** Хост для людей (листи, CRM, посилання): апекс для міста-розділу, інакше власний */
     public function publicHost(): string
     {
         return $this->livesOnApex() ? ($this->site?->getApexDomain() ?: $this->host) : $this->host;
+    }
+
+    public function publicBaseUrl(): string
+    {
+        return 'https://' . $this->publicHost() . $this->apexFolder();
+    }
+
+    public function publicPageUrl(string $page): string
+    {
+        if (preg_match('~^https?://~i', $page)) {
+            return $page;
+        }
+
+        $page = '/' . ltrim($page, '/');
+        $folder = $this->apexFolder();
+        $path = preg_split('/[?#]/', $page, 2)[0];
+        if ($folder !== '' && ($path === $folder || str_starts_with($path, $folder . '/'))) {
+            return 'https://' . $this->publicHost() . $page;
+        }
+        // Старі заявки зберігають адресу хаба з мовою перед містом.
+        if ($folder !== '' && preg_match('~^(/[a-z]{2})' . preg_quote($folder, '~') . '(?=[/?#]|$)~', $page, $legacy)) {
+            return $this->publicBaseUrl() . $legacy[1] . (substr($page, strlen($legacy[0])) ?: '/');
+        }
+
+        return $this->publicBaseUrl() . $page;
     }
 
     public function getHost(): string

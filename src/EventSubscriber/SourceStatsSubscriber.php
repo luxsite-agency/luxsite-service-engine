@@ -51,7 +51,7 @@ final class SourceStatsSubscriber
             return;
         }
         try {
-            $this->stats->record((int) $site->getId(), $source['kind'], $source['source'], $request->getPathInfo());
+            $this->stats->record((int) $site->getId(), $source['kind'], $source['source'], $request->attributes->get(ServiceHostSubscriber::ATTR_CITY_FOLDER, '') . $request->getPathInfo());
         } catch (\Throwable $e) {
             $this->logger->warning('source stats: {error}', ['error' => $e->getMessage()]);
         }

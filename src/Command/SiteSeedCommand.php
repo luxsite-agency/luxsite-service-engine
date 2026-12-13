@@ -251,6 +251,9 @@ final class SiteSeedCommand
         if (array_key_exists('apex_path', $d)) {
             $city->setApexPath($d['apex_path'] !== null ? (string) $d['apex_path'] : null);
         }
+        if (array_key_exists('apex_index', $d)) {
+            $city->setApexIndexPaths($d['apex_index'] !== null ? (string) $d['apex_index'] : null);
+        }
         if (isset($d['noindex'])) {
             $city->setNoindex((bool) $d['noindex']);
         }

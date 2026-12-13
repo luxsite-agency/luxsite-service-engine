@@ -61,7 +61,7 @@ final class SiteLiveUrls implements LiveUrls
 
     private function isLiveOn(ServiceSite $site, ServiceCity $city, string $path): bool
     {
-        $request = Request::create('https://' . $city->getHost() . RedirectPath::encode($path));
+        $request = Request::create('https://' . $city->publicHost() . RedirectPath::encode($path));
         $request->attributes->set(ServiceHostSubscriber::ATTR_SITE, $site);
         $request->attributes->set(ServiceHostSubscriber::ATTR_CITY, $city);
         $previous = $this->router->getContext();

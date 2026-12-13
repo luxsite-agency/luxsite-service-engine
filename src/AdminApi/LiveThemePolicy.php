@@ -68,7 +68,7 @@ final class LiveThemePolicy
      * сесію й автентифікацію. Далі app.user перевіряють ATTRIBUTES (password, roles там нема).
      */
     public const array APP_CHAINS = [
-        'request.locale', 'request.pathInfo', 'request.uri', 'request.requestUri', 'request.host', 'request.schemeAndHttpHost',
+        'request.locale', 'request.pathInfo', 'request.baseUrl', 'request.uri', 'request.requestUri', 'request.host', 'request.schemeAndHttpHost',
         'request.query.all', 'request.query.get', 'request.query.has',
         'flashes', 'user', 'current_route', 'current_route_parameters', 'locale',
     ];

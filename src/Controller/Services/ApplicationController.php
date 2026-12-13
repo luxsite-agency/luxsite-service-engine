@@ -54,7 +54,12 @@ final class ApplicationController extends AbstractController
         }
         $city = $this->serviceCity($request);
         $back = $this->backUrl($request);
-        $locale = $this->container->get(SiteLocales::class)->ofPath((string) parse_url($back, \PHP_URL_PATH));
+        $path = (string) parse_url($back, \PHP_URL_PATH);
+        $folder = $city->apexFolder();
+        if ($folder !== '' && str_starts_with($path, $folder . '/')) {
+            $path = substr($path, strlen($folder));
+        }
+        $locale = $this->container->get(SiteLocales::class)->ofPath($path);
         $ru = $locale === 'ru';
 
         $max = ImageApiController::iniBytes((string) ini_get('post_max_size'));

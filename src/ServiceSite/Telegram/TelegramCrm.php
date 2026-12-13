@@ -99,7 +99,7 @@ final class TelegramCrm extends AbstractLeadCrm
         $pageUrl = match (true) {
             $page === null || $page === '' => null,
             str_starts_with($page, 'http://'), str_starts_with($page, 'https://') => $page,
-            default => 'https://' . $host . '/' . ltrim($page, '/'),
+            default => $lead->getCity()?->publicPageUrl($page),
         };
         $message = trim((string) $lead->getMessage());
 

@@ -13,6 +13,7 @@ use App\Repository\ServiceItemRepository;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Routing\RequestContextAwareInterface;
 
 /**
  * Старі адреси сайту після переїзду на рушій: 301 із паку (app.legacy_redirects), 410 для
@@ -207,7 +208,7 @@ final class LegacyUrls
                 return $this->ruleTarget($request, $mapped);
             }
 
-            return $request->getSchemeAndHttpHost() . ($this->trailingSlashTarget($newPath) ?? $newPath);
+            return $request->getSchemeAndHttpHost() . $request->getBaseUrl() . ($this->trailingSlashTarget($newPath) ?? $newPath);
         }
 
         return null;
@@ -232,7 +233,7 @@ final class LegacyUrls
     /** @param array<string, mixed> $rule */
     private function ruleTarget(Request $request, array|string $rule): ?string
     {
-        $host = $request->getSchemeAndHttpHost();
+        $host = $request->getSchemeAndHttpHost() . $request->getBaseUrl();
 
         $literal = \is_string($rule) ? $rule : (string) ($rule['path'] ?? '');
         if ($literal !== '') {
@@ -246,7 +247,7 @@ final class LegacyUrls
             $locale = $defaultLocale;
         }
         if (!empty($rule['route'])) {
-            return $this->router->generate((string) $rule['route'], ['_locale' => $locale], UrlGeneratorInterface::ABSOLUTE_URL);
+            return $this->routeTarget($request, (string) $rule['route'], ['_locale' => $locale]);
         }
 
         /** @var ServiceCity|null $current */
@@ -263,16 +264,36 @@ final class LegacyUrls
             $target = $current;
         }
 
-        $targetPath = $this->router->generate('sv_home', ['_locale' => $locale]);
+        $route = 'sv_home';
+        $params = ['_locale' => $locale];
         if (!empty($rule['item'])) {
             $item = $this->items->findOneActiveBySiteAndSlug($site, (string) $rule['item'], 'uk');
             if ($item !== null) {
-                $targetPath = $this->router->generate('sv_service', $this->catalogUrls->itemParams($item, $locale) + ['_locale' => $locale]);
+                $route = 'sv_service';
+                $params += $this->catalogUrls->itemParams($item, $locale);
             }
         }
-        $targetHost = $target->getId() === $current->getId() ? $host : $request->getScheme() . '://' . $target->getHost();
+        $url = $this->routeTarget($request, $route, $params);
+        if ($target->getId() === $current->getId()) {
+            return $url;
+        }
 
-        return $targetHost . $targetPath;
+        return $request->getScheme() . '://' . $target->publicHost() . $target->apexFolder() . substr($url, strlen($host));
+    }
+
+    private function routeTarget(Request $request, string $route, array $params): string
+    {
+        if (!$this->router instanceof RequestContextAwareInterface) {
+            return $request->getSchemeAndHttpHost() . $request->getBaseUrl() . $this->router->generate($route, $params);
+        }
+        // Правила паку можуть спрацювати ще до RouterListener.
+        $previous = $this->router->getContext();
+        $this->router->setContext((clone $previous)->fromRequest($request));
+        try {
+            return $this->router->generate($route, $params, UrlGeneratorInterface::ABSOLUTE_URL);
+        } finally {
+            $this->router->setContext($previous);
+        }
     }
 
     /** Шлях, якому бракує замикаючого слеша (сторінки без розширення поза службовими префіксами). */
@@ -305,7 +326,7 @@ final class LegacyUrls
             return null;
         }
 
-        return $request->getSchemeAndHttpHost() . $path . ($keep !== [] ? '?' . http_build_query($keep) : '');
+        return $request->getSchemeAndHttpHost() . $request->getBaseUrl() . $path . ($keep !== [] ? '?' . http_build_query($keep) : '');
     }
 
     /**

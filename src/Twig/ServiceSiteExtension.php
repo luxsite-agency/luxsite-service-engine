@@ -74,7 +74,6 @@ final class ServiceSiteExtension extends AbstractExtension implements \Symfony\C
         private readonly ?\App\ServiceSite\RelationManager $relationManager = null,
         private readonly ?\App\ServiceSite\PostSections $postSections = null,
         private readonly ?\Symfony\Contracts\Translation\TranslatorInterface $translator = null,
-        private readonly ?\App\ServiceSite\ApexCityPaths $apexCityPaths = null,
     ) {
     }
 
@@ -115,18 +114,14 @@ final class ServiceSiteExtension extends AbstractExtension implements \Symfony\C
     public function cityUrl(ServiceCity $city, string $locale): string
     {
         $prefix = $locale === $this->locales()->default() ? '' : $locale . '/';
-        return 'https://' . $city->publicHost() . '/' . $prefix . ($city->livesOnApex() ? $city->getApexPath() . '/' : '');
+        return $city->publicBaseUrl() . '/' . $prefix;
     }
 
     public function pathCity(): ?ServiceCity
     {
         $request = $this->requests->getMainRequest();
         $city = $request?->attributes->get(ServiceHostSubscriber::ATTR_CITY);
-        $site = $request?->attributes->get(ServiceHostSubscriber::ATTR_SITE);
-        if (!$city instanceof ServiceCity || !$city->isApex() || !$site instanceof ServiceSite || $this->apexCityPaths === null) {
-            return null;
-        }
-        return $this->apexCityPaths->cityForPath($site, $request->getPathInfo());
+        return $city instanceof ServiceCity && $request->attributes->has(ServiceHostSubscriber::ATTR_CITY_FOLDER) ? $city : null;
     }
 
     public function getFunctions(): array
