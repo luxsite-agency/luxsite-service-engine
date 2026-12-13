@@ -49,7 +49,7 @@
     {% set data = {
         '@context': 'https://schema.org',
         '@type': site.schemaType,
-        '@id': host ~ (app is defined and app.request ? app.request.baseUrl : '') ~ '/#business',
+        '@id': host ~ (app.request.baseUrl|default('')) ~ '/#business',
         'name': schema_business['name_with_city'] ? site.name ~ ' - ' ~ city.name(locale) : site.name,
         'url': url,
         'address': {'@type': 'PostalAddress', 'addressLocality': city.name(locale), 'addressCountry': schema_country},
