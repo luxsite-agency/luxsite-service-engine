@@ -199,6 +199,21 @@ final class ApexCityPathTest extends SeoTestCase
         self::assertStringContainsString('href="https://' . $this->apex . '/connect/google?return=%2Ffilial%2Freviews%2F"', $html);
     }
 
+    public function testCityWordsUseUBeforeLviv(): void
+    {
+        $this->enablePath();
+        $path = '/services/item-' . $this->s . '/';
+        $em = $this->em();
+        $city = $this->city($this->branchCityId);
+        $city->setNameNomUk('Львів')->setNameGenUk('Львова')->setNameDatUk('Львову')->setNameLocUk('Львові');
+        $this->city($this->apexCityId)->setNameGenUk('Головного')->setNameDatUk('Головному')->setNameLocUk('Головному');
+        $em->persist((new ServiceItemCity())->setItem($em->find(ServiceItem::class, $this->itemId))->setCity($city)->setDescUk('<p>Працюємо в Головному щодня.</p>'));
+        $em->flush();
+        $em->clear();
+        $html = (string) $this->http('GET', 'https://' . $this->apex . '/filial' . $path)->getContent();
+        self::assertStringContainsString('Працюємо у Львові щодня.', $html, '«в Києві» → «у Львові», не «в Львові»');
+    }
+
     public function testFolderServiceContentLanguageSwitchAndIndexPaths(): void
     {
         $this->enablePath();
