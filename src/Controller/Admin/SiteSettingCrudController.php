@@ -392,7 +392,7 @@ final class SiteSettingCrudController extends AbstractCrudController
         $city = $this->container->get('doctrine')->getRepository(ServiceCity::class)->findOneBy(['site' => $site, 'isApex' => true])
             ?? $this->container->get('doctrine')->getRepository(ServiceCity::class)->findOneBy(['site' => $site]);
 
-        return $city instanceof ServiceCity ? 'https://' . $city->getHost() . '/' : null;
+        return $city instanceof ServiceCity ? $city->publicBaseUrl() . '/' : null;
     }
 
     /**

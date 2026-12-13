@@ -251,7 +251,7 @@ final class Bitrix24Crm extends AbstractLeadCrm
         $pageUrl = match (true) {
             $page === null || $page === '' => null,
             str_starts_with($page, 'http://'), str_starts_with($page, 'https://') => $page,
-            default => 'https://' . $host . '/' . ltrim($page, '/'),
+            default => $lead->getCity()?->publicPageUrl($page),
         };
         $details = array_map(static fn (mixed $v): string => \is_scalar($v) ? (string) $v : '', $lead->getDetails() ?? []);
         $emailKey = $this->leadFields?->emailKey();
@@ -275,7 +275,7 @@ final class Bitrix24Crm extends AbstractLeadCrm
 
         return [
             'page_url' => $pageUrl,
-            'site_url' => $host !== '' ? 'https://' . $host . '/' : null,
+            'site_url' => $host !== '' ? $city->publicBaseUrl() . '/' : null,
             'host' => $host !== '' ? $host : null,
             'city' => $city?->getNameNomUk(),
             'service' => $service,

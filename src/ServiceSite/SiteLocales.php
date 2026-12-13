@@ -98,6 +98,13 @@ final class SiteLocales
         return $this->prefixOf($path) ?? $this->default();
     }
 
+    public function withoutPrefix(string $path): string
+    {
+        $prefix = $this->prefixOf($path);
+
+        return $prefix === null ? $path : substr($path, strlen($prefix) + 1);
+    }
+
     private function prefixOf(string $path): ?string
     {
         foreach (\array_slice($this->locales, 1) as $l) {

@@ -74,8 +74,13 @@ final class LeadController extends AbstractController
                 ?? (str_starts_with($cityPath, '/') ? $this->apexCityPaths->cityForPath($site, $cityPath) : null)
                 ?? $city;
         }
-        // /lead нелокалізований, тож локаль беремо зі сторінки-джерела, не з request
-        $locale = $this->container->get(SiteLocales::class)->ofPath((string) parse_url($back, PHP_URL_PATH));
+        // /lead нелокалізований, тож локаль беремо зі сторінки-джерела всередині міста.
+        $path = (string) parse_url($back, PHP_URL_PATH);
+        $folder = $city->apexFolder();
+        if ($folder !== '' && str_starts_with($path, $folder . '/')) {
+            $path = substr($path, strlen($folder));
+        }
+        $locale = $this->container->get(SiteLocales::class)->ofPath($path);
 
         // тіло понад post_max_size PHP мовчки викидає разом із $_POST (і токеном) — кажемо про розмір, а не «сесія застаріла»
         $max = ImageApiController::iniBytes((string) ini_get('post_max_size'));

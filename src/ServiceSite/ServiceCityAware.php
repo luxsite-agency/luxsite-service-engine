@@ -11,6 +11,7 @@ use App\Entity\ServiceCity;
 use App\Entity\ServiceSite;
 use App\EventSubscriber\ServiceHostSubscriber;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
@@ -43,7 +44,7 @@ trait ServiceCityAware
     /** Мови розгортання й бренду (SiteLocales) — у локатор AbstractController */
     public static function getSubscribedServices(): array
     {
-        return parent::getSubscribedServices() + [SiteLocales::class => SiteLocales::class];
+        return parent::getSubscribedServices() + [SiteLocales::class => SiteLocales::class, RequestStack::class => RequestStack::class];
     }
 
     /**
@@ -70,6 +71,13 @@ trait ServiceCityAware
                 continue;
             }
             $urls[$locale] = $this->generateUrl($route, $p + ['_locale' => $locale], UrlGeneratorInterface::ABSOLUTE_URL);
+        }
+
+        $request = $this->container->get(RequestStack::class)->getCurrentRequest();
+        $folder = $request?->attributes->get(ServiceHostSubscriber::ATTR_CITY_FOLDER);
+        if (\is_string($folder) && $request->attributes->get('_route') === $route && isset($urls[$locales->default()])) {
+            $path = (string) parse_url($urls[$locales->default()], PHP_URL_PATH);
+            $request->attributes->set('service_city_index_path', substr($path, strlen($request->getBaseUrl())));
         }
 
         return $urls;
@@ -107,7 +115,7 @@ trait ServiceCityAware
         }
 
         return array_map(static fn (string $url): string => (string) preg_replace(
-            '~^(https?://)[^/]+~', '$1' . $host, $url,
+            '~^(https?://)[^/]+' . preg_quote($city->apexFolder(), '~') . '(?=/|$)~', '$1' . $host, $url,
         ), $altUrls);
     }
 }

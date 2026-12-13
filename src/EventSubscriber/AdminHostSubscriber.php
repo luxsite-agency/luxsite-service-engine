@@ -28,7 +28,14 @@ final class AdminHostSubscriber implements EventSubscriberInterface
 
     public static function getSubscribedEvents(): array
     {
-        return [KernelEvents::REQUEST => ['onKernelRequest', 40]];
+        return [KernelEvents::REQUEST => [['onKernelRequest', 40], ['onCityFolder', 34]]];
+    }
+
+    public function onCityFolder(RequestEvent $event): void
+    {
+        if ($event->getRequest()->attributes->has(ServiceHostSubscriber::ATTR_CITY_FOLDER)) {
+            $this->onKernelRequest($event);
+        }
     }
 
     public function onKernelRequest(RequestEvent $event): void

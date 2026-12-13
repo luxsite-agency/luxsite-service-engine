@@ -7,14 +7,19 @@ declare(strict_types=1);
 
 namespace App\EventSubscriber;
 
+use App\ServiceSite\ApexCityPaths;
 use App\ServiceSite\ServiceHostResolver;
+use App\ServiceSite\SiteLocales;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * До роутингу (пріоритет 34: після AdminHostSubscriber 40, перед RouterListener 32)
+ * До роутингу (після першої перевірки AdminHostSubscriber, перед RouterListener)
  * резолвить хости сервісних сайтів і кладе тенант у request attributes.
  * Роути сервісного профілю мають `priority: 10` + condition на цей атрибут —
  * на хостах міських сайтів condition хибний і роутинг працює як раніше,
@@ -24,10 +29,12 @@ final class ServiceHostSubscriber implements EventSubscriberInterface
 {
     public const ATTR_SITE = 'service_site';
     public const ATTR_CITY = 'service_city';
+    public const ATTR_CITY_FOLDER = 'service_city_folder';
 
     public function __construct(
         private readonly ServiceHostResolver $resolver,
-        private readonly \App\ServiceSite\SiteLocales $locales,
+        private readonly SiteLocales $locales,
+        private readonly ApexCityPaths $paths,
         #[Autowire(env: 'ADMIN_HOST')]
         private readonly string $adminHost,
     ) {
@@ -35,7 +42,7 @@ final class ServiceHostSubscriber implements EventSubscriberInterface
 
     public static function getSubscribedEvents(): array
     {
-        return [KernelEvents::REQUEST => ['onKernelRequest', 34]];
+        return [KernelEvents::REQUEST => ['onKernelRequest', 35]];
     }
 
     public function onKernelRequest(RequestEvent $event): void
@@ -57,21 +64,72 @@ final class ServiceHostSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $city = $resolved['city'];
+        ['site' => $site, 'city' => $city] = $resolved;
+        $path = $request->getPathInfo();
+        $uri = $request->getRequestUri();
+        $query = str_contains($uri, '?') ? substr($uri, strpos($uri, '?')) : '';
         if ($city->livesOnApex()) {
-            if ($request->getPathInfo() === '/robots.txt') {
-                $event->setResponse(new \Symfony\Component\HttpFoundation\Response("User-agent: *\nAllow: /\n", 200, ['Content-Type' => 'text/plain']));
+            if ($path === '/robots.txt') {
+                $event->setResponse(new Response("User-agent: *\nAllow: /\n", 200, ['Content-Type' => 'text/plain']));
             } else {
-                $locale = $this->locales->ofPath($request->getPathInfo());
-                $prefix = $locale === $this->locales->default() ? '' : $locale . '/';
-                // query лишаємо: UTM і click id з реклами мають дійти до атрибуції заявки на апексі
-                $query = $request->getQueryString();
-                $event->setResponse(new \Symfony\Component\HttpFoundation\RedirectResponse('https://' . $city->publicHost() . '/' . $prefix . $city->getApexPath() . '/' . ($query ? '?' . $query : ''), 301));
+                $event->setResponse(new RedirectResponse($city->publicBaseUrl() . $path . $query, 301));
             }
             return;
         }
 
-        $request->attributes->set(self::ATTR_SITE, $resolved['site']);
-        $request->attributes->set(self::ATTR_CITY, $resolved['city']);
+        if ($city->isApex()) {
+            $folderCity = $this->paths->cityForPath($site, $path);
+            $locale = $this->locales->ofPath($path);
+            if ($folderCity === null && $locale !== $this->locales->default()) {
+                $oldPath = $this->locales->withoutPrefix($path);
+                $oldCity = $this->paths->cityForPath($site, $oldPath);
+                if ($oldCity !== null) {
+                    $folder = $oldCity->apexFolder();
+                    $tail = substr($oldPath, strlen($folder));
+                    $event->setResponse(new RedirectResponse($request->getBaseUrl() . $folder . '/' . $locale . ($tail ?: '/') . $query, 301));
+                    return;
+                }
+            }
+
+            if ($folderCity !== null) {
+                $folder = $folderCity->apexFolder();
+                if ($path === $folder && $request->isMethodSafe()) {
+                    $event->setResponse(new RedirectResponse($request->getBaseUrl() . $folder . '/' . $query, 301));
+                    return;
+                }
+                $this->mount($request, $folder);
+                $city = $folderCity;
+                $request->attributes->set(self::ATTR_CITY_FOLDER, $folder);
+            }
+        }
+
+        $request->attributes->set(self::ATTR_SITE, $site);
+        $request->attributes->set(self::ATTR_CITY, $city);
+    }
+
+    private function mount(Request $request, string $folder): void
+    {
+        // Для Symfony тека поводиться як ім'я вхідного скрипта: входить у base URL, але не в base path ассетів.
+        $server = $request->server->all();
+        $headers = $request->headers->all();
+        $uriPath = explode('?', $request->getRequestUri(), 2)[0];
+        $script = substr($uriPath, 0, -strlen($request->getPathInfo())) . $folder;
+        $request->initialize(
+            $request->query->all(),
+            $request->request->all(),
+            $request->attributes->all(),
+            $request->cookies->all(),
+            $request->files->all(),
+            ['SCRIPT_NAME' => $script, 'SCRIPT_FILENAME' => $script] + $server,
+            $request->getContent(),
+        );
+        try {
+            $request->headers->replace($headers);
+            $request->getBaseUrl();
+            $request->getBasePath();
+            $request->getPathInfo();
+        } finally {
+            $request->server->replace($server);
+        }
     }
 }

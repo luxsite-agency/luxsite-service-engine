@@ -37,7 +37,7 @@ final class AppAuthenticationEntryPoint implements AuthenticationEntryPointInter
         }
 
         return new RedirectResponse($this->urls->generate('connect_google_start', [
-            'return' => $request->getPathInfo(),
+            'return' => $request->getBaseUrl() . $request->getPathInfo(),
         ]));
     }
 }

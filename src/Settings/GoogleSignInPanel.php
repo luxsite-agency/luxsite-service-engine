@@ -58,9 +58,9 @@ final class GoogleSignInPanel
             if (!$city->isActive()) {
                 continue;
             }
-            $origin = 'https://' . $city->getHost();
-            $hosts[] = ['city' => $city->name('uk'), 'host' => $city->getHost(), 'origin' => $origin, 'redirectUri' => $origin . $callback, 'active' => true];
-            $try ??= $origin . $reviews;
+            $origin = 'https://' . $city->publicHost();
+            $hosts[] = ['city' => $city->name('uk'), 'host' => $city->publicHost() . $city->apexFolder(), 'origin' => $origin, 'redirectUri' => $city->publicBaseUrl() . $callback, 'active' => true];
+            $try ??= $city->publicBaseUrl() . $reviews;
         }
 
         return [

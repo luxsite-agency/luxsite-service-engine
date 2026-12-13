@@ -20,7 +20,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
  * Гігієна старих адрес на хостах сервісних сайтів — до роутингу (пріоритет 33: після
- * ServiceHostSubscriber 34, перед RouterListener 32), щоб правило спрацьовувало незалежно від
+ * ServiceHostSubscriber 35, перед RouterListener 32), щоб правило спрацьовувало незалежно від
  * того, чи збігся шлях із якимось маршрутом (/services/<старий-слаг>/ ловив би sv_category → 404).
  * Порядок: 410 для прибраних розділів → /index.php[/шлях] на чистий шлях → 301 з мапи паку → замикаючий слеш і зайвий
  * query одним 301 (/services?task=no → /services/ за один крок; на першому Joomla-сайті таких було 6 074 покази в GSC).
@@ -104,7 +104,7 @@ final class LegacyUrlSubscriber implements EventSubscriberInterface
 
                 return;
             }
-            $event->setResponse(new RedirectResponse($clean ?? $request->getSchemeAndHttpHost() . $slashed . $suffix, 301));
+            $event->setResponse(new RedirectResponse($clean ?? $request->getSchemeAndHttpHost() . $request->getBaseUrl() . $slashed . $suffix, 301));
 
             return;
         }

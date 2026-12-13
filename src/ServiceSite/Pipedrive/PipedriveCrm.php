@@ -212,7 +212,7 @@ final class PipedriveCrm extends AbstractLeadCrm
             $rows[] = 'gclid: ' . $lead->getClickId();
         }
         if ($lead->getPageUrl() !== null) {
-            $rows[] = 'Сторінка: https://' . $host . $lead->getPageUrl();
+            $rows[] = 'Сторінка: ' . ($lead->getCity()?->publicPageUrl($lead->getPageUrl()) ?? $lead->getPageUrl());
         }
         if ($lead->getService() !== null) {
             $rows[] = 'Послуга: ' . $lead->getService();

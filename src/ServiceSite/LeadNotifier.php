@@ -72,8 +72,8 @@ final class LeadNotifier
                     $lead->getMessage() ?? '-',
                     $this->fileLines($lead),
                     LeadAttribution::summary($lead),
-                    self::pageLink($lead, $city->publicHost()),
-                    $city->publicHost(),
+                    self::pageLink($lead, $city),
+                    $city->publicHost() . $city->apexFolder(),
                 ) . ($lead->getConsentAt() !== null
                     ? "\nЗгода на обробку персональних даних: так (" . $lead->getConsentAt()->format('d.m.Y H:i') . ')'
                     : ''));
@@ -121,16 +121,12 @@ final class LeadNotifier
     }
 
     /** Повне посилання на сторінку заявки: у пошті відносний шлях некликабельний. */
-    private static function pageLink(ServiceLead $lead, string $host): string
+    private static function pageLink(ServiceLead $lead, \App\Entity\ServiceCity $city): string
     {
         $path = $lead->getPageUrl();
         if ($path === null || $path === '') {
             return '-';
         }
-        if (str_starts_with($path, 'http')) {
-            return $path;
-        }
-
-        return 'https://' . $host . $path;
+        return $city->publicPageUrl($path);
     }
 }

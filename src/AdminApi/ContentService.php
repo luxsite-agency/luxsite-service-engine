@@ -127,7 +127,7 @@ final class ContentService
         foreach ($this->sites->findAllActive() as $site) {
             $cities = [];
             foreach ($this->cities->findAllActiveBySite($site) as $city) {
-                $cities[] = ['id' => $city->getId(), 'slug' => $city->getSlug(), 'host' => $city->getHost(), 'apex_path' => $city->getApexPath(), 'apex' => $city->isApex(), 'noindex' => $city->isNoindex()];
+                $cities[] = ['id' => $city->getId(), 'slug' => $city->getSlug(), 'host' => $city->getHost(), 'apex_path' => $city->getApexPath(), 'apex_index' => $city->getApexIndexPaths(), 'apex' => $city->isApex(), 'noindex' => $city->isNoindex()];
             }
             $sites[] = ['id' => $site->getId(), 'slug' => $site->getSlug(), 'name' => $site->getName(), 'apex' => $site->getApexDomain(), 'cities' => $cities, 'studio_api_url' => 'https://' . $site->getApexDomain() . '/api/studio'];
         }

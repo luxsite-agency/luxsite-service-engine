@@ -28,7 +28,7 @@
         'name': page.loc('title', locale),
         'url': altUrls[locale],
         'inLanguage': sv_locale_code(locale, 'schema'),
-        'isPartOf': {'@type': 'WebSite', 'url': app.request.schemeAndHttpHost ~ '/'},
+        'isPartOf': {'@type': 'WebSite', 'url': app.request.schemeAndHttpHost ~ app.request.baseUrl ~ '/'},
     } %}
     {% if page.loc('lead', locale) %}{% set _ld = _ld|merge({'description': page.loc('lead', locale)|striptags}) %}{% endif %}
     {% if page.imageName %}{% set _ld = _ld|merge({'primaryImageOfPage': app.request.schemeAndHttpHost ~ '/media/service_page/' ~ page.imageName}) %}{% endif %}

@@ -66,7 +66,7 @@ final class ApplicationNotifier
         $rows[] = '';
         $rows[] = 'Згода на обробку даних: ' . ($application->hasConsent() ? 'так' : 'ні');
         $page = (string) $application->getPageUrl();
-        $rows[] = 'Сторінка: ' . ($page === '' ? '-' : (str_starts_with($page, 'http') ? $page : 'https://' . $city->publicHost() . $page));
+        $rows[] = 'Сторінка: ' . ($page === '' ? '-' : $city->publicPageUrl($page));
 
         try {
             $from = $this->mailFrom !== '' ? $this->mailFrom : 'noreply@' . ($site->getApexDomain() ?? $fallbackHost);

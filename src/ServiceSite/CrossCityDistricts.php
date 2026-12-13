@@ -62,7 +62,7 @@ final class CrossCityDistricts
                 continue;
             }
 
-            return $request->getScheme() . '://' . $this->hostFor($other, $site, $request)
+            return $request->getScheme() . '://' . $this->hostFor($other, $site, $request) . $other->apexFolder()
                 . ($locale === $default ? '' : '/' . $locale) . '/districts/' . $slug . '/';
         }
 
@@ -73,9 +73,9 @@ final class CrossCityDistricts
     public function hostFor(ServiceCity $other, ServiceSite $site, Request $request): string
     {
         if (str_ends_with(strtolower($request->getHost()), self::DEV_SUFFIX)) {
-            return ($other->isApex() ? '' : $other->getSlug() . '.') . $site->getSlug() . self::DEV_SUFFIX;
+            return ($other->isApex() || $other->livesOnApex() ? '' : $other->getSlug() . '.') . $site->getSlug() . self::DEV_SUFFIX;
         }
 
-        return $other->getHost();
+        return $other->publicHost();
     }
 }
