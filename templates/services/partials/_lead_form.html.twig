@@ -25,6 +25,7 @@
         <input type="hidden" name="_token" value="{{ csrf_token('sv_lead') }}">
         {% set _ft = lead_form_ts() %}{% if _ft %}<input type="hidden" name="_ft" value="{{ _ft }}">
         {% endif %}<input type="hidden" name="lead_type" value="{{ lead_type }}">
+        {% if path_city() %}<input type="hidden" name="city_path" value="{{ app.request.pathInfo }}">{% endif %}
         {% if lead_service|default('') %}<input type="hidden" name="service" value="{{ lead_service }}">{% endif %}
         {% if lead_context|default('') %}<input type="hidden" name="context" value="{{ lead_context }}">{% endif %}
         <input type="text" name="website" value="" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">

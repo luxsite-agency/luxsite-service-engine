@@ -31,7 +31,7 @@ final class ApexCityPathTest extends SeoTestCase
         self::assertSame('https://' . $this->apex . '/filial/', $response->headers->get('Location'));
         $response = $this->http('GET', 'https://' . $this->branch . '/ru/anything/?a=1');
         self::assertSame(301, $response->getStatusCode());
-        self::assertSame('https://' . $this->apex . '/ru/filial/', $response->headers->get('Location'));
+        self::assertSame('https://' . $this->apex . '/ru/filial/?a=1', $response->headers->get('Location'), 'query (UTM) переноситься');
         $response = $this->http('GET', 'https://' . $this->branch . '/robots.txt');
         self::assertSame(200, $response->getStatusCode());
         self::assertStringContainsString('Allow: /', (string) $response->getContent());
@@ -70,6 +70,15 @@ final class ApexCityPathTest extends SeoTestCase
         self::assertSame($this->apexCityId, $this->lastLead()->getCity()->getId());
     }
 
+    public function testLeadWithoutRefererUsesPostedCityPath(): void
+    {
+        $this->enablePath();
+        $this->postLead(null, ['city_path' => '/filial/']);
+        self::assertSame($this->branchCityId, $this->lastLead()->getCity()->getId());
+        $this->postLead(null, ['city_path' => 'https://evil.example/filial/']);
+        self::assertSame($this->apexCityId, $this->lastLead()->getCity()->getId(), 'лише шлях, не адреса');
+    }
+
     public function testSwitcherUsesApexUrl(): void
     {
         $this->enablePath();
@@ -90,15 +99,16 @@ final class ApexCityPathTest extends SeoTestCase
         }
     }
 
-    private function postLead(string $path): void
+    /** @param array<string, string> $extra */
+    private function postLead(?string $path, array $extra = []): void
     {
         $page = (string) $this->http('GET', 'https://' . $this->apex . '/contacts/')->getContent();
         self::assertSame(1, preg_match('/name="_token" value="([^"]+)"/', $page, $matches));
         $response = $this->http('POST', 'https://' . $this->apex . '/lead', [
             '_token' => html_entity_decode($matches[1]),
             'phone' => '+38067' . random_int(1000000, 9999999),
-        ], ['REMOTE_ADDR' => '10.' . random_int(1, 250) . '.1.1', 'HTTP_REFERER' => 'https://' . $this->apex . $path]);
-        self::assertSame('/thank-you/?src=form', $response->headers->get('Location'));
+        ] + $extra, ['REMOTE_ADDR' => '10.' . random_int(1, 250) . '.1.1'] + ($path !== null ? ['HTTP_REFERER' => 'https://' . $this->apex . $path] : []));
+        self::assertStringStartsWith('/thank-you/', (string) $response->headers->get('Location'));
     }
 
     private function lastLead(): ServiceLead

@@ -64,7 +64,9 @@ final class ServiceHostSubscriber implements EventSubscriberInterface
             } else {
                 $locale = $this->locales->ofPath($request->getPathInfo());
                 $prefix = $locale === $this->locales->default() ? '' : $locale . '/';
-                $event->setResponse(new \Symfony\Component\HttpFoundation\RedirectResponse('https://' . $city->publicHost() . '/' . $prefix . $city->getApexPath() . '/', 301));
+                // query лишаємо: UTM і click id з реклами мають дійти до атрибуції заявки на апексі
+                $query = $request->getQueryString();
+                $event->setResponse(new \Symfony\Component\HttpFoundation\RedirectResponse('https://' . $city->publicHost() . '/' . $prefix . $city->getApexPath() . '/' . ($query ? '?' . $query : ''), 301));
             }
             return;
         }
