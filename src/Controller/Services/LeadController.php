@@ -40,6 +40,7 @@ final class LeadController extends AbstractController
     use ServiceCityAware;
 
     public function __construct(
+        private readonly \App\ServiceSite\ApexCityPaths $apexCityPaths,
         private readonly EntityManagerInterface $em,
         private readonly ServiceLeadRepository $leads,
         private readonly LeadDispatcher $dispatcher,
@@ -65,6 +66,9 @@ final class LeadController extends AbstractController
     {
         $city = $this->serviceCity($request);
         $back = $this->backUrl($request);
+        if ($city->isApex()) {
+            $city = $this->apexCityPaths->cityForPath($this->serviceSite($request), (string) parse_url($back, PHP_URL_PATH)) ?? $city;
+        }
         // /lead нелокалізований, тож локаль беремо зі сторінки-джерела, не з request
         $locale = $this->container->get(SiteLocales::class)->ofPath((string) parse_url($back, PHP_URL_PATH));
 

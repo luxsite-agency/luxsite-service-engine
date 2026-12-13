@@ -66,7 +66,7 @@ final class ApplicationNotifier
         $rows[] = '';
         $rows[] = 'Згода на обробку даних: ' . ($application->hasConsent() ? 'так' : 'ні');
         $page = (string) $application->getPageUrl();
-        $rows[] = 'Сторінка: ' . ($page === '' ? '-' : (str_starts_with($page, 'http') ? $page : 'https://' . $city->getHost() . $page));
+        $rows[] = 'Сторінка: ' . ($page === '' ? '-' : (str_starts_with($page, 'http') ? $page : 'https://' . $city->publicHost() . $page));
 
         try {
             $from = $this->mailFrom !== '' ? $this->mailFrom : 'noreply@' . ($site->getApexDomain() ?? $fallbackHost);
@@ -74,7 +74,7 @@ final class ApplicationNotifier
             $this->mailer->send((new Email())
                 ->from(new Address($from, $site->getName() ?? 'Анкети'))
                 ->to(...$recipients)
-                ->subject(sprintf('%s з %s: %s', $this->applications->title($application->getForm(), 'uk'), $city->getHost(), $subjectName))
+                ->subject(sprintf('%s з %s: %s', $this->applications->title($application->getForm(), 'uk'), $city->publicHost(), $subjectName))
                 ->text(implode("\n", $rows)));
         } catch (\Throwable $e) {
             $this->logger->error('Не вдалося надіслати лист анкети: ' . $e->getMessage(), ['application_id' => $application->getId()]);

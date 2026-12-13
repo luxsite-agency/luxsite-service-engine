@@ -62,7 +62,7 @@ final class LeadNotifier
             $mail = (new Email())
                 ->from(new Address($from, $city->getSite()?->getName() ?? 'Заявки'))
                 ->to(...$recipients)
-                ->subject(sprintf('%s з %s: %s (%s)', $subjectPrefix, $city->getHost(), $subjectPhone, $city->getNameNomUk()))
+                ->subject(sprintf('%s з %s: %s (%s)', $subjectPrefix, $city->publicHost(), $subjectPhone, $city->getNameNomUk()))
                 ->text(sprintf(
                     "Телефон: %s\nІм'я: %s\n%sПовідомлення:\n%s\n%s\nДжерело: %s\nСторінка: %s\nМісто: %s",
                     $lead->getPhone(),
@@ -72,8 +72,8 @@ final class LeadNotifier
                     $lead->getMessage() ?? '-',
                     $this->fileLines($lead),
                     LeadAttribution::summary($lead),
-                    self::pageLink($lead, $city->getHost()),
-                    $city->getHost(),
+                    self::pageLink($lead, $city->publicHost()),
+                    $city->publicHost(),
                 ) . ($lead->getConsentAt() !== null
                     ? "\nЗгода на обробку персональних даних: так (" . $lead->getConsentAt()->format('d.m.Y H:i') . ')'
                     : ''));

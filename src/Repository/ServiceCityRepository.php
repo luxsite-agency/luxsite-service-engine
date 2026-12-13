@@ -27,6 +27,11 @@ class ServiceCityRepository extends ServiceEntityRepository
         return $this->findOneBy(['host' => $host, 'active' => true]);
     }
 
+    public function findActiveOnApexPath(ServiceSite $site, string $segment): ?ServiceCity
+    {
+        return $this->findOneBy(['site' => $site, 'apexPath' => $segment, 'active' => true, 'isApex' => false], ['id' => 'ASC']);
+    }
+
     public function findActiveApex(ServiceSite $site): ?ServiceCity
     {
         // сортування — детермінізм, якщо помилково позначено два апекси

@@ -74,6 +74,7 @@ final class ServiceSiteExtension extends AbstractExtension implements \Symfony\C
         private readonly ?\App\ServiceSite\RelationManager $relationManager = null,
         private readonly ?\App\ServiceSite\PostSections $postSections = null,
         private readonly ?\Symfony\Contracts\Translation\TranslatorInterface $translator = null,
+        private readonly ?\App\ServiceSite\ApexCityPaths $apexCityPaths = null,
     ) {
     }
 
@@ -111,6 +112,23 @@ final class ServiceSiteExtension extends AbstractExtension implements \Symfony\C
         return array_values($groups);
     }
 
+    public function cityUrl(ServiceCity $city, string $locale): string
+    {
+        $prefix = $locale === $this->locales()->default() ? '' : $locale . '/';
+        return 'https://' . $city->publicHost() . '/' . $prefix . ($city->livesOnApex() ? $city->getApexPath() . '/' : '');
+    }
+
+    public function pathCity(): ?ServiceCity
+    {
+        $request = $this->requests->getMainRequest();
+        $city = $request?->attributes->get(ServiceHostSubscriber::ATTR_CITY);
+        $site = $request?->attributes->get(ServiceHostSubscriber::ATTR_SITE);
+        if (!$city instanceof ServiceCity || !$city->isApex() || !$site instanceof ServiceSite || $this->apexCityPaths === null) {
+            return null;
+        }
+        return $this->apexCityPaths->cityForPath($site, $request->getPathInfo());
+    }
+
     public function getFunctions(): array
     {
         return [
@@ -123,6 +141,8 @@ final class ServiceSiteExtension extends AbstractExtension implements \Symfony\C
             new TwigFunction('site_has_calculator', $this->siteHasCalculator(...)),
             new TwigFunction('calculator_available', $this->calculatorAvailable(...)),
             new TwigFunction('service_path', $this->servicePath(...)),
+            new TwigFunction('city_url', $this->cityUrl(...)),
+            new TwigFunction('path_city', $this->pathCity(...)),
             new TwigFunction('city_switcher', $this->citySwitcher(...)),
             new TwigFunction('city_in', $this->cityIn(...)),
             // райони поточного міста групами мовою сторінки — мегаменю «Локації», хаб, футер (05.11.2026)

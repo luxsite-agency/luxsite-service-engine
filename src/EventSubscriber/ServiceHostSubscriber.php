@@ -27,6 +27,7 @@ final class ServiceHostSubscriber implements EventSubscriberInterface
 
     public function __construct(
         private readonly ServiceHostResolver $resolver,
+        private readonly \App\ServiceSite\SiteLocales $locales,
         #[Autowire(env: 'ADMIN_HOST')]
         private readonly string $adminHost,
     ) {
@@ -53,6 +54,18 @@ final class ServiceHostSubscriber implements EventSubscriberInterface
 
         $resolved = $this->resolver->resolveByHost($host);
         if ($resolved === null) {
+            return;
+        }
+
+        $city = $resolved['city'];
+        if ($city->livesOnApex()) {
+            if ($request->getPathInfo() === '/robots.txt') {
+                $event->setResponse(new \Symfony\Component\HttpFoundation\Response("User-agent: *\nAllow: /\n", 200, ['Content-Type' => 'text/plain']));
+            } else {
+                $locale = $this->locales->ofPath($request->getPathInfo());
+                $prefix = $locale === $this->locales->default() ? '' : $locale . '/';
+                $event->setResponse(new \Symfony\Component\HttpFoundation\RedirectResponse('https://' . $city->publicHost() . '/' . $prefix . $city->getApexPath() . '/', 301));
+            }
             return;
         }
 

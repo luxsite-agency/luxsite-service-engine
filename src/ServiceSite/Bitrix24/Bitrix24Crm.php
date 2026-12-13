@@ -246,7 +246,7 @@ final class Bitrix24Crm extends AbstractLeadCrm
     private function sources(ServiceLead $lead): array
     {
         $city = $lead->getCity();
-        $host = $city?->getHost() ?? '';
+        $host = $city?->publicHost() ?? '';
         $page = $lead->getPageUrl();
         $pageUrl = match (true) {
             $page === null || $page === '' => null,
