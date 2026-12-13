@@ -56,6 +56,20 @@ final class ApexCityPathTest extends SeoTestCase
         self::assertStringContainsString('Філія', $mail->getSubject());
     }
 
+    public function testThanksDataLayerHasLeadCity(): void
+    {
+        $this->enablePath();
+        $this->postLead('/filial/');
+        $thanks = (string) $this->http('GET', 'https://' . $this->apex . '/thank-you/?src=form')->getContent();
+        self::assertStringContainsString('city: ' . json_encode('Філія'), $thanks, 'generate_lead з розділу — місто заявки');
+        $again = (string) $this->http('GET', 'https://' . $this->apex . '/thank-you/?src=form')->getContent();
+        self::assertStringNotContainsString('city: ' . json_encode('Філія'), $again, 'флеш одноразовий');
+
+        $this->postLead('/contacts/');
+        $thanks = (string) $this->http('GET', 'https://' . $this->apex . '/thank-you/?src=form')->getContent();
+        self::assertStringContainsString('city: ' . json_encode('Головне'), $thanks, 'звичайна сторінка — місто хоста');
+    }
+
     public function testOtherPathUsesApex(): void
     {
         $this->enablePath();
