@@ -34,7 +34,7 @@
     <div class="hero">
         <div class="hero-content">
             {# у теці міста (/kharkiv/…) H1 з містом, як у title; на апексі й піддоменах — як було -#}
-            {% set _h1 = ov(override|default(null), category, 'title', locale) %}{% set _h1loc = city.loc('nameLoc', locale) ?? city.name(locale) %}
+            {% set _h1 = ov(override|default(null), category, 'title', locale) %}{% set _h1loc = city.loc('nameLoc', locale) ?: city.name(locale) %}
             <h1>{{ _h1 }}{% if path_city() and _h1loc not in _h1 %} {{ city_in(city, locale) }} {{ _h1loc }}{% endif %}</h1>
             {% if _clead %}<p class="hero-sub">{{ _clead|striptags }}</p>{% elseif _cdesc %}<p class="hero-sub">{{ _cdesc|striptags }}</p>{% endif %}
             <p class="hero-actions">
