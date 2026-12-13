@@ -173,6 +173,16 @@ final class ApexCityPathTest extends SeoTestCase
         $apex = (string) $this->http('GET', 'https://' . $this->apex . $path)->getContent();
         self::assertSame(1, preg_match('~<h1>([^<]*)</h1>~', $apex, $m2));
         self::assertStringNotContainsString('Філії', $m2[1], 'на апексі H1 без міста');
+
+        // заголовок уже з містом апекса: підміна дасть «у Філії», дописувати вдруге не можна
+        $this->city($this->apexCityId)->setNameGenUk('Головного')->setNameDatUk('Головному')->setNameLocUk('Головному');
+        $city = $this->city($this->branchCityId);
+        $city->setNameGenUk('Філії')->setNameDatUk('Філії');
+        $this->em()->find(ServiceItem::class, $this->itemId)->setTitleUk('Послуга у Головному');
+        $this->em()->flush();
+        $folder = (string) $this->http('GET', 'https://' . $this->apex . '/filial' . $path)->getContent();
+        self::assertSame(1, preg_match('~<h1>([^<]*)</h1>~', $folder, $m3));
+        self::assertSame('Послуга у Філії', $m3[1]);
     }
 
     public function testFolderReviewsGoogleSignInStartsOnApexAndReturnsToFolder(): void
