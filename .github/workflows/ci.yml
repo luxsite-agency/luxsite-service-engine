@@ -110,6 +110,19 @@ jobs:
           GOOGLE_CLIENT_ID= GOOGLE_CLIENT_SECRET= php tests/reviews-google-oauth.php off
           GOOGLE_CLIENT_ID=ci-id.apps.googleusercontent.com GOOGLE_CLIENT_SECRET=ci-not-a-secret php tests/reviews-google-oauth.php on
 
+      # Розширення паку (site.yaml extensions): фікстура tests/Fixtures/extension-reports у корені, як її кладе bin/site deploy
+      # (extensions/reports, config/site/extensions.php) — контейнер, міграції й увесь набір тестів із додатковим бандлом; потім прибрати
+      - name: Розширення паку — тести з фікстурою бандла
+        run: |
+          php tests/extension-fixture.php install
+          rm -rf var/cache/test
+          php bin/console lint:container
+          php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
+          php bin/phpunit --colors=never
+          php bin/phpunit --colors=never --testsuite functional
+          php tests/extension-fixture.php remove
+          rm -rf var/cache/test
+
 
   # bin/site: shellcheck, валідатор реєстру й паків, compose стенда, сухі прогони команд і запобіжники (tests/site/run.sh)
   site-ops:

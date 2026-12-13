@@ -10,6 +10,7 @@ namespace App\Entity;
 use App\Doctrine\TimestampableInterface;
 use App\Doctrine\TimestampsTrait;
 use App\Repository\ServiceTeamMemberRepository;
+use App\ServiceSite\ExtraFieldsTrait;
 use App\ServiceSite\LocalizedFieldsTrait;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -27,6 +28,7 @@ use Vich\UploaderBundle\Mapping\Attribute as Vich;
 #[Vich\Uploadable]
 class ServiceTeamMember implements TimestampableInterface
 {
+    use ExtraFieldsTrait;
     use LocalizedFieldsTrait;
     use TimestampsTrait;
 

@@ -43,3 +43,6 @@ __pycache__/
 /phpunit.xml
 /.phpunit.cache/
 ###< phpunit/phpunit ###
+/extensions/
+/config/site/extensions.php
+/config/site/extensions/

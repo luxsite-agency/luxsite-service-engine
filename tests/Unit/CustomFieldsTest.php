@@ -73,6 +73,23 @@ final class CustomFieldsTest extends TestCase
         self::assertNull(CustomFields::typeOf(new \stdClass()));
     }
 
+    public function testWorkAndMemberHaveCustomFields(): void
+    {
+        $f = new CustomFields([
+            'work' => [['key' => 'client', 'label' => ['uk' => 'Клієнт', 'ru' => 'Клиент'], 'localized' => true]],
+            'member' => [['key' => 'linkedin', 'label' => ['uk' => 'LinkedIn']]],
+        ]);
+        self::assertSame('work', CustomFields::typeOf(new \App\Entity\ServiceWork()));
+        self::assertSame('member', CustomFields::typeOf(new \App\Entity\ServiceTeamMember()));
+        self::assertTrue($f->has('work'));
+        self::assertTrue($f->has('member'));
+
+        $work = (new \App\Entity\ServiceWork())->setExtra(['client' => ['uk' => 'Ромашка', 'ru' => 'Ромашка ру']]);
+        self::assertSame('Ромашка ру', $f->display($work, 'ru')[0]['value']);
+        $member = (new \App\Entity\ServiceTeamMember())->setExtra(['linkedin' => ['uk' => 'https://linkedin.com/in/x']]);
+        self::assertSame('https://linkedin.com/in/x', $f->display($member, 'uk')[0]['value']);
+    }
+
     public function testBadKeyIsRejected(): void
     {
         $this->expectException(\InvalidArgumentException::class);

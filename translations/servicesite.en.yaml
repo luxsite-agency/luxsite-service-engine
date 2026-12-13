@@ -102,6 +102,10 @@ lead.name: Name
 lead.message: What needs to be done?
 lead.submit: Send
 lead.files: 'Photos or PDF documents (optional, up to %count% files, %mb% MB each)'
+# поля заявки (app.lead_fields) і згода на обробку ПД (app.lead_consent; {policy} — посилання на політику)
+lead.select_placeholder: '- choose -'
+lead.consent: 'I agree to the processing of my personal data in accordance with the {policy}'
+lead.consent_policy: privacy policy
 application.files: 'Files (CV, diploma — PDF, DOC, photos)'
 application.consent: 'I consent to the processing of my personal data'
 
@@ -156,6 +160,8 @@ calc.options_label: Extra services
 calc.total_label: Total
 calc.min_note: minimum order amount applied
 calc.disclaimer: Calculation is an estimate. Final cost will be confirmed by phone after clarifying details.
+calc.no_quote_intro: Choose the options and leave your contacts - a manager will calculate the cost and call you back.
+calc.no_quote_note: A manager will calculate the cost and call you back.
 calc.submit: Submit request
 calc.mini_title: Calculate cost
 calc.mini_title_service: Calculate cost for this service

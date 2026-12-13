@@ -129,6 +129,7 @@ final class ThemeTemplateGuardTest extends KernelTestCase
         yield 'has some зі стрілкою' => ['{{ [1, 2] has some(v => v > 1) and [1, 2] has every(v => v > 0) ? 1 : 0 }}'];
         yield 'constant(JSON_*)' => ["{{ {a: 1}|json_encode(constant('JSON_UNESCAPED_UNICODE') b-or constant('JSON_UNESCAPED_SLASHES'))|raw }}"];
         yield 'функції рушія' => ["{{ path('sv_home') }}{{ csrf_token('lead') }}{{ asset('x.css') }}{{ theme.get('logo') }}{{ site_brand(site, locale) }}"];
+        yield 'розділ статей' => ["{{ section.key ?? '' }}{{ section.prefix }}{{ section.has_posts ? 1 }}{{ site_has_posts(site, 'blog') ? 1 }}{{ post_path(post) }}{{ post_url(post) }}"];
         yield 'loop' => ["{% for x in [1] %}{{ loop.index }}{{ loop.first ? 'a' }}{{ loop.length }}{{ loop['last'] ? 'z' }}{% endfor %}"];
     }
 

@@ -1,0 +1,4 @@
+# маршрути розширення: рушій імпортує config/routes.yaml розширення сам (Kernel::configureRoutes)
+acme_reports:
+    resource: ../src/Controller/
+    type: attribute

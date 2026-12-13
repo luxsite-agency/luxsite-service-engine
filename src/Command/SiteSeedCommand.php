@@ -25,6 +25,8 @@ use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use App\ServiceSite\CustomFields;
+use App\ServiceSite\RelationManager;
 use Symfony\Component\Yaml\Yaml;
 use Vich\UploaderBundle\FileAbstraction\ReplacingFile;
 use Vich\UploaderBundle\Storage\StorageInterface;
@@ -47,11 +49,13 @@ use Vich\UploaderBundle\Storage\StorageInterface;
  *   districts: [{city, slug, name_uk, name_ru?, title_uk?, lead_uk?, desc_uk?, group_uk?, sub_areas_uk?, primary?, min_price?, faq_uk?}]
  *   reviews: [{city, author_uk, text_uk, stars?, date?}]
  *   team: [{city, name_uk, role_uk?, desc_uk?, position?}]
- *   posts: [{slug, title_uk, lead_uk?, desc_uk?, meta_title_uk?, meta_desc_uk?, published?: YYYY-MM-DD}]
+ *   (categories, items, posts, pages: relations?: {<ключ app.relations>: [slug_uk…]} — зв'язки з іншими записами; список замінює попередній)
+ *   posts: [{slug, title_uk, lead_uk?, desc_uk?, meta_title_uk?, meta_desc_uk?, published?: YYYY-MM-DD, section?: ключ app.post_sections}]
+ *     — section не задано чи null — типовий розділ
  *   pages: [{slug, slug_ru?, slug_en?, parent?: slug, title_uk, title_ru?, title_en?, h1_uk?, lead_uk?, desc_uk? (або body_uk?), meta_title_uk?,
  *            meta_desc_uk?, template?: page|hub|sitemap|form:<ключ>|view:<ключ>, items?: [slug послуги] (hub), noindex?, in_sitemap?,
  *            position?, footer?: bool, active?: bool, hidden_cities?: [slug],
- *            extra?: {<ключ app.custom_fields.page>: значення | {uk?, ru?, en?}},
+ *            extra?: {<ключ app.custom_fields.page>: значення | {uk?, ru?, en?} | список/мапа підполів для list, group, link, gallery},
  *            cover?: файл | {file, alt?}, gallery?: [{file, caption? (= caption_uk), caption_ru?, caption_en?, position?}]}]
  *     — сторінки app.pages (/slug/, /parent/slug/).
  *     extra: скаляр пишеться мовами розгортання (app.locales без ru: ru бере uk), мапа — як є; ключі, яких у файлі нема,
@@ -76,6 +80,9 @@ final class SiteSeedCommand
     /** Тека seed.yaml: від неї шляхи файлів обкладинки й галереї */
     private string $baseDir = '';
 
+    /** @var list<array{object, array<string, mixed>, string}> записи з relations: (зв'язки пишемо після основного flush: цілі мають мати id) */
+    private array $relationRows = [];
+
     /** dry-run: файлів не копіюємо (Vich заливає файл уже на persist(), до flush) */
     private bool $dryRun = false;
 
@@ -83,8 +90,11 @@ final class SiteSeedCommand
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly StorageInterface $storage,
+        private readonly RelationManager $relations,
+        private readonly CustomFields $customFields,
         #[Autowire('%app.locales%')]
         private readonly array $locales = ['uk', 'ru'],
+        private readonly ?\App\ServiceSite\PostSections $postSections = null,
     ) {
     }
 
@@ -132,11 +142,13 @@ final class SiteSeedCommand
         $items = [];
         foreach ($data['categories'] ?? [] as $i => $c) {
             $categories[$c['slug']] = $this->category($site, $c, $i);
+            $this->stageRelations($categories[$c['slug']], $c, 'categories');
         }
         foreach ($data['items'] ?? [] as $i => $it) {
             $cat = $categories[$it['category']] ?? $this->em->getRepository(ServiceCategory::class)->findOneBy(['site' => $site, 'slugUk' => $it['category']])
                 ?? throw new \RuntimeException('items: нема категорії ' . $it['category']);
             $item = $items[$it['slug']] = $this->item($site, $cat, $it, $i, $cities);
+            $this->stageRelations($item, $it, 'items');
             foreach ($it['prices'] ?? [] as $j => $p) {
                 $this->price($item, $this->cityOf($cities, $p['city']), $p, $j);
             }
@@ -151,12 +163,13 @@ final class SiteSeedCommand
             $this->team($this->cityOf($cities, $t['city']), $t, $i);
         }
         foreach ($data['posts'] ?? [] as $p) {
-            $this->post($site, $p);
+            $this->stageRelations($this->post($site, $p), $p, 'posts');
         }
         // сторінки: спершу всі (батько може йти в файлі після дочірньої), потім зв'язки з батьками
         $pages = [];
         foreach ($data['pages'] ?? [] as $i => $p) {
             $pages[$p['slug']] = $this->page($site, $p, $i, $cities);
+            $this->stageRelations($pages[$p['slug']], $p, 'pages');
         }
         foreach ($data['pages'] ?? [] as $p) {
             $parent = null;
@@ -183,6 +196,7 @@ final class SiteSeedCommand
             $io->note('dry-run: нічого не записано');
         } else {
             $this->em->flush();
+            $this->applyRelations();
         }
         $rows = [];
         foreach ($this->report as $k => $n) {
@@ -384,7 +398,7 @@ final class SiteSeedCommand
     }
 
     /** @param array<string, mixed> $d */
-    private function post(ServiceSite $site, array $d): void
+    private function post(ServiceSite $site, array $d): ServicePost
     {
         $post = $this->em->getRepository(ServicePost::class)->findOneBy(['site' => $site, 'slugUk' => $d['slug']]);
         $new = $post === null;
@@ -392,9 +406,18 @@ final class SiteSeedCommand
         $this->ownSlugs($post, $d);
         $this->loc($post, $d, ['title' => 'title', 'lead' => 'lead', 'desc' => 'desc', 'meta_title' => 'metaTitle', 'meta_desc' => 'metaDesc']);
         $post->setPublishedAt($this->date($d['published'] ?? 'now'));
+        if (\array_key_exists('section', $d)) {
+            $section = $d['section'] !== null && $d['section'] !== '' ? (string) $d['section'] : null;
+            if ($section !== null && !($this->postSections?->isKnown($section) ?? false)) {
+                throw new \RuntimeException(sprintf('posts: невідомий розділ «%s» (стаття %s); є: %s.', $section, $d['slug'], implode(', ', $this->postSections?->keys() ?? []) ?: 'розділів нема (app.post_sections)'));
+            }
+            $post->setSection($section);
+        }
         $post->setActive(true);
         $this->em->persist($post);
         $this->count('post', $new);
+
+        return $post;
     }
 
     /**
@@ -451,13 +474,43 @@ final class SiteSeedCommand
         return $page;
     }
 
+    /** Запам'ятати relations: {ключ: [slug_uk…]} запису; ключі з app.relations, цілі — slug_uk (за межами файлу теж). */
+    private function stageRelations(object $entity, array $d, string $section): void
+    {
+        if (!isset($d['relations'])) {
+            return;
+        }
+        if (!\is_array($d['relations'])) {
+            throw new \RuntimeException(sprintf('%s: relations — мапа {ключ: [slug_uk…]}.', $section));
+        }
+        $this->relationRows[] = [$entity, $d['relations'], $section . ' ' . ($d['slug'] ?? '?')];
+    }
+
+    /** Записати зв'язки після flush; список у файлі замінює попередній, ключів, яких у файлі нема, не чіпаємо. */
+    private function applyRelations(): void
+    {
+        foreach ($this->relationRows as [$entity, $relations, $where]) {
+            foreach ($relations as $key => $slugs) {
+                try {
+                    $this->relations->stageSlugs($entity, (string) $key, (array) $slugs);
+                } catch (\InvalidArgumentException $e) {
+                    throw new \RuntimeException($where . ': ' . $e->getMessage(), 0, $e);
+                }
+                $this->count('relation', true);
+            }
+        }
+        $this->relationRows = [];
+        $this->em->flush();
+    }
+
     /**
-     * Значення додаткових полів запису (ExtraFieldsTrait): скаляр → мовами розгортання, мапа {uk, ru, en} → як є.
+     * Значення додаткових полів запису (ExtraFieldsTrait): скаляр → мовами розгортання, мапа {uk, ru, en} → як є;
+     * поля типу list/group/link/gallery/select/image… — за описом app.custom_fields.page (вкладені мапи й списки, CustomFields::seedNode).
      *
      * @param array<string, mixed>                 $values
-     * @param array<string, array<string, string>> $current
+     * @param array<string, array<string, mixed>> $current
      *
-     * @return array<string, array<string, string>>
+     * @return array<string, array<string, mixed>>
      */
     private function extra(array $values, array $current): array
     {
@@ -467,6 +520,17 @@ final class SiteSeedCommand
             $key = (string) $key;
             if (preg_match('/^[a-z0-9_]{1,40}$/', $key) !== 1) {
                 throw new \RuntimeException(sprintf('pages: extra — ключ «%s»: лише [a-z0-9_], до 40 символів (як в app.custom_fields).', $key));
+            }
+            $def = $this->customFields->definition('page', $key);
+            if ($def !== null && !\in_array($def['type'], CustomFields::LANG_TYPES, true)) {
+                // select, url, image, link, group, list…: структура за описом поля в паку (CustomFields::seedNode)
+                $node = $this->customFields->seedNode($def, $value, $langs);
+                if ($node === null) {
+                    unset($current[$key]);
+                } else {
+                    $current[$key] = $node;
+                }
+                continue;
             }
             if (\is_array($value)) {
                 if (array_diff(array_keys($value), ['uk', 'ru', 'en', 'es']) !== []) {

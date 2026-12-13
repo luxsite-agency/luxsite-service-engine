@@ -39,6 +39,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 class ServicePageCrudController extends AbstractCrudController
 {
     use CancelActionTrait;
+    use RelationsTabTrait;
     use FieldHintTrait;
     use ImageFieldsTrait;
     use RootSlugConstraintsTrait;
@@ -214,6 +215,8 @@ class ServicePageCrudController extends AbstractCrudController
                 ->setFormTypeOption('record_type', 'page')
                 ->setHelp('Набір полів задає пак сайту (app.custom_fields.page).');
         }
+
+        yield from $this->relationsTab('page');
 
         yield FormField::addTab('SEO', 'fa fa-magnifying-glass');
         yield TextField::new('metaTitleUk', 'Meta title uk')->hideOnIndex()->setColumns(6)

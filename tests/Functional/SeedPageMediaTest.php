@@ -97,6 +97,41 @@ final class SeedPageMediaTest extends HttpKernelTestCase
         self::assertEquals(['price' => ['en' => '9990000'], 'note' => ['uk' => 'Нова', 'en' => 'New build']], $this->page("edge-{$this->s}")->getExtra());
     }
 
+    /** Вкладені list/select у pages[].extra: список рядків із підсписком, повторний seed замінює значення поля */
+    public function testSeedWritesNestedListFields(): void
+    {
+        self::assertSame(0, $this->seed(<<<YAML
+            pages:
+              - slug: faq-{$this->s}
+                title_en: Faq
+                extra:
+                  kind: b
+                  faq:
+                    - question: 'How?'
+                      answer: '<p>Easy</p>'
+                      links: [{cta: {url: /contact/, title: Write, target: _blank}}]
+                    - {question: Where?}
+            YAML, $out), $out);
+        $page = $this->page("faq-{$this->s}");
+        $faq = $page->extraData('faq', 'en');
+        self::assertSame('How?', $faq[0]['question']);
+        self::assertSame('<p>Easy</p>', $faq[0]['answer']);
+        self::assertSame(['url' => '/contact/', 'title' => 'Write', 'target' => '_blank'], $faq[0]['links'][0]['cta']);
+        self::assertSame('Where?', $faq[1]['question']);
+        self::assertSame('b', $page->extraData('kind', 'en'));
+        $shown = array_column(static::getContainer()->get(CustomFields::class)->display($page, 'en'), null, 'key');
+        self::assertSame('B', $shown['kind']['value']);
+        self::assertSame('list', $shown['faq']['type']);
+
+        self::assertSame(0, $this->seed(<<<YAML
+            pages:
+              - {slug: faq-{$this->s}, title_en: Faq, extra: {faq: [{question: Only}], kind: null}}
+            YAML, $out), $out);
+        $page = $this->page("faq-{$this->s}");
+        self::assertSame([['question' => 'Only']], $page->extraData('faq', 'en'));
+        self::assertNull($page->extraData('kind', 'en'));
+    }
+
     /** A2: cover і gallery → image_name, рядки галереї й файли в media; повторний seed нічого не дублює */
     public function testSeedCopiesCoverAndGalleryOnce(): void
     {

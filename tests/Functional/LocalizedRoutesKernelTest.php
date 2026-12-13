@@ -46,7 +46,7 @@ final class LocalizedRoutesKernelTest extends KernelTestCase
             self::assertSame($routes->get($g . '.uk')?->getPath(), $route->getPath(), "$g: шлях без префікса той самий");
             $params = [];
             foreach ($route->compile()->getPathVariables() as $var) {
-                $params[$var] = match ($var) { 'page' => '2', '_calc' => 'calculator', default => 'x' };
+                $params[$var] = match ($var) { 'page' => '2', '_calc' => 'calculator', 'blog_section' => 'blog', default => 'x' };
             }
             self::assertStringNotContainsString('/en/', $gen->generate($g, $params), "$g генерується без префікса");
         }

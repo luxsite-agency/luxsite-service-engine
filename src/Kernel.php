@@ -5,11 +5,16 @@
 
 namespace App;
 
+use App\Extension\SiteExtensions;
 use App\ServiceSite\CalculatorRoutes;
 use App\ServiceSite\CatalogUrls;
 use App\ServiceSite\LocalizedRoutes;
+use App\ServiceSite\PostSections;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\Config\Loader\LoaderInterface;
+use Symfony\Component\Config\Resource\FileExistenceResource;
+use Symfony\Component\Config\Resource\FileResource;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Kernel as BaseKernel;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
@@ -22,6 +27,21 @@ class Kernel extends BaseKernel
         configureContainer as private configureContainerDefaults;
         configureRoutes as private configureRoutesDefaults;
         loadRoutes as private loadRoutesDefaults;
+        registerBundles as private registerBundlesDefaults;
+    }
+
+    /** false — ще не читали; null — файла розширень нема */
+    private SiteExtensions|false|null $extensions = false;
+
+    /**
+     * PSR-4 розширень паку реєструється вже тут: веб-сервер не викликає boot() — перший запит іде handle() → preBoot(),
+     * і список бандлів береться з кешу (…bundles.php) ще до будь-якого нашого коду. Без цього консоль працює, а кожен
+     * веб-запит падає «Class …Bundle not found».
+     */
+    public function __construct(string $environment, bool $debug)
+    {
+        parent::__construct($environment, $debug);
+        $this->extensions()?->registerAutoload();
     }
 
     /**
@@ -34,7 +54,56 @@ class Kernel extends BaseKernel
         if (!is_dir($dir)) {
             @mkdir($dir, 0775, true);
         }
+        // PSR-4 розширень — до parent::boot(): список бандлів береться з кешу (…bundles.php) без registerBundles()
+        $this->extensions()?->registerAutoload();
         parent::boot();
+    }
+
+    /** Файл розширень — ресурс контейнера: у debug зміна чи поява файла перебудовує кеш (і список бандлів) */
+    protected function build(ContainerBuilder $container): void
+    {
+        parent::build($container);
+        $file = $this->extensionsFile();
+        $container->addResource(is_file($file) ? new FileResource($file) : new FileExistenceResource($file));
+        // розділи статей (app.post_sections): вимога й типове значення параметра blog_section маршрутів статей
+        // (%app.post_prefix_requirement%, %app.post_prefix_default% в атрибутах BlogController) — з параметрів паку
+        $container->addCompilerPass(new class implements \Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface {
+            public function process(ContainerBuilder $container): void
+            {
+                $default = $container->getParameter('app.post_section_default');
+                $sections = new PostSections((array) $container->getParameter('app.post_sections'), \is_string($default) ? $default : null, (string) $container->getParameter('app.blog_prefix'));
+                $container->setParameter('app.post_prefix_requirement', $sections->requirement());
+                $container->setParameter('app.post_prefix_default', $sections->defaultPrefix());
+            }
+        });
+    }
+
+    /**
+     * Розширення паку (site.yaml → extensions): bin/site deploy кладе код у extensions/<ім'я>/ релізу й генерує цей файл.
+     * protected — тестове ядро (tests/Support/ExtensionKernel) бере розширення з тимчасової теки.
+     */
+    protected function extensionsFile(): string
+    {
+        return $this->getProjectDir() . '/config/site/extensions.php';
+    }
+
+    private function extensions(): ?SiteExtensions
+    {
+        if ($this->extensions === false) {
+            $this->extensions = SiteExtensions::load($this->extensionsFile(), $this->getProjectDir());
+        }
+
+        return $this->extensions;
+    }
+
+    /**
+     * Бандли рушія (config/bundles.php) і, якщо є config/site/extensions.php, — бандли розширень паку (PSR-4 кожного
+     * реєструється тут, до контейнера: composer рушія про них не знає). Файла нема — як без розширень.
+     */
+    public function registerBundles(): iterable
+    {
+        yield from $this->registerBundlesDefaults();
+        yield from $this->extensions()?->bundles() ?? [];
     }
 
     /**
@@ -57,6 +126,10 @@ class Kernel extends BaseKernel
 
         if ('test' !== $this->environment) {
             $container->import($this->getConfigDir().'/site/parameters.local.yaml', null, 'not_found');
+        }
+        // конфіг розширень із паку (config/extensions/<ім'я>.yaml → config/site/extensions/<ім'я>.yaml релізу)
+        foreach ($this->extensions()?->names() ?? [] as $name) {
+            $container->import(\dirname($this->extensionsFile()) . '/extensions/' . $name . '.yaml', null, 'not_found');
         }
     }
 
@@ -82,10 +155,18 @@ class Kernel extends BaseKernel
         if (\in_array($blog, [...array_diff(CatalogUrls::RESERVED_SEGMENTS, ['blog', 'news']), ...$this->container->getParameter('app.locales')], true)) {
             throw new \InvalidArgumentException(sprintf('app.blog_prefix: «%s» — зарезервований сегмент іншого розділу сайту.', $blog));
         }
+        // розділи статей: ключі, унікальні незарезервовані префікси, типовий розділ (PostSections)
+        $default = $this->container->getParameter('app.post_section_default');
+        PostSections::validate((array) $this->container->getParameter('app.post_sections'), \is_string($default) ? $default : null,
+            $this->container->getParameter('app.locales'), array_filter([CalculatorRoutes::firstSegment($this->container->getParameter('app.calculator.path'))]));
         $routes->import($this->getConfigDir().'/routes/catalog/'.$scheme.'.yaml');
         // калькулятор: адреса з паку або типова за режимом (CalculatorRoutes через CalculatorRouteLoader); тут лише валідація параметра
         CalculatorRoutes::normalizePath($this->container->getParameter('app.calculator.path'));
         $routes->import('.', 'calculator');
+        // маршрути розширень паку: config/routes.yaml (чи .php) у репо розширення
+        foreach ($this->extensions()?->routeFiles() ?? [] as $file) {
+            $routes->import($file);
+        }
     }
 
     /**

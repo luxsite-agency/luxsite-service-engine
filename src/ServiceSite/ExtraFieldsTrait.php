@@ -17,30 +17,31 @@ use Doctrine\ORM\Mapping as ORM;
  */
 trait ExtraFieldsTrait
 {
-    /** @var array<string, array<string, string>>|null */
+    /** @var array<string, array<string, mixed>>|null */
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $extra = null;
 
-    /** @return array<string, array<string, string>>|null */
+    /** @return array<string, array<string, mixed>>|null */
     public function getExtra(): ?array
     {
         return $this->extra;
     }
 
-    /** @param array<string, array<string, string>>|null $extra */
+    /**
+     * Вузол — {мова: текст} або {data: значення|структура} (ExtraTree): порожнє прибирається на будь-якій глибині.
+     *
+     * @param array<string, array<string, mixed>>|null $extra
+     */
     public function setExtra(?array $extra): self
     {
         $clean = [];
-        foreach ((array) $extra as $key => $langs) {
-            $vals = [];
-            foreach ((array) $langs as $lang => $value) {
-                $value = trim((string) $value);
-                if ($value !== '') {
-                    $vals[(string) $lang] = $value;
-                }
+        foreach ((array) $extra as $key => $node) {
+            if (!\is_array($node)) {
+                continue;
             }
-            if ($vals !== []) {
-                $clean[(string) $key] = $vals;
+            $node = ExtraTree::clean($node);
+            if ($node !== null) {
+                $clean[(string) $key] = $node;
             }
         }
         $this->extra = $clean === [] ? null : $clean;
@@ -48,18 +49,20 @@ trait ExtraFieldsTrait
         return $this;
     }
 
-    /** Значення поля мовою сторінки (ru → uk, якщо ru порожнє; en, es — без фолбеку); null = не заповнено. */
+    /** Текст поля мовою сторінки (ru → uk, якщо ru порожнє; en, es — без фолбеку); null = не заповнено або поле не текстове. */
     public function extraValue(string $key, string $locale): ?string
     {
         $vals = $this->extra[$key] ?? null;
-        if (!\is_array($vals)) {
+        if (!\is_array($vals) || \array_key_exists('data', $vals)) {
             return null;
         }
-        if (\in_array($locale, SiteLocales::OWN_CONTENT, true)) {
-            return $vals[$locale] ?? null;
-        }
-        $lang = $locale === 'ru' ? 'ru' : 'uk';
 
-        return $vals[$lang] ?? $vals['uk'] ?? null;
+        return ExtraTree::pick($vals, $locale);
+    }
+
+    /** Значення будь-якого поля для шаблону: рядок, список чи вкладена мапа (select, link, list, group…); null = не заповнено. */
+    public function extraData(string $key, string $locale): mixed
+    {
+        return ExtraTree::resolveNode($this->extra[$key] ?? null, $locale);
     }
 }

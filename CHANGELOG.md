@@ -16,6 +16,59 @@
   15 МБ обривається й без `Content-Length`.
   Дія: сайт, що публікує з панелі не на `lingualcloud.com`, задає її хост у `STUDIO_HOSTS` (або `app.studio_hosts` у
   паку); уже опубліковані статті виправляє повторна публікація зі студії.
+- **Розділи статей `app.post_sections` (типово вимкнено).** Кілька списків статей зі своїми адресами
+  (`{news: {prefix: news}, blog: {prefix: blog}}`, `app.post_section_default`):
+  - список, пагінація й статті під префіксом свого розділу; стаття під чужим префіксом відповідає 301;
+  - canonical, hreflang, `app.page_meta` (`sv_blog.<ключ>`), карта сайту й хлібні крихти — свої для кожного розділу;
+  - адмінка показує поле, колонку й фільтр «Розділ»; REST/MCP мають поле `section`, невідомий ключ — 422;
+  - content-studio і `app:site:seed` приймають `section`;
+  - у Twig — `section`, `site_has_posts`, `post_path`, `post_url`, `post_section_trans`.
+
+  Без параметра все як було (`app.blog_prefix`, HTML без змін). Міграція `Version20261212100000` (`service_post.section`)
+  адитивна. **Дія: нема.** Опис — `docs/site-pack.md`, «Розділи статей».
+
+- **Форми заявок: поля, згода, захист від спаму, калькулятор без ціни (#3, #40, #41, #42; усе типово вимкнено).**
+  `app.lead_fields` — додаткові поля форми (text, number, email, tel, select зі списку/послуг/команди міста, date) у
+  `ServiceLead.details`, листі, адмінці й CRM (Bitrix24 — `detail.<key>`, `details`); коротка форма без `details` їх не
+  вимагає. `app.lead_consent` — обов'язковий чекбокс згоди у формі заявки й обох калькуляторах (`consent_at`).
+  `app.lead_spam` — правила `LeadSpamGuard` (мітка часу `_ft`, сміття в полях, посилання, латиниця, телефон, Turnstile),
+  спам зберігається зі `spam_reason`, дія «Не спам» в адмінці. `app.calculator.area` — калькулятор за площею без ціни,
+  без кроку площі, з полями заявки. Калькулятор тепер приймає й `app.lead.extra_fields`; той самий ключ в `app.lead_fields` і `app.lead.extra_fields` —
+  помилка validate і контейнера. Приймач `/__lead` (`app.site_receiver`) згоди не вимагає (з `app.lead_consent`
+  `consent=1/on` → `consent_at`), з `app.lead_spam` застосовує лише правила вмісту (спам — зі `spam_reason`, без Telegram і
+  листа); `/__visit` не змінився. Міграції `Version20261211150000` (`details`, `consent_at`) і `Version20261211150100`
+  (`spam_reason`), адитивні; на БД із колонками зі `stage/lead-calc` нічого не роблять. Дія: нема для сайтів без цих
+  параметрів. Опис — `docs/site-pack.md`, «Поля форми заявки й згода», «Форми заявок: захист від ботів», «Калькулятор»,
+  «Приймач форм і візитів».
+  **Дія для паків зі stage/lead-calc: дописати `app.lead_spam: true` (або мапу правил), інакше захист вимкнеться.**
+
+- **Типи додаткових полів `app.custom_fields` і вкладені `list`/`group`.** Поле має `type`: `text` (як було), `textarea`, `html`,
+  `select`, `url`, `number`, `checkbox`, `image`, `file`, `gallery`, `link`, `group`, `list`; `group` і `list` мають `fields` тих же
+  описів, вкладеність довільна (повторювані рядки FAQ/пакетів/кроків з підсписками). Файли — у `public/media/service_extra/`.
+  Twig: `custom_field(entity, key, locale)`, `custom_fields()` повертає `type` і `data`; seed `pages[].extra` приймає вкладені списки й мапи.
+  Дія: нема (міграцій немає, старі значення `extra` читаються як раніше); без `type` поле текстове. Файли-сироти
+  прибирає `app:extra-media:prune` (крон раз на добу, `--dry-run`).
+  Опис — `docs/site-pack.md`, «Типи додаткових полів».
+
+- **Зв'язки між записами `app.relations`.** Пак описує зв'язки («стаття → автор», «кейс → послуги», «стаття → рубрики»:
+  `from`, `to`, `to_parent`/`to_category`, `from_parent`, `multiple`, `ordered`, `primary`, `reverse`), рушій дає таблицю
+  `service_relation`, вкладку «Зв'язки» в адмінці, `related(entity, key)` / `related_primary()` у Twig, `relations:` у seed і в
+  PATCH API. Дія: виконати міграцію `Version20261211100000` (нова таблиця); без `app.relations` нічого не змінюється.
+  Лише в межах одного сайту. `primary` — позначка «основний», у адресу, крихти й JSON-LD не підключений.
+  Опис і приклад — `docs/site-pack.md`, «Зв'язки між записами».
+
+- **Додаткові поля `app.custom_fields` для робіт/кейсів (`work`) і майстрів команди (`member`).** Так само, як для `item|post|category|page`:
+  поля описує пак, значення в JSON-колонці `extra`, адмінка показує їх сама, шаблони — `custom_fields(entity, locale)`.
+  Дія: виконати міграції (`Version20261210100000`: `service_work.extra`, `service_team_member.extra`); без `app.custom_fields.work|member` нічого не змінюється.
+
+- **Розширення паку: додатковий бандл сайту з окремого репо (`site.yaml` → `extensions`).** Пак називає репо, тег чи
+  повний sha (гілки заборонені) і клас бандла; `bin/site deploy` кладе код у `extensions/<ім'я>/` релізу, конфіг паку
+  `config/extensions/<ім'я>.yaml` — у `config/site/extensions/`, ref і sha — у тег релізу й `SITE_RELEASE`. Ядро вантажить
+  бандл, його маршрути й міграції (через prepend бандла). Деплой зупиняється до відправки, якщо пакета з `require`
+  розширення нема в `composer.lock` рушія чи нема класу бандла. `bin/site doctor` — рядок на розширення. Хеш паку в `sync`
+  тепер рахується тією самою функцією, що в `deploy` (раніше без `public/` і `site.yaml` — сайт із `public/` у паку `sync`
+  перерозгортав щоразу). Дія: нема — без `extensions` реліз і ядро як були. Опис — `docs/site-pack.md`, «Розширення».
+
 - **Приймач `POST /__lead` і `POST /__visit` (`app.site_receiver`, типово вимкнено).** Для сайту, що переїжджає з
   воркера з власною розміткою форм: заявка → `ServiceLead` і Telegram, 303 на `_next` свого домену; звіти візитів і
   натиснутий дзвінок → Telegram. Канали заявки (`store`, `telegram`, `email`) вмикаються окремо; не прийняв жоден — 503 з телефоном. Захист: `Origin` свого домену (403), 6 запитів на хвилину з IP (429), honeypot `_honey`,
