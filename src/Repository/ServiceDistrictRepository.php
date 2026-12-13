@@ -119,13 +119,12 @@ class ServiceDistrictRepository extends ServiceEntityRepository
             return [];
         }
 
+        // зсув по колу: районів менше за ліміт — усі, кожен рівно раз (раніше хвіст докладався з початку списку
+        // і ті самі райони виходили двічі)
         $start = $offset % \count($all);
-        $slice = \array_slice($all, $start, $limit);
-        if (\count($slice) < $limit) {
-            $slice = array_merge($slice, \array_slice($all, 0, $limit - \count($slice)));
-        }
+        $ring = array_merge(\array_slice($all, $start), \array_slice($all, 0, $start));
 
-        return $slice;
+        return \array_slice($ring, 0, max(0, $limit));
     }
 
     /**
