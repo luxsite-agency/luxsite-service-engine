@@ -160,6 +160,30 @@ final class ApexCityPathTest extends SeoTestCase
         }
     }
 
+    public function testFolderReviewsGoogleSignInStartsOnApexAndReturnsToFolder(): void
+    {
+        $this->enablePath();
+        $env = ['GOOGLE_CLIENT_ID' => '123456789012-abcdefgh12345678.apps.googleusercontent.com', 'GOOGLE_CLIENT_SECRET' => 'test-secret'];
+        $old = [];
+        foreach ($env as $k => $v) {
+            $old[$k] = $_ENV[$k] ?? '';
+            $_SERVER[$k] = $_ENV[$k] = $v;
+            putenv($k . '=' . $v);
+        }
+        try {
+            self::ensureKernelShutdown();
+            self::bootKernel();
+            $html = (string) $this->http('GET', 'https://' . $this->apex . '/filial/reviews/')->getContent();
+        } finally {
+            foreach ($old as $k => $v) {
+                $_SERVER[$k] = $_ENV[$k] = $v;
+                putenv($k . '=' . $v);
+            }
+        }
+        // старт OAuth — на апексі (redirect URI у Google без теки), повернення — у теку міста
+        self::assertStringContainsString('href="https://' . $this->apex . '/connect/google?return=%2Ffilial%2Freviews%2F"', $html);
+    }
+
     public function testFolderServiceContentLanguageSwitchAndIndexPaths(): void
     {
         $this->enablePath();
