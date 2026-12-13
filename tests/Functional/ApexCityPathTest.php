@@ -160,6 +160,21 @@ final class ApexCityPathTest extends SeoTestCase
         }
     }
 
+    public function testFolderServiceH1HasCity(): void
+    {
+        $this->enablePath();
+        $city = $this->city($this->branchCityId);
+        $city->setNameLocUk('Філії');
+        $this->em()->flush();
+        $path = '/services/item-' . $this->s . '/';
+        $folder = (string) $this->http('GET', 'https://' . $this->apex . '/filial' . $path)->getContent();
+        self::assertSame(1, preg_match('~<h1>([^<]*)</h1>~', $folder, $m));
+        self::assertStringEndsWith(' Філії', $m[1], 'у теці H1 з містом');
+        $apex = (string) $this->http('GET', 'https://' . $this->apex . $path)->getContent();
+        self::assertSame(1, preg_match('~<h1>([^<]*)</h1>~', $apex, $m2));
+        self::assertStringNotContainsString('Філії', $m2[1], 'на апексі H1 без міста');
+    }
+
     public function testFolderReviewsGoogleSignInStartsOnApexAndReturnsToFolder(): void
     {
         $this->enablePath();
