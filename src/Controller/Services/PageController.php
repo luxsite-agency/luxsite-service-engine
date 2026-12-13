@@ -95,10 +95,19 @@ final class PageController extends AbstractController
         // послуга й контекст заявки (LeadController, флеш lead_meta) — у dataLayer; нема — подія як була
         $meta = $request->hasSession() ? ($request->getSession()->getFlashBag()->get('lead_meta')[0] ?? []) : [];
         $meta = \is_array($meta) ? array_intersect_key($meta, ['service' => 1, 'context' => 1]) : [];
+        $site = $this->serviceSite($request);
+        // місто розділу апекса (флеш lead_city з LeadController): лише активне місто цього ж сайту
+        $leadCity = null;
+        $leadCityId = $request->hasSession() ? ($request->getSession()->getFlashBag()->get('lead_city')[0] ?? null) : null;
+        if (\is_int($leadCityId)) {
+            $found = $this->cityRepo->find($leadCityId);
+            $leadCity = $found !== null && $found->isActive() && $found->getSite()?->getId() === $site->getId() ? $found : null;
+        }
 
         return $this->render('services/page/thanks.html.twig', [
-            'site' => $this->serviceSite($request),
+            'site' => $site,
             'city' => $this->serviceCity($request),
+            'leadCity' => $leadCity,
             'leadMeta' => array_filter($meta, static fn ($v): bool => \is_string($v) && $v !== ''),
             'altUrls' => $this->altUrls('sv_thanks'),
         ]);

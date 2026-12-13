@@ -218,6 +218,10 @@ final class LeadController extends AbstractController
         if ($service !== null || $context !== null) {
             $this->addFlash('lead_meta', ['service' => $service, 'context' => $context]);
         }
+        // заявка з розділу міста на апексі (apex_path): місто в dataLayer подяки — місто заявки, а не хоста
+        if ($city->livesOnApex()) {
+            $this->addFlash('lead_city', (int) $city->getId());
+        }
 
         return $this->redirectToRoute('sv_thanks', ['_locale' => $locale, 'src' => \in_array($type, ['form', 'magnet'], true) ? $type : 'form']);
     }
