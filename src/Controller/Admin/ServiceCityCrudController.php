@@ -76,6 +76,9 @@ class ServiceCityCrudController extends AbstractCrudController
         yield TextField::new('slug', 'Slug')->setColumns(6)
             ->setHelp('Dev-хост = <slug>.<site>.localhost. Міняти обережно.');
         yield FormField::addRow();
+        yield TextField::new('apexPath', 'Адреса на основному сайті')->setColumns(6)
+            ->setHelp('Напр. kharkiv: хост міста віддає 301 на /kharkiv/ основного домену, заявки зі сторінок розділу — на це місто');
+
         yield BooleanField::new('isApex', 'Апекс')->setColumns(6)
             ->setHelp('Головне місто бренду; живе на апекс-домені й dev-хості без піддомена');
         yield BooleanField::new('active', 'Активне')->setColumns(6);

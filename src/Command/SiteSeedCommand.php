@@ -248,6 +248,9 @@ final class SiteSeedCommand
                 $city->{'set' . ucfirst($prop)}($d[$key] === null ? null : (string) $d[$key]);
             }
         }
+        if (array_key_exists('apex_path', $d)) {
+            $city->setApexPath($d['apex_path'] !== null ? (string) $d['apex_path'] : null);
+        }
         if (isset($d['noindex'])) {
             $city->setNoindex((bool) $d['noindex']);
         }

@@ -577,20 +577,22 @@
         {% block header %}
         <div class="topbar">
             <div class="container">
+                {% set _pathCity = path_city() %}
+                {% set _currentCity = _pathCity ?? city %}
                 {% set _cities = city_switcher(site, city) %}
                 {% if _cities|length > 1 %}
                 {# вибір міста - контекст усієї сторінки, тому стоїть найпершим зліва.
                    Маркер city-raw просить CityWordsSubscriber не підміняти тут назви. -#}
                 <!--city-raw-->
                 <details class="city-switch">
-                    <summary><span class="ico">📍</span>{{ city.name(locale) }}</summary>
+                    <summary><span class="ico">📍</span>{{ _currentCity.name(locale) }}</summary>
                     <ul>
                         {% for c in _cities %}
                         <li>
-                            {% if c.id == city.id %}
+                            {% if c.id == _currentCity.id %}
                             <span class="active">{{ c.name(locale) }}</span>
                             {% else %}
-                            <a href="https://{{ c.host }}{{ locale == sv_default_locale() ? '/' : '/' ~ locale ~ '/' }}"
+                            <a href="{{ city_url(c, locale) }}"
                                {% if c.noindex %}rel="nofollow"{% endif %}>{{ c.name(locale) }}</a>
                             {% endif %}
                         </li>
@@ -601,7 +603,8 @@
                 {% endif %}
                 {% if city.hours %}<span class="hide-m"><span class="ico">🕐</span>{{ city.hours }}</span>{% endif %}
                 {% if city.email %}<a class="hide-m" href="mailto:{{ city.email }}"><span class="ico">✉</span>{{ city.email }}</a>{% endif %}
-                {% if city.phone %}<a class="phone" href="tel:{{ city.phone|replace({' ': '', '(': '', ')': '', '-': ''}) }}"><span class="ico">📞</span>{{ city.phone }}</a>{% endif %}
+                {% set _phone = (_pathCity.phone ?? null) ?: city.phone %}
+                {% if _phone %}<a class="phone" href="tel:{{ _phone|replace({' ': '', '(': '', ')': '', '-': ''}) }}"><span class="ico">📞</span>{{ _phone }}</a>{% endif %}
                 {% include 'services/partials/_messengers.html.twig' %}
                 <button class="btn" onclick="document.getElementById('lead-modal').showModal()">{{ 'lead.cta'|trans({}, 'servicesite') }}</button>
             </div>

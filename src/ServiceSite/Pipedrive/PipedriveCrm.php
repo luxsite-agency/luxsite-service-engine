@@ -127,7 +127,7 @@ final class PipedriveCrm extends AbstractLeadCrm
     private function createLead(ServiceLead $lead, int $personId): string
     {
         $city = $lead->getCity();
-        $host = $city?->getHost() ?? '';
+        $host = $city?->publicHost() ?? '';
 
         $payload = [
             'title' => $this->title($lead),
@@ -200,7 +200,7 @@ final class PipedriveCrm extends AbstractLeadCrm
      */
     private function addNote(ServiceLead $lead, string $leadId): void
     {
-        $host = $lead->getCity()?->getHost() ?? '';
+        $host = $lead->getCity()?->publicHost() ?? '';
         $rows = [
             'Заявка з сайту ' . $host,
             'Телефон: ' . $lead->getPhone(),

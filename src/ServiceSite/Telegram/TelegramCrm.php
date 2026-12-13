@@ -94,7 +94,7 @@ final class TelegramCrm extends AbstractLeadCrm
     /** Звичайний текст без parse_mode: дані клієнта не треба екранувати, розмітка в них не спрацює. */
     private function text(ServiceLead $lead): string
     {
-        $host = $lead->getCity()?->getHost() ?? '';
+        $host = $lead->getCity()?->publicHost() ?? '';
         $page = $lead->getPageUrl();
         $pageUrl = match (true) {
             $page === null || $page === '' => null,

@@ -44,6 +44,10 @@ class ServiceCity implements TimestampableInterface
     #[ORM\Column(length: 128, unique: true)]
     private string $host;
 
+    /** Місто живе на апексі в розділі /<apexPath>/ (не з піддомену): хост віддає 301 туди, заявки розділу — на це місто */
+    #[ORM\Column(length: 64, nullable: true)]
+    private ?string $apexPath = null;
+
     /** Латинський ідентифікатор; збігається з dev-піддоменом <slug>.<site>.localhost */
     #[ORM\Column(length: 64)]
     private string $slug;
@@ -346,6 +350,30 @@ class ServiceCity implements TimestampableInterface
         $this->site = $site;
 
         return $this;
+    }
+
+    public function getApexPath(): ?string
+    {
+        return $this->apexPath;
+    }
+
+    public function setApexPath(?string $path): self
+    {
+        $path = strtolower(trim($path ?? ''));
+        $this->apexPath = $path !== '' ? $path : null;
+
+        return $this;
+    }
+
+    public function livesOnApex(): bool
+    {
+        return !$this->isApex && $this->apexPath !== null && $this->apexPath !== '';
+    }
+
+    /** Хост для людей (листи, CRM, посилання): апекс для міста-розділу, інакше власний */
+    public function publicHost(): string
+    {
+        return $this->livesOnApex() ? ($this->site?->getApexDomain() ?: $this->host) : $this->host;
     }
 
     public function getHost(): string
