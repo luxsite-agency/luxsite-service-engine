@@ -9,6 +9,7 @@ namespace App\Controller\Services;
 
 use App\Repository\ServiceCityRepository;
 use App\Repository\ServicePostRepository;
+use App\ServiceSite\PostSections;
 use App\ServiceSite\ServiceCityAware;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -18,6 +19,10 @@ use Symfony\Component\Routing\Attribute\Route;
 /**
  * Блог сервісного сайту. priority+condition перекривають існуючий /blog
  * міських сайтів ТІЛЬКИ на сервісних хостах.
+ *
+ * Перший сегмент адреси — параметр blog_section (префікс розділу статей, PostSections): без app.post_sections — лише
+ * app.blog_prefix, як було; з розділами — префікс кожного розділу, список і пагінація — свої, стаття під префіксом
+ * чужого розділу — 301 на свою адресу.
  */
 final class BlogController extends AbstractController
 {
@@ -26,12 +31,15 @@ final class BlogController extends AbstractController
     public function __construct(
         private readonly ServicePostRepository $posts,
         private readonly ServiceCityRepository $cities,
+        private readonly PostSections $sections,
     ) {
     }
 
     #[Route(
-        path: ['uk' => '/%app.blog_prefix%/', 'ru' => '/ru/%app.blog_prefix%/'],
+        path: ['uk' => '/{blog_section}/', 'ru' => '/ru/{blog_section}/'],
         name: 'sv_blog',
+        requirements: ['blog_section' => '%app.post_prefix_requirement%'],
+        defaults: ['blog_section' => '%app.post_prefix_default%'],
         priority: 10,
         condition: "request.attributes.has('service_city')",
     )]
@@ -45,16 +53,17 @@ final class BlogController extends AbstractController
      * Розмір сторінки — app.blog_per_page (пак; 0 = усі на одній). У sitemap лише /blog/.
      */
     #[Route(
-        path: ['uk' => '/%app.blog_prefix%/page/{page}/', 'ru' => '/ru/%app.blog_prefix%/page/{page}/'],
+        path: ['uk' => '/{blog_section}/page/{page}/', 'ru' => '/ru/{blog_section}/page/{page}/'],
         name: 'sv_blog_page',
-        requirements: ['page' => '[1-9]\\d*'],
+        requirements: ['page' => '[1-9]\\d*', 'blog_section' => '%app.post_prefix_requirement%'],
+        defaults: ['blog_section' => '%app.post_prefix_default%'],
         priority: 11,
         condition: "request.attributes.has('service_city')",
     )]
     public function page(Request $request, int $page): Response
     {
         if ($page === 1) {
-            return $this->redirectToRoute('sv_blog', ['_locale' => $request->getLocale()], 301);
+            return $this->redirectToRoute('sv_blog', ['_locale' => $request->getLocale(), 'blog_section' => $this->prefix($request)], 301);
         }
 
         return $this->list($request, $page);
@@ -64,30 +73,35 @@ final class BlogController extends AbstractController
     {
         $site = $this->serviceSite($request);
         $city = $this->serviceCity($request);
+        $prefix = $this->prefix($request);
+        $key = $this->sections->keyForPrefix($prefix);
+        $filter = $this->sections->filter($key);
         $perPage = max(0, (int) $this->getParameter('app.blog_per_page'));
-        $total = $this->posts->countPublishedBySite($site, $request->getLocale());
+        $total = $this->posts->countPublishedBySite($site, $request->getLocale(), $filter);
         $pages = $perPage > 0 ? max(1, (int) ceil($total / $perPage)) : 1;
         if ($page > $pages) {
             throw $this->createNotFoundException('Такої сторінки блогу немає.');
         }
-        $params = function (string $l) use ($site, $page, $perPage, $total): ?array {
-            $count = $this->posts->countPublishedBySite($site, $l);
+        $params = function (string $l) use ($site, $page, $perPage, $total, $filter, $prefix): ?array {
+            $count = $this->posts->countPublishedBySite($site, $l, $filter);
             // порожній блог поточною мовою (стор. 1): адреси всіма мовами, як до мов розгортання — canonical, hreflang, перемикач
             if ($count === 0 && $total === 0 && $page === 1) {
-                return [];
+                return ['blog_section' => $prefix];
             }
             if ($count === 0 || ($perPage > 0 && $page > (int) ceil($count / $perPage))) {
                 return null;
             }
 
-            return $page === 1 ? [] : ['page' => (string) $page];
+            return ['blog_section' => $prefix] + ($page === 1 ? [] : ['page' => (string) $page]);
         };
         $altUrls = $this->altUrls($page === 1 ? 'sv_blog' : 'sv_blog_page', $params);
 
         return $this->render('services/blog/index.html.twig', [
             'site' => $site,
             'city' => $city,
-            'posts' => $this->posts->findPublishedBySitePage($site, $page, $perPage, $request->getLocale()),
+            'posts' => $this->posts->findPublishedBySitePage($site, $page, $perPage, $request->getLocale(), $filter),
+            // розділ статей для шаблону: key (null без app.post_sections), prefix, has_posts — пак малює свої заголовки й крихти
+            'section' => $this->sectionView($key, $prefix, $total > 0),
             'page' => $page,
             'pages' => $pages,
             'altUrls' => $altUrls,
@@ -97,8 +111,10 @@ final class BlogController extends AbstractController
     }
 
     #[Route(
-        path: ['uk' => '/%app.blog_prefix%/{slug}/', 'ru' => '/ru/%app.blog_prefix%/{slug}/'],
+        path: ['uk' => '/{blog_section}/{slug}/', 'ru' => '/ru/{blog_section}/{slug}/'],
         name: 'sv_blog_post',
+        requirements: ['blog_section' => '%app.post_prefix_requirement%'],
+        defaults: ['blog_section' => '%app.post_prefix_default%'],
         priority: 10,
         condition: "request.attributes.has('service_city')",
     )]
@@ -107,16 +123,34 @@ final class BlogController extends AbstractController
         $site = $this->serviceSite($request);
         $post = $this->posts->findOnePublishedBySlug($site, $slug, $request->getLocale())
             ?? throw $this->createNotFoundException('Пост не знайдено.');
+        // стаття живе лише під префіксом свого розділу; під чужим — 301 на свою адресу (та сама мова й хост міста)
+        $prefix = $this->sections->prefixOf($post);
+        if ($prefix !== $this->prefix($request)) {
+            return $this->redirectToRoute('sv_blog_post', ['slug' => $slug, 'blog_section' => $prefix, '_locale' => $request->getLocale()], 301);
+        }
 
         $city = $this->serviceCity($request);
-        $altUrls = $this->altUrls('sv_blog_post', static fn (string $l): ?array => $post->existsIn($l) ? ['slug' => $post->slug($l)] : null);
+        $altUrls = $this->altUrls('sv_blog_post', static fn (string $l): ?array => $post->existsIn($l) ? ['slug' => $post->slug($l), 'blog_section' => $prefix] : null);
+        $key = $this->sections->keyOf($post);
 
         return $this->render('services/blog/show.html.twig', [
             'site' => $site,
             'city' => $city,
             'post' => $post,
+            'section' => $this->sectionView($key, $prefix, true),
             'altUrls' => $altUrls,
             'canonicalUrls' => $this->apexUrls($altUrls, $city, $this->cities->findActiveApex($site)),
         ]);
+    }
+
+    private function prefix(Request $request): string
+    {
+        return (string) $request->attributes->get('blog_section', $this->sections->defaultPrefix());
+    }
+
+    /** @return array{key: ?string, prefix: string, has_posts: bool, default: bool} */
+    private function sectionView(?string $key, string $prefix, bool $hasPosts): array
+    {
+        return ['key' => $key, 'prefix' => $prefix, 'has_posts' => $hasPosts, 'default' => $key === $this->sections->defaultKey()];
     }
 }

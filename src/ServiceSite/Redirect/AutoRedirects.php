@@ -48,6 +48,7 @@ final class AutoRedirects
         private readonly CatalogUrls $catalogUrls,
         private readonly LoggerInterface $logger,
         private readonly ?SiteLocales $siteLocales = null,
+        private readonly ?\App\ServiceSite\PostSections $postSections = null,
     ) {
     }
 
@@ -74,6 +75,11 @@ final class AutoRedirects
             foreach (['en' => 'slugEn', 'es' => 'slugEs'] as $l => $prop) {
                 $oldOwn = \array_key_exists($prop, $set) ? $set[$prop][0] : $entity->{'get' . ucfirst($prop)}();
                 $old[$l] = $entity instanceof ServicePost ? (string) $oldOwn : (\is_string($oldOwn) && $oldOwn !== '' ? $oldOwn : $oldUk);
+            }
+            if ($entity instanceof ServicePost) {
+                // розділ (app.post_sections) до змін: стара адреса — під префіксом старого розділу; сама зміна розділу
+                // правила не потребує (стаття під чужим префіксом і так відповідає 301 на свій)
+                $old['_section'] = \array_key_exists('section', $set) ? $set['section'][0] : $entity->getSection();
             }
             $items = [];
             if ($entity instanceof ServiceCategory && $this->catalogUrls->isNested()) {
@@ -122,7 +128,7 @@ final class AutoRedirects
                 }
                 if ($old === null) {
                     $batches[$key][3][] = $new;
-                } elseif (($oldPath = $this->path($entity, $locale, $old[$locale])) !== null && $oldPath !== $new) {
+                } elseif (($oldPath = $this->path($entity, $locale, $old[$locale], \array_key_exists('_section', $old) ? $old['_section'] : false)) !== null && $oldPath !== $new) {
                     $batches[$key][2][] = [$oldPath, $new];
                 }
             }
@@ -175,8 +181,8 @@ final class AutoRedirects
         }
     }
 
-    /** Шлях сторінки сутності мовою $locale зі slug $slug (null — поточний). */
-    private function path(object $entity, string $locale, ?string $slug): ?string
+    /** Шлях сторінки сутності мовою $locale зі slug $slug (null — поточний); статті — з розділом $section (false — поточний, null — типовий) */
+    private function path(object $entity, string $locale, ?string $slug, string|false|null $section = false): ?string
     {
         $slug ??= $entity->slug($locale);
 
@@ -185,10 +191,18 @@ final class AutoRedirects
             $entity instanceof ServiceCategory => ($this->catalogUrls->isNested() || (\in_array($locale, SiteLocales::OWN_CONTENT, true) && $this->catalogUrls->isSlug()))
                 ? $this->generate('sv_category', ['category' => $slug, '_locale' => $locale]) : null,
             $entity instanceof ServiceDistrict => $this->generate('sv_district', ['slug' => $slug, '_locale' => $locale]),
-            $entity instanceof ServicePost => $this->generate('sv_blog_post', ['slug' => $slug, '_locale' => $locale]),
+            $entity instanceof ServicePost => $this->generate('sv_blog_post', ['slug' => $slug, '_locale' => $locale, 'blog_section' => $this->postPrefix($entity, $section)]),
             $entity instanceof ServicePage => $this->pagePath($entity, $locale, $slug),
             default => null,
         };
+    }
+
+    /** Префікс розділу статті (app.post_sections); $section — розділ до змін (null — типовий), false — поточний */
+    private function postPrefix(ServicePost $post, string|false|null $section): string
+    {
+        $sections = $this->postSections ?? new \App\ServiceSite\PostSections([], null, $this->catalogUrls->blogPrefix());
+
+        return $section === false ? $sections->prefixOf($post) : $sections->prefixFor($section);
     }
 
     /** Шлях сторінки app.pages: /<слаг>/ або /<батько>/<слаг>/; без app.pages маршруту нема — правил теж. */

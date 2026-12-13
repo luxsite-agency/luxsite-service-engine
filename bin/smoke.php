@@ -41,7 +41,12 @@ $kernel->boot();
 // шаблони адрес під схему URL паку (CatalogUrls): якою виглядає послуга, категорія, пост
 $scheme = (string) $kernel->getContainer()->getParameter('app.catalog.url_scheme');
 $pages = (bool) $kernel->getContainer()->getParameter('app.pages');
-$blog = preg_quote((string) $kernel->getContainer()->getParameter('app.blog_prefix'), '~');
+// розділи статей (app.post_sections): будь-який префікс розділу; без них — app.blog_prefix
+$blog = '(?:'.implode('|', array_map(static fn (string $p) => preg_quote($p, '~'), (new \App\ServiceSite\PostSections(
+    (array) $kernel->getContainer()->getParameter('app.post_sections'),
+    $kernel->getContainer()->getParameter('app.post_section_default'),
+    (string) $kernel->getContainer()->getParameter('app.blog_prefix'),
+))->prefixes())).')';
 /** @var array<string, mixed> $fixedPages */
 $fixedPages = (array) $kernel->getContainer()->getParameter('app.fixed_pages');
 $reserved = implode('|', array_map(static fn (string $x) => preg_quote($x, '~'), \App\ServiceSite\CatalogUrls::RESERVED_SEGMENTS));

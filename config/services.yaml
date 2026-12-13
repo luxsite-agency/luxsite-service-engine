@@ -68,6 +68,13 @@ parameters:
     app.currency: UAH
     # Префікс розділу статей: /blog/ (типово) або інший сегмент (/news/ — сайт з Joomla). Лише [a-z0-9-].
     app.blog_prefix: blog
+    # Розділи статей: кілька списків зі своїми адресами (новини й блог…). Порожньо (типово) — один розділ з app.blog_prefix, як було.
+    #   app.post_sections: { news: { prefix: news }, blog: { prefix: blog } }   # ключ [a-z][a-z0-9-]* до 32 => префікс адреси
+    #   app.post_section_default: news                                         # розділ статті без розділу; типово — перший ключ
+    # Задано — app.blog_prefix не діє; стаття живе лише під префіксом свого розділу (ServicePost.section), під чужим — 301.
+    # Опис — docs/site-pack.md, «Статті: розділи» (App\ServiceSite\PostSections).
+    app.post_sections: {}
+    app.post_section_default: ~
     # Калькулятор (docs/site-pack.md «Калькулятор»): режим auto = «за площею», якщо в сайту є типи прибирання (service_calc_type),
     # інакше «за прайсом» — позиції прайсу міста з in_calculator=1 (стандарт рушія з 24.10.2026); area|pricelist — примусово; off — нема.
     app.calculator.mode: auto

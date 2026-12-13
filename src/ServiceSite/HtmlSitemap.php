@@ -39,6 +39,7 @@ final class HtmlSitemap
         private readonly TranslatorInterface $translator,
         #[Autowire(param: 'app.pages')] private readonly bool $pagesEnabled,
         private readonly ?FixedPages $fixedPages = null,
+        private readonly ?PostSections $sections = null,
     ) {
     }
 
@@ -94,7 +95,7 @@ final class HtmlSitemap
         $apex = $this->cities->findActiveApex($site);
         if ($apex === null || $apex->getId() === $city->getId()) {
             foreach ($this->posts->findPublishedBySite($site, 500, $locale) as $post) {
-                $posts[] = ['title' => (string) $post->loc('title', $locale), 'url' => $this->path('sv_blog_post', ['slug' => $post->slug($locale)], $locale)];
+                $posts[] = ['title' => (string) $post->loc('title', $locale), 'url' => $this->path('sv_blog_post', ['slug' => $post->slug($locale), 'blog_section' => ($this->sections ?? new PostSections([], null, $this->catalogUrls->blogPrefix()))->prefixOf($post)], $locale)];
             }
         }
 

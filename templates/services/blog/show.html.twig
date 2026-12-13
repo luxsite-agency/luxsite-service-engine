@@ -11,7 +11,7 @@
     {% import 'services/partials/_schema.html.twig' as schema %}
     {{ schema.crumbs([
         {'name': 'common.breadcrumb_home'|trans({}, 'servicesite'), 'url': url('sv_home', {_locale: locale})},
-        {'name': 'nav.blog'|trans({}, 'servicesite'), 'url': url('sv_blog', {_locale: locale})},
+        {'name': post_section_trans(section, 'nav', 'nav.blog'), 'url': url('sv_blog', {_locale: locale, blog_section: section.prefix})},
         {'name': post.loc('title', locale)},
     ]) }}
     {% set art = {
@@ -37,7 +37,7 @@
 {% block body %}
     <nav class="breadcrumbs">
         <a href="{{ path('sv_home') }}">{{ 'common.breadcrumb_home'|trans({}, 'servicesite') }}</a> →
-        <a href="{{ path('sv_blog') }}">{{ 'nav.blog'|trans({}, 'servicesite') }}</a> →
+        <a href="{{ path('sv_blog', {blog_section: section.prefix}) }}">{{ post_section_trans(section, 'nav', 'nav.blog') }}</a> →
         {{ post.loc('title', locale) }}
     </nav>
     <h1>{{ post.loc('title', locale) }}</h1>

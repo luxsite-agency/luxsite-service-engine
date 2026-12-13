@@ -30,7 +30,10 @@ final class LeadFormsMigrationTest extends KernelTestCase
         foreach (self::VERSIONS as $v) {
             self::assertFileExists($dir . substr($v, \strlen('DoctrineMigrations\\')) . '.php');
         }
-        self::assertSame(['Version20261211150000', 'Version20261211150100'], \array_slice($all, -2), 'версії форм заявки — останні, після наявних у main');
+        // поспіль і після останньої міграції main на час злиття (Version20261211100000, #116); пізніші гілки — після них
+        $at = (int) array_search('Version20261211150000', $all, true);
+        self::assertSame(['Version20261211150000', 'Version20261211150100'], \array_slice($all, $at, 2), 'версії форм заявки — поспіль');
+        self::assertSame('Version20261211100000', $all[$at - 1] ?? null, 'одразу після наявних у main');
         self::assertNotContains('Version20261020120000', $all, 'старі дати зі stage/lead-calc — до наявних у main міграцій');
         self::assertNotContains('Version20261108100000', $all);
 
