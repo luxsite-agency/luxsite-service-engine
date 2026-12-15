@@ -54,13 +54,17 @@ final class DistrictLiveTest extends SeoTestCase
 
         $this->district()->setNameEn('District');
         $caseId = $this->addCase('first')->getId();
-        self::assertSame(200, $this->http('GET', $this->url())->getStatusCode());
+        $live = $this->http('GET', $this->url());
+        self::assertSame(200, $live->getStatusCode());
+        // en is translated but not live yet: no hreflang / switcher link to a 301
+        self::assertStringNotContainsString('hreflang="en"', (string) $live->getContent());
         self::assertSame('/en/projects/', $this->http('GET', $this->url('en'))->headers->get('Location'));
         $xml = (string) $this->http('GET', 'https://' . $this->apex . '/sitemap.xml')->getContent();
         self::assertStringNotContainsString($this->url('en'), $xml);
 
         $this->db()->update('service_page', ['title_en' => 'Case'], ['id' => $caseId]);
         self::assertSame(200, $this->http('GET', $this->url('en'))->getStatusCode());
+        self::assertStringContainsString('hreflang="en"', (string) $this->http('GET', $this->url())->getContent());
 
         $this->db()->update('service_page', ['active' => 0], ['id' => $caseId]);
         self::assertSame(301, $this->http('GET', $this->url())->getStatusCode());
