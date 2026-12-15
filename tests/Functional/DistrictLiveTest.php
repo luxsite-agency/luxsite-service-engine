@@ -93,7 +93,8 @@ final class DistrictLiveTest extends SeoTestCase
     public function testListsAndSitemap(): void
     {
         $city = $this->city($this->apexCityId);
-        $this->district()->setGroupUk('Test group')->setIsPrimary(true);
+        // сусіди виводяться в тексті району, тож район з описом
+        $this->district()->setGroupUk('Test group')->setIsPrimary(true)->setDescUk('<p>District text.</p>');
         $live = (new ServiceDistrict())->setCity($city)->setSlugUk('live')->setNameUk('Live neighbour')->setGroupUk('Test group')->setActive(true);
         $dark = (new ServiceDistrict())->setCity($city)->setSlugUk('dark')->setNameUk('Unpublished neighbour')->setGroupUk('Test group')->setActive(true);
         $this->em()->persist($live);

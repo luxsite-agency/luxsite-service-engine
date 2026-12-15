@@ -206,7 +206,7 @@ final class RelationsTest extends HttpKernelTestCase
         self::assertSame(0, (int) $db->fetchOne("SELECT COUNT(*) FROM service_relation WHERE (from_type = 'post' AND from_id = ?)", [$p1Id]), 'зв\'язки видаленої статті');
 
         // p2 → a лишився; видаляємо ціль a: рядок зі зворотного боку зникає теж
-        self::assertSame(2, (int) $db->fetchOne("SELECT COUNT(*) FROM service_relation WHERE to_type = 'item' AND to_id = ?", [$aId]), 'передумова: на a вказують p2 і case1');
+        self::assertSame(3, (int) $db->fetchOne("SELECT COUNT(*) FROM service_relation WHERE to_type = 'item' AND to_id = ?", [$aId]), 'передумова: на a вказують p2, case1 і район st-kilda');
         $this->em()->remove($this->item('a'));
         $this->em()->flush();
         self::assertSame(0, (int) $db->fetchOne("SELECT COUNT(*) FROM service_relation WHERE to_type = 'item' AND to_id = ?", [$aId]), 'зв\'язки, що вели на видалену послугу');

@@ -34,7 +34,7 @@ final class RelationsKernel extends Kernel
                 'from' => 'page', 'from_parent' => 'cases', 'to' => 'district', 'ordered' => true,
                 'reverse' => ['key' => 'district_cases'],
             ],
-            'case_main_districts' => ['from' => 'page', 'to' => 'district', 'to_city' => ['main']],
+            'case_main_districts' => ['from' => 'page', 'from_parent' => 'cases', 'to' => 'district', 'to_city' => ['main']],
             'post_districts' => ['from' => 'post', 'to' => 'district'],
             'district_items' => ['from' => 'district', 'to' => 'item'],
             'case_items' => [

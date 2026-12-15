@@ -117,6 +117,8 @@ final class SiteSeedCommand
 
         $this->baseDir = (string) realpath(\dirname($file));
         $this->dryRun = $dryRun;
+        // команда — сервіс: зв'язки з попереднього невдалого прогону (виняток до applyRelations) не мають потрапити в цей
+        $this->relationRows = [];
         // файли обкладинок і галерей перевіряємо до першого запису: Vich копіює файл на persist(), і помилка в останній
         // сторінці лишила б у медіа файли перших
         foreach ($data['pages'] ?? [] as $p) {
