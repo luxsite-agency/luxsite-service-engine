@@ -245,6 +245,52 @@ final class BlogController extends AbstractController
         return $this->tagPage($request, $slug, $page);
     }
 
+    /**
+     * Пошук по блогу контентного сайту: /search/?q=<запит>[&page=N] (з префіксом мови, де він є). Шукає опубліковані статті
+     * бренду мовою сторінки за заголовком, вступом і текстом (усі слова запиту); сторінки — ?page=, розмір — app.blog_per_page.
+     * Видачу не індексуємо: noindex, follow, у sitemap немає; Disallow у robots.txt не ставимо, щоб noindex прочитався.
+     * Шаблон — services/content/list.html.twig (змінні query, posts, total).
+     */
+    #[Route(
+        path: ['uk' => '/search/', 'ru' => '/ru/search/'],
+        name: 'sv_blog_search',
+        priority: 11,
+        condition: "request.attributes.has('service_city')",
+    )]
+    public function search(Request $request): Response
+    {
+        $site = $this->serviceSite($request);
+        $locale = $request->getLocale();
+        $query = $request->query->get('q', '');
+        $query = \is_string($query) ? trim((string) preg_replace('/\s+/u', ' ', mb_substr($query, 0, ServicePostRepository::SEARCH_MAX_LENGTH))) : '';
+        $page = max(1, $request->query->getInt('page', 1));
+        $perPage = max(0, $this->brandSettings->blogPerPage($site, (int) $this->getParameter('app.blog_per_page')));
+        $total = $this->posts->countSearch($site, $locale, $query);
+        $pages = $perPage > 0 ? max(1, (int) ceil($total / $perPage)) : 1;
+        if ($page > $pages) {
+            throw $this->createNotFoundException('Такої сторінки пошуку немає.');
+        }
+        $city = $this->serviceCity($request);
+        $altUrls = $this->altUrls('sv_blog_search', $query !== '' ? ['q' => $query] : []);
+
+        return $this->render('services/content/list.html.twig', [
+            'site' => $site,
+            'city' => $city,
+            'posts' => $this->posts->findSearch($site, $locale, $query, $page, $perPage),
+            'category' => null,
+            'author' => null,
+            'tag' => null,
+            'query' => $query,
+            'total' => $total,
+            'noindex' => true,
+            'categories' => $this->categories->findActiveBySite($site, $locale),
+            'page' => $page,
+            'pages' => $pages,
+            'altUrls' => $altUrls,
+            'canonicalUrls' => $this->apexUrls($altUrls, $city, $this->cities->findActiveApex($site)),
+        ]);
+    }
+
     /** Автор статей контентного сайту: /author/<slug>/ */
     #[Route(
         path: ['uk' => '/author/{slug}/', 'ru' => '/ru/author/{slug}/'],

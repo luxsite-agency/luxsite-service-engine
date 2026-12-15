@@ -7,7 +7,13 @@
 
 {% set _brand = site.brandName(locale) ?? site.name %}
 {% set tag = tag|default(null) %}
-{% if category %}
+{% set query = query|default(null) %}
+{% if query is not null %}
+    {% set _h1 = 'blog.search_h1'|trans({}, 'servicesite') %}
+    {% set _title = (query != '' ? 'blog.search_title'|trans({'%q%': query}, 'servicesite') : _h1) ~ ' - ' ~ _brand %}
+    {% set _desc = '' %}
+    {% set _route, _params = 'sv_blog_search', (query != '' ? {q: query} : {}) %}
+{% elseif category %}
     {% set _h1 = category.loc('title', locale) %}
     {% set _title = category.loc('metaTitle', locale) ?? (_h1 ~ ' - ' ~ _brand) %}
     {% set _desc = category.loc('metaDesc', locale) ?? category.loc('desc', locale)|striptags|slice(0, 160) %}
@@ -36,15 +42,18 @@
 
 {% block meta %}
     {# тег без статей мовою сторінки (BlogController: noindex) — не в індекс; з першої статті індексується #}
-    {% if noindex|default(false) and not city.noindex %}<meta name="robots" content="noindex, follow">{% endif %}
+    {% if (noindex|default(false) or query is not null) and not city.noindex %}<meta name="robots" content="noindex, follow">{% endif %}
+    {# видача пошуку не має prev/next #}
+    {% if query is null %}
     {% if page > 1 %}<link rel="prev" href="{{ page == 2 ? url(_route, _params|merge({_locale: locale})) : url(_pageRoute, _params|merge({page: page - 1, _locale: locale})) }}">{% endif %}
     {% if page < pages %}<link rel="next" href="{{ url(_pageRoute, _params|merge({page: page + 1, _locale: locale})) }}">{% endif %}
+    {% endif %}
 {% endblock %}
 
 {% block schema %}
     {% import 'services/partials/_schema.html.twig' as schema %}
     {% set _crumbs = [{'name': 'common.breadcrumb_home'|trans({}, 'servicesite'), 'url': url('sv_home', {_locale: locale})}] %}
-    {% if category or tag or author %}{% set _crumbs = _crumbs|merge([{'name': 'nav.blog'|trans({}, 'servicesite'), 'url': url('sv_blog', {_locale: locale})}]) %}{% endif %}
+    {% if category or tag or author or query is not null %}{% set _crumbs = _crumbs|merge([{'name': 'nav.blog'|trans({}, 'servicesite'), 'url': url('sv_blog', {_locale: locale})}]) %}{% endif %}
     {{ schema.crumbs(_crumbs|merge([{'name': _h1}])) }}
     {% if author %}
         {% set _person = {'@context': 'https://schema.org', '@type': 'Person', 'name': author.name, 'url': url('sv_author', {slug: author.slug, _locale: locale})} %}
@@ -57,7 +66,7 @@
 {% block body %}
     <nav class="breadcrumbs">
         <a href="{{ path('sv_home') }}">{{ 'common.breadcrumb_home'|trans({}, 'servicesite') }}</a> →
-        {% if category or tag or author %}<a href="{{ path('sv_blog') }}">{{ 'nav.blog'|trans({}, 'servicesite') }}</a> →{% endif %}
+        {% if category or tag or author or query is not null %}<a href="{{ path('sv_blog') }}">{{ 'nav.blog'|trans({}, 'servicesite') }}</a> →{% endif %}
         {{ _h1 }}
     </nav>
     {% if author %}
@@ -71,6 +80,14 @@
     </div>
     {% else %}
     <h1>{{ _h1 }}</h1>
+    {% if query is not null %}
+    <form class="c-search" role="search" action="{{ path('sv_blog_search') }}" method="get">
+        <input type="search" name="q" value="{{ query }}" maxlength="100" required aria-label="{{ 'blog.search_h1'|trans({}, 'servicesite') }}">
+        <button type="submit">{{ 'blog.search_button'|trans({}, 'servicesite') }}</button>
+    </form>
+    {% if query != '' %}<p class="c-meta">{{ 'blog.search_found'|trans({'%count%': total, '%q%': query}, 'servicesite') }}</p>{% endif %}
+    {% if query != '' and posts is empty %}<p>{{ 'blog.search_empty'|trans({}, 'servicesite') }}</p>{% endif %}
+    {% endif %}
     {% if category and category.loc('desc', locale) %}<div>{{ category.loc('desc', locale)|raw }}</div>{% endif %}
     {% endif %}
 
@@ -87,8 +104,12 @@
 
     {% if pages > 1 %}
     <nav class="c-pages" aria-label="{{ 'blog.pagination'|trans({}, 'servicesite') }}">
+        {% if page > 1 and query is not null %}<a href="{{ path('sv_blog_search', _params|merge(page > 2 ? {page: page - 1} : {})) }}">{{ 'blog.prev'|trans({}, 'servicesite') }}</a>{% endif %}
+        {% if page < pages and query is not null %}<a href="{{ path('sv_blog_search', _params|merge({page: page + 1})) }}">{{ 'blog.next'|trans({}, 'servicesite') }}</a>{% endif %}
+        {% if query is null %}
         {% if page > 1 %}<a href="{{ page == 2 ? path(_route, _params) : path(_pageRoute, _params|merge({page: page - 1})) }}">{{ 'blog.prev'|trans({}, 'servicesite') }}</a>{% endif %}
         {% if page < pages %}<a href="{{ path(_pageRoute, _params|merge({page: page + 1})) }}">{{ 'blog.next'|trans({}, 'servicesite') }}</a>{% endif %}
+        {% endif %}
     </nav>
     {% endif %}
 {% endblock %}

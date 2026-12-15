@@ -4,6 +4,10 @@
 
 ## Невипущене
 
+- **Пошук по блогу й популярні теги для контентних брендів.** Маршрут `sv_blog_search` (`/search/?q=`, `/ru/search/`), Twig-функція
+  `sv_popular_tags(limit)`, слаг `search` зарезервований (`CatalogUrls::RESERVED_SEGMENTS`, `bin/site.d/_validate.py`). Міграцій нема. Дія: пак із
+  власним `/search/` чи сторінкою зі слагом `search` перейменувати; решта працює без змін. Опис — `docs/site-pack.md`.
+
 - **Статті для тем типу NewsLight: додаткові рубрики, перегляди, сусідні статті.** Міграція `Version20261209100000`
   (таблиця `service_post_extra_categories` і колонки `service_post.views_uk/ru/en`), нові Twig-функції `sv_popular_posts(limit)`, `sv_adjacent_posts`,
   `sv_view_beacon`, метод `post.categoriesIn(locale)`, маршрут `POST /_/pv/<id>?l=<мова>`, змінні `prev_post`/`next_post` у шаблонах

@@ -49,7 +49,7 @@ final class LiveThemePolicy
         'footer_pages', 'sv_categories', 'sv_category_posts', 'sv_date', 'sv_default_locale', 'sv_hreflangs', 'sv_layout', 'sv_locale', 'sv_locale_code', 'sv_locales', 'sv_thumbs',
         'sv_path_locale',
         // NewsLight (09.12.2026): популярні статті, сусідні статті, маяк переглядів
-        'sv_adjacent_posts', 'sv_popular_posts', 'sv_view_beacon',
+        'sv_adjacent_posts', 'sv_popular_posts', 'sv_popular_tags', 'sv_view_beacon',
     ];
 
     /** Тести. Поза списком: constant. */
