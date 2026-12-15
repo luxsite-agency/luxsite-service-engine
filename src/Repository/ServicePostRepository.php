@@ -129,6 +129,92 @@ class ServicePostRepository extends ServiceEntityRepository
         return (int) $this->filtered($site, $locale, $category, $author, $tag)->select('COUNT(p.id)')->getQuery()->getSingleScalarResult();
     }
 
+    /** Найдовший запит пошуку (символів) і найбільше слів у ньому: решта відкидається */
+    public const SEARCH_MAX_LENGTH = 100;
+    public const SEARCH_MAX_WORDS = 6;
+
+    /**
+     * Слова пошукового запиту: обрізати, стиснути пробіли, до SEARCH_MAX_WORDS слів. Запит коротший за 2 символи — [].
+     *
+     * @return list<string>
+     */
+    public static function searchWords(string $query): array
+    {
+        $query = trim((string) preg_replace('/\s+/u', ' ', mb_substr($query, 0, self::SEARCH_MAX_LENGTH)));
+        if (mb_strlen($query) < 2) {
+            return [];
+        }
+
+        return \array_slice(explode(' ', $query), 0, self::SEARCH_MAX_WORDS);
+    }
+
+    /**
+     * Опубліковані статті бренду мовою $locale, у заголовку, вступі чи тексті яких є ВСІ слова запиту (без урахування
+     * регістру), свіжі першими; $perPage <= 0 = усі. Порожній запит — [].
+     *
+     * @return ServicePost[]
+     */
+    public function findSearch(ServiceSite $site, string $locale, string $query, int $page, int $perPage): array
+    {
+        $qb = $this->searchQuery($site, $locale, $query);
+        if ($qb === null) {
+            return [];
+        }
+        $qb->orderBy('p.publishedAt', 'DESC')->addOrderBy('p.id', 'DESC');
+        if ($perPage > 0) {
+            $qb->setFirstResult(max(0, $page - 1) * $perPage)->setMaxResults($perPage);
+        }
+
+        return $qb->getQuery()->getResult();
+    }
+
+    public function countSearch(ServiceSite $site, string $locale, string $query): int
+    {
+        $qb = $this->searchQuery($site, $locale, $query);
+
+        return $qb === null ? 0 : (int) $qb->select('COUNT(p.id)')->getQuery()->getSingleScalarResult();
+    }
+
+    private function searchQuery(ServiceSite $site, string $locale, string $query): ?\Doctrine\ORM\QueryBuilder
+    {
+        $words = self::searchWords($query);
+        if ($words === []) {
+            return null;
+        }
+        // ru без власного тексту падає на uk (як ServicePost::loc)
+        $field = static fn (string $name): string => match ($locale) {
+            'en' => 'p.' . $name . 'En',
+            'ru' => sprintf("COALESCE(NULLIF(p.%1\$sRu, ''), p.%1\$sUk)", $name),
+            default => 'p.' . $name . 'Uk',
+        };
+        $qb = $this->published($site, $locale);
+        foreach ($words as $i => $word) {
+            $qb->andWhere(sprintf('(%s LIKE :w%d OR %s LIKE :w%d OR %s LIKE :w%d)', $field('title'), $i, $field('lead'), $i, $field('desc'), $i))
+                ->setParameter('w' . $i, '%' . addcslashes(mb_strtolower($word), '%_\\') . '%');
+        }
+
+        return $qb;
+    }
+
+    /**
+     * Теги бренду, на які є опубліковані статті мовою $locale, найбільші першими (при рівній кількості — за id): [{tag, count}].
+     * Лише активні теги, що існують цією мовою.
+     *
+     * @return list<array{tag: ServicePostTag, count: int}>
+     */
+    public function findPopularTags(ServiceSite $site, string $locale, int $limit): array
+    {
+        $counts = $this->countPublishedByTag($site, $locale);
+        if ($counts === [] || $limit < 1) {
+            return [];
+        }
+        $tags = $this->getEntityManager()->getRepository(ServicePostTag::class)->findBy(['site' => $site, 'active' => true, 'id' => array_keys($counts)]);
+        $tags = array_values(array_filter($tags, static fn (ServicePostTag $t): bool => $t->existsIn($locale)));
+        usort($tags, static fn (ServicePostTag $a, ServicePostTag $b): int => [$counts[$b->getId()], $a->getId()] <=> [$counts[$a->getId()], $b->getId()]);
+
+        return array_map(static fn (ServicePostTag $t): array => ['tag' => $t, 'count' => $counts[$t->getId()]], \array_slice($tags, 0, $limit));
+    }
+
     /**
      * Скільки опублікованих статей мовою $locale в кожного тегу сайту (лише теги, де є статті): поріг індексації сторінки
      * тегу (ServicePostTag::INDEX_MIN_POSTS) у sitemap.

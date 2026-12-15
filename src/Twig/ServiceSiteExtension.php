@@ -74,6 +74,8 @@ final class ServiceSiteExtension extends AbstractExtension
     private array $categoryCountCache = [];
     /** @var array<string, list<\App\Entity\ServicePost>> популярні статті на запит: «<сайт>:<мова>:<ліміт>» */
     private array $popularCache = [];
+    /** @var array<string, list<array{tag: \App\Entity\ServicePostTag, count: int}>> популярні теги на запит */
+    private array $popularTagCache = [];
 
     public function getFunctions(): array
     {
@@ -116,6 +118,9 @@ final class ServiceSiteExtension extends AbstractExtension
             // sv_view_beacon(post) — маяк лічильника переглядів (вставити в шаблон статті один раз)
             new TwigFunction('sv_popular_posts', $this->popularPosts(...)),
             new TwigFunction('sv_adjacent_posts', $this->adjacentPosts(...)),
+            // sv_popular_tags(limit) — теги бренду з опублікованими статтями мовою сторінки, найбільші першими: [{tag, count}];
+            // адреса тегу — path('sv_blog_tag', {slug: item.tag.slug(sv_locale())})
+            new TwigFunction('sv_popular_tags', $this->popularTags(...)),
             new TwigFunction('sv_view_beacon', $this->viewBeacon(...), ['is_safe' => ['html']]),
             // мініатюри статей у списках (ServiceSite.listThumbs, адмінка → бренд, 25.10.2026): sv_thumbs('home') — головна,
             // sv_thumbs('lists') — стрічка, рубрика, тег, автор; без бренду — false
@@ -376,6 +381,23 @@ final class ServiceSiteExtension extends AbstractExtension
         $key = $site->getId() . ':' . $locale . ':' . $limit;
 
         return $this->popularCache[$key] ??= array_values($this->posts->findPopular($site, $locale, $limit));
+    }
+
+    /**
+     * Популярні теги поточного бренду: найбільше опублікованих статей мовою сторінки; без бренду чи тегів — [].
+     *
+     * @return list<array{tag: \App\Entity\ServicePostTag, count: int}>
+     */
+    public function popularTags(int $limit = 10): array
+    {
+        $site = $this->locales()->currentSite();
+        if ($site === null || $site->getId() === null || $limit < 1) {
+            return [];
+        }
+        $locale = $this->locales()->current();
+        $key = $site->getId() . ':' . $locale . ':' . $limit;
+
+        return $this->popularTagCache[$key] ??= $this->posts->findPopularTags($site, $locale, $limit);
     }
 
     /** @return array{prev: ?\App\Entity\ServicePost, next: ?\App\Entity\ServicePost} */
