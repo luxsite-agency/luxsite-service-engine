@@ -7,6 +7,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Entity\ServiceCity;
+use App\Entity\ServiceDistrict;
 use App\Entity\ServiceItem;
 use App\Entity\ServicePage;
 use App\Entity\ServicePost;
@@ -49,6 +51,9 @@ final class RelationsTest extends HttpKernelTestCase
               - {slug: a, category: svc, title_uk: Послуга A}
               - {slug: b, category: svc, title_uk: Послуга B}
               - {slug: c, category: other, title_uk: Послуга C}
+            districts:
+              - {city: main, slug: st-kilda, name_uk: St Kilda, name_en: St Kilda, title_es: Título, relations: {district_items: [a]}}
+              - {city: main, slug: southbank, name_uk: Southbank, name_es: Southbank, title_en: Title}
             posts:
               - {slug: p1, title_uk: Пост 1, relations: {post_items: [b, a], author: [ann]}}
               - {slug: p2, title_uk: Пост 2, relations: {post_items: [a]}}
@@ -57,7 +62,7 @@ final class RelationsTest extends HttpKernelTestCase
               - {slug: ann, parent: team, title_uk: Анна}
               - {slug: bob, parent: team, title_uk: Богдан}
               - {slug: cases, title_uk: Кейси}
-              - {slug: case1, parent: cases, title_uk: Кейс 1, relations: {case_items: [a]}}
+              - {slug: case1, parent: cases, title_uk: Кейс 1, relations: {case_items: [a], case_districts: [st-kilda]}}
               - {slug: loose, title_uk: Окрема}
             YAML, $out), $out);
     }
@@ -75,6 +80,7 @@ final class RelationsTest extends HttpKernelTestCase
             foreach (['item' => 'service_item', 'post' => 'service_post', 'page' => 'service_page'] as $type => $table) {
                 $db->executeStatement("DELETE FROM service_relation WHERE from_type = ? AND from_id IN (SELECT id FROM $table WHERE site_id = ?)", [$type, $siteId]);
             }
+            $db->executeStatement("DELETE FROM service_relation WHERE from_type = 'district' AND from_id IN (SELECT d.id FROM service_district d JOIN service_city c ON c.id = d.city_id WHERE c.site_id = ?)", [$siteId]);
             $db->executeStatement('DELETE FROM service_site WHERE id = ?', [$siteId]);
         }
         (new \Symfony\Component\Filesystem\Filesystem())->remove($this->pack);
@@ -246,6 +252,85 @@ final class RelationsTest extends HttpKernelTestCase
         self::assertFalse($form->isValid());
     }
 
+    public function testTwigReadsDistrictsInSelectedOrderAndFiltersThem(): void
+    {
+        $m = $this->manager();
+        $page = $this->page('case1');
+        $stKilda = $this->district('st-kilda');
+        $southbank = $this->district('southbank');
+        $m->set($page, 'case_districts', [$southbank->getId(), $stKilda->getId()]);
+
+        $twig = static::getContainer()->get(Environment::class);
+        $tpl = $twig->createTemplate("{% for d in related(page, 'case_districts') %}{{ d.nameUk }};{% endfor %}|{{ related(district, 'district_cases')[0].titleUk }}");
+        $context = ['page' => $page, 'district' => $stKilda];
+        self::assertSame('Southbank;St Kilda;|Кейс 1', $tpl->render($context));
+        $localized = $twig->createTemplate("{% for d in related(page, 'case_districts', locale) %}{{ d.slugUk }};{% endfor %}");
+        self::assertSame('st-kilda;', $localized->render(['page' => $page, 'locale' => 'en']));
+        self::assertSame('southbank;', $localized->render(['page' => $page, 'locale' => 'es']));
+
+        $southbank->setActive(false);
+        $this->em()->flush();
+        self::assertSame('St Kilda;|Кейс 1', $tpl->render($context));
+    }
+
+    public function testSeedDistrictRelationsAndCityFilter(): void
+    {
+        $m = $this->manager();
+        $mainId = $this->district('st-kilda')->getId();
+        $pages = "pages:\n  - {slug: case1, parent: cases, title_uk: Кейс 1, relations: {case_districts: [st-kilda]}}";
+        self::assertSame([$mainId], $m->ids($this->page('case1'), 'case_districts'));
+        self::assertSame([$this->item('a')->getId()], $m->ids($this->district('st-kilda'), 'district_items'));
+        self::assertSame(0, $this->seed($pages, $out), $out);
+        self::assertSame([$mainId], $m->ids($this->page('case1'), 'case_districts'));
+
+        self::assertNotSame(0, $this->seed(str_replace('st-kilda', 'missing', $pages), $out));
+        self::assertStringContainsString('pages case1', $out);
+        self::assertStringContainsString('missing', $out);
+        $branch = "districts:\n  - {city: branch, slug: st-kilda, name_uk: St Kilda}\n";
+        self::assertSame(0, $this->seed($branch, $out), $out);
+        self::assertNotSame(0, $this->seed($pages, $out));
+        self::assertStringContainsString('неоднозначний', $out);
+        self::assertStringContainsString('branch', $out);
+        self::assertStringContainsString('main', $out);
+
+        self::assertSame(0, $this->seed(str_replace('case_districts', 'case_main_districts', $pages), $out), $out);
+        $page = $this->page('case1');
+        self::assertSame([$mainId], $m->ids($page, 'case_main_districts'));
+        $branchId = $this->district('st-kilda', 'branch')->getId();
+        $this->expectFailure(fn () => $m->set($page, 'case_main_districts', [$branchId]), 'to_city');
+        $choices = $m->choices($m->relations()->get('case_districts'), $page);
+        self::assertSame($mainId, $choices['St Kilda (Головне)']);
+        self::assertSame($branchId, $choices['St Kilda (Філія)']);
+        self::assertNotContains($branchId, $m->choices($m->relations()->get('case_main_districts'), $page));
+    }
+
+    public function testDistrictRelationsStayInsideOneSite(): void
+    {
+        self::assertSame(0, $this->seed("districts:\n  - {city: main, slug: foreign, name_uk: Чужий район}", $out, '-o'), $out);
+        $foreign = $this->district('foreign', 'main', '-o')->getId();
+        $page = $this->page('case1');
+        $m = $this->manager();
+
+        $this->expectFailure(fn () => $m->set($page, 'case_districts', [$foreign]), 'з іншого сайту');
+        $this->expectFailure(fn () => $m->stageSlugs($page, 'case_districts', ['foreign']), 'не знайдено');
+        self::assertNotContains($foreign, $m->choices($m->relations()->get('case_districts'), $page));
+
+        self::assertNotSame(0, $this->seed("pages:\n  - {slug: case1, parent: cases, title_uk: Кейс 1, relations: {case_districts: [foreign]}}", $out));
+        self::assertStringContainsString('не знайдено', $out);
+
+        $form = static::getContainer()->get(FormFactoryInterface::class)->create(RelationsType::class, null, ['record' => $this->page('case1'), 'csrf_protection' => false]);
+        $form->submit(['case_districts' => [(string) $foreign]]);
+        self::assertFalse($form->isValid());
+    }
+
+    private function district(string $slug, string $city = 'main', string $suffix = ''): ServiceDistrict
+    {
+        $site = $this->em()->getRepository(ServiceSite::class)->findOneBy(['slug' => "rel-{$this->s}$suffix"]);
+        $city = $this->em()->getRepository(ServiceCity::class)->findOneBy(['site' => $site, 'slug' => $city]);
+
+        return $this->em()->getRepository(ServiceDistrict::class)->findOneBy(['city' => $city, 'slugUk' => $slug]) ?? throw new \LogicException($slug);
+    }
+
     private function manager(): RelationManager
     {
         return static::getContainer()->get(RelationManager::class);
@@ -296,7 +381,7 @@ final class RelationsTest extends HttpKernelTestCase
         $host = "rel-{$this->s}$suffix.example";
         $file = $this->pack . '/content/seed.yaml';
         file_put_contents($file, "site: {slug: rel-{$this->s}$suffix, name: 'Rel', apex: $host}\n"
-            . "cities:\n  - {slug: main, host: $host, apex: true, name_nom_uk: 'Головне'}\n" . $body . "\n");
+            . "cities:\n  - {slug: main, host: $host, apex: true, name_nom_uk: 'Головне'}\n  - {slug: branch, host: branch.$host, name_nom_uk: 'Філія'}\n" . $body . "\n");
         $app = new Application(static::$kernel);
         $app->setAutoExit(false);
         $app->setCatchExceptions(true);

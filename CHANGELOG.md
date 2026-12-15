@@ -4,6 +4,8 @@
 
 ## Невипущене
 
+- **Райони в `app.relations`.** Тип `district` доступний з обох боків зв'язку. `to_city` обмежує райони за слагами міст.
+
 - **Приймач content-studio: картинки в тексті статті — свої файли, без хотлінків на панель.** `PUT /api/studio/articles/…`
   качає кожну картинку з хоста студії (`<img>`/`<source>`: `src`, `srcset`, `data-src`, `data-srcset`) у
   `media/service_post/studio-<хеш>.<jpg|png|webp|gif|avif за вмістом>` і переписує адресу на `/media/service_post/…`;

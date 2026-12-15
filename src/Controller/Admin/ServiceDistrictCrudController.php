@@ -30,6 +30,7 @@ class ServiceDistrictCrudController extends AbstractCrudController
 {
     use CancelActionTrait;
     use FieldHintTrait;
+    use RelationsTabTrait;
 
     /** У списку виноситься наперед: назва району, а не місто */
     private const INDEX_PRIMARY = 'nameUk';
@@ -195,5 +196,7 @@ class ServiceDistrictCrudController extends AbstractCrudController
 
         yield TextField::new('nameRu', 'ru')->onlyOnIndex()
             ->formatValue(static fn ($v) => $v !== null && $v !== '' ? '✓' : '—');
+
+        yield from $this->relationsTab('district');
     }
 }

@@ -60,6 +60,13 @@ final class RelationsConfigTest extends TestCase
         new Relations(['d' => ['from' => 'post', 'to' => 'page', 'to_parent' => [['x']]]]);
     }
 
+    public function testDistrictCityFilter(): void
+    {
+        $r = new Relations(['case_districts' => ['from' => 'page', 'to' => 'district', 'to_city' => ['kyiv']]]);
+
+        self::assertSame(['kyiv'], $r->get('case_districts')['to_city']);
+    }
+
     public function testTypeOf(): void
     {
         self::assertSame('post', Relations::typeOf(new ServicePost()));
@@ -85,6 +92,8 @@ final class RelationsConfigTest extends TestCase
         yield 'to_parent не для сторінок' => [['k' => ['from' => 'post', 'to' => 'item', 'to_parent' => 'team']], 'to_parent'];
         yield 'from_parent не для сторінок' => [['k' => ['from' => 'post', 'to' => 'item', 'from_parent' => 'cases']], 'from_parent'];
         yield 'to_category не для послуг' => [['k' => ['from' => 'post', 'to' => 'page', 'to_category' => ['a']]], 'to_category'];
+        yield 'хибний to_city' => [['k' => ['from' => 'page', 'to' => 'district', 'to_city' => 'Kyiv!']], 'k.to_city'];
+        yield 'to_city не для районів' => [['k' => ['from' => 'page', 'to' => 'item', 'to_city' => ['kyiv']]], 'k.to_city'];
         yield 'primary без multiple' => [['k' => ['from' => 'post', 'to' => 'category', 'primary' => true, 'multiple' => false]], 'primary'];
         yield 'хибний reverse.key' => [['k' => ['from' => 'post', 'to' => 'item', 'reverse' => ['key' => 'Bad']]], 'reverse.key'];
         yield 'reverse.key збігається з ключем' => [[

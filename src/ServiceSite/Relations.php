@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace App\ServiceSite;
 
 use App\Entity\ServiceCategory;
+use App\Entity\ServiceDistrict;
 use App\Entity\ServiceItem;
 use App\Entity\ServicePage;
 use App\Entity\ServicePost;
@@ -21,10 +22,11 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *
  *   app.relations:
  *       authors:                          # ключ зв'язку [a-z0-9_], до 40 символів
- *           from: post                    # звідки: item | post | category | page | work | member | review
+ *           from: post                    # звідки: item | post | category | page | work | member | review | district
  *           to: page                      # куди
  *           to_parent: member             # to: page — лише сторінки з цим батьком (slug_uk; можна списком [a, b])
  *           to_category: [vehicles]       # to: item — лише послуги цих розділів (slug_uk)
+ *           to_city: [kyiv]               # to: district — лише райони цих міст (slug)
  *           from_parent: case             # from: page — зв'язок є лише в сторінок з цим батьком (slug_uk; можна списком)
  *           multiple: true                # false = одне значення
  *           ordered: true                 # порядок вибору зберігається (інакше — за ід)
@@ -46,11 +48,12 @@ final class Relations
         'work' => ServiceWork::class,
         'member' => ServiceTeamMember::class,
         'review' => ServiceReview::class,
+        'district' => ServiceDistrict::class,
     ];
 
     public const KEY_PATTERN = '/^[a-z0-9_]{1,40}$/';
 
-    /** @var array<string, array{key: string, from: string, from_parent: list<string>, to: string, to_parent: list<string>, to_category: list<string>, multiple: bool, ordered: bool, primary: bool, label: array<string, string>, reverse: ?array{key: string, label: array<string, string>}}> */
+    /** @var array<string, array{key: string, from: string, from_parent: list<string>, to: string, to_parent: list<string>, to_category: list<string>, to_city: list<string>, multiple: bool, ordered: bool, primary: bool, label: array<string, string>, reverse: ?array{key: string, label: array<string, string>}}> */
     private readonly array $defs;
 
     /** @var array<string, string> зворотний ключ → прямий ключ */
@@ -89,6 +92,18 @@ final class Relations
             if ($toCategory !== [] && $to !== 'item') {
                 throw new \InvalidArgumentException(sprintf('%s.to_category: лише для to: item.', $where));
             }
+            $toCity = $def['to_city'] ?? [];
+            if (!\is_array($toCity) || !array_is_list($toCity)) {
+                throw new \InvalidArgumentException(sprintf('%s.to_city: очікується список слагів міст, наприклад [kyiv].', $where));
+            }
+            foreach ($toCity as $slug) {
+                if (!\is_string($slug) || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $slug)) {
+                    throw new \InvalidArgumentException(sprintf('%s.to_city: слаги міст мають складатися з малих латинських літер, цифр і дефісів.', $where));
+                }
+            }
+            if ($toCity !== [] && $to !== 'district') {
+                throw new \InvalidArgumentException(sprintf('%s.to_city: лише для to: district.', $where));
+            }
             $multiple = (bool) ($def['multiple'] ?? true);
             $primary = (bool) ($def['primary'] ?? false);
             if ($primary && !$multiple) {
@@ -114,6 +129,7 @@ final class Relations
                 'to' => $to,
                 'to_parent' => $toParent,
                 'to_category' => $toCategory,
+                'to_city' => $toCity,
                 'multiple' => $multiple,
                 'ordered' => $primary || (bool) ($def['ordered'] ?? false),
                 'primary' => $primary,
@@ -202,6 +218,12 @@ final class Relations
     /** Підпис запису для вибору в адмінці: назва (title/name/автор відгуку) або #id. */
     public static function recordLabel(object $entity): string
     {
+        if ($entity instanceof ServiceDistrict) {
+            $city = $entity->getCity();
+            $name = $entity->getNameUk() ?: ($entity->getNameEn() ?: ($entity->getNameEs() ?: $entity->getSlugUk()));
+
+            return $city === null ? $name : sprintf('%s (%s)', $name, $city->getNameNomUk() ?: $city->getSlug());
+        }
         foreach (['getTitleUk', 'getNameUk', 'getAuthorUk'] as $getter) {
             if (method_exists($entity, $getter)) {
                 $value = trim((string) $entity->{$getter}());
