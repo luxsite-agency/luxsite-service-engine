@@ -24,6 +24,7 @@
     <ul>{% for p in htmlSitemap.posts %}<li><a href="{{ p.url }}">{{ p.title }}</a></li>{% endfor %}</ul>
     {% endif %}
     <h2>{{ 'sitemap.sections'|trans({}, 'servicesite') }}</h2>
-    <ul>{% for f in htmlSitemap.fixed %}<li><a href="{{ f.url }}">{{ f.title }}</a></li>{% endfor %}</ul>
+    <ul>{% for f in htmlSitemap.fixed %}<li><a href="{{ f.url }}">{{ f.title }}</a>{% if f.children|default([]) is not empty %}
+        <ul>{% for d in f.children %}<li><a href="{{ d.url }}">{{ d.title }}</a></li>{% endfor %}</ul>{% endif %}</li>{% endfor %}</ul>
 </section>
 {% endif %}

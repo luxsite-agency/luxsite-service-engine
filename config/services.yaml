@@ -116,6 +116,7 @@ parameters:
     # label: {uk, ru}, reverse: { key, label } } }. Адмінка — вкладка «Зв'язки», шаблони — related(entity, ключ), seed/API —
     # relations: {ключ: [slug_uk…]}. Деталі — App\ServiceSite\Relations, docs/site-pack.md «Зв'язки між записами».
     app.relations: {}
+    app.district_live: ~
     # місто автора у відгуку обовʼязкове в адмінці (пак вмикає; за умовчанням вимкнено,
     # щоб не ламати редагування старих відгуків на чинних сайтах)
     app.reviews.require_location: false

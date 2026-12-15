@@ -70,6 +70,7 @@
     {% if district.loc('desc', locale) %}
     <section class="block">
         {{ district.loc('desc', locale)|raw }}
+        {% set siblings = siblings|filter(d => district_live(d)) %}
         {% if siblings is not empty %}
         {# перелік сусідніх локацій прямо в тексті - на кожній сторінці свій:
            у районі це його місцевості, у місцевості - решта того самого району -#}
@@ -131,7 +132,7 @@
     } %}
     {% endif %}
 
-    {% if parent %}
+    {% if parent and district_live(parent) %}
     <p class="meta">{{ 'district.parent_link'|trans({}, 'servicesite') }}:
         <a href="{{ path('sv_district', {slug: parent.slug(locale)}) }}">{{ parent.loc('name', locale) }}</a></p>
     {% endif %}

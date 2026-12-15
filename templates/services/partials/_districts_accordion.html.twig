@@ -9,11 +9,11 @@
     {% set label = (group.districts|first).loc('group', locale) %}
     {% set primaryOf = linkPrimary|default(false) ? group.primary|default(null) : null %}
     <details class="dgroup"{% if allOpen|default(false) %} open{% endif %}>
-        <summary class="acc-chevron">{% if primaryOf %}<a href="{{ path('sv_district', {slug: primaryOf.slug(locale)}) }}">{{ label ?? primaryOf.loc('name', locale) }}</a>{% else %}{{ label ?? 'districts.other'|trans({}, 'servicesite') }}{% endif %}</summary>
+        <summary class="acc-chevron">{% if primaryOf %}{% if district_live(primaryOf) %}<a href="{{ path('sv_district', {slug: primaryOf.slug(locale)}) }}">{{ label ?? primaryOf.loc('name', locale) }}</a>{% else %}{{ label ?? primaryOf.loc('name', locale) }} <small>{{ 'district.unpublished'|trans({}, 'servicesite') }}</small>{% endif %}{% else %}{{ label ?? 'districts.other'|trans({}, 'servicesite') }}{% endif %}</summary>
         <div class="chips">
             {% for district in group.districts %}
             {% if not primaryOf or district.id != primaryOf.id %}
-            <a href="{{ path('sv_district', {slug: district.slug(locale)}) }}">{{ district.loc('name', locale) }}</a>
+            {% if district_live(district) %}<a href="{{ path('sv_district', {slug: district.slug(locale)}) }}">{{ district.loc('name', locale) }}</a>{% else %}<span>{{ district.loc('name', locale) }} <small>{{ 'district.unpublished'|trans({}, 'servicesite') }}</small></span>{% endif %}
             {% endif %}
             {% endfor %}
         </div>

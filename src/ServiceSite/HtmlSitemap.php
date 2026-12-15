@@ -40,6 +40,8 @@ final class HtmlSitemap
         #[Autowire(param: 'app.pages')] private readonly bool $pagesEnabled,
         private readonly ?FixedPages $fixedPages = null,
         private readonly ?PostSections $sections = null,
+        private readonly ?DistrictLive $districtLive = null,
+        private readonly ?SiteLocales $locales = null,
     ) {
     }
 
@@ -48,7 +50,7 @@ final class HtmlSitemap
      *     catalog: list<array{title: string, url: ?string, items: list<array{title: string, url: string}>}>,
      *     pages: list<array{title: string, url: string, children: list<array{title: string, url: string}>}>,
      *     posts: list<array{title: string, url: string}>,
-     *     fixed: list<array{title: string, url: string}>
+     *     fixed: list<array{title: string, url: string, children?: list<array{title: string, url: string}>}>
      * }
      */
     public function build(ServiceSite $site, ServiceCity $city, string $locale): array
@@ -101,8 +103,19 @@ final class HtmlSitemap
 
         // вимкнений (app.fixed_pages.services|districts: false) чи перенаправлений розділ у карту не йде — як faq, reviews
         $fixed = ($this->fixedPages?->enabled('services') ?? true) ? [['title' => $this->t('nav.services', $locale), 'url' => $this->path('sv_services', [], $locale)]] : [];
-        if (($this->fixedPages?->enabled('districts') ?? true) && $this->districts->findActiveByCity($city) !== []) {
-            $fixed[] = ['title' => $this->t('nav.districts', $locale), 'url' => $this->path('sv_districts', [], $locale)];
+        if (($this->fixedPages?->enabled('districts') ?? true) && ($districts = $this->districts->findActiveByCity($city)) !== []) {
+            $section = ['title' => $this->t('nav.districts', $locale), 'url' => $this->path('sv_districts', [], $locale)];
+            if ($this->districtLive?->enabled()) {
+                foreach ($districts as $district) {
+                    if (($this->locales?->has($district, $locale) ?? true) && $this->districtLive->isLive($district, $locale)) {
+                        $section['children'][] = [
+                            'title' => (string) $district->loc('name', $locale),
+                            'url' => $this->path('sv_district', ['slug' => $district->slug($locale)], $locale),
+                        ];
+                    }
+                }
+            }
+            $fixed[] = $section;
         }
         if ($this->calculator->isAvailable($site, $city)) {
             $fixed[] = ['title' => $this->t('nav.calculator', $locale), 'url' => $this->path('sv_calculator', [], $locale)];

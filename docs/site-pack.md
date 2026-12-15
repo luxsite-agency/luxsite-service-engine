@@ -761,6 +761,35 @@ app.relations:
   паку бере `related_primary(post, 'post_categories')` сам.
 - `service_page_item` (послуги хаба сторінки) — окремий вбудований зв'язок, у `app.relations` не входить.
 
+#### Коли район має власну сторінку: `app.district_live`
+
+Типово `app.district_live: ~`: усі активні райони доступні, навіть без зв'язків. Щоб публікувати сторінку району
+після появи першого кейса, додайте до `config/parameters.yaml` паку:
+
+```yaml
+app.relations:
+    case_districts:
+        from: page
+        from_parent: projects
+        to: district
+        reverse: { key: district_cases }
+
+app.district_live:
+    relation: district_cases
+    min: 1
+    redirect: /projects/
+```
+
+Призначте кейсу район у вкладці «Зв'язки» або через `relations: {case_districts: [slug-району]}` у seed. Поле `relation`
+приймає прямий ключ від району або `reverse.key`, що читається від району. `min` — ціле число від 1. Поріг рахує
+активні пов'язані записи, доступні мовою сторінки, за тими самими правилами перекладу, що й `related()`.
+
+На `/districts/` неопубліковані райони залишаються в групах як назви з позначкою. Twig-функція `district_live(district)`
+перевіряє доступність мовою запиту. Прямий запит до неопублікованого району повертає 301 на шлях `redirect`
+мовою запиту (наприклад, `/ru/projects/`) або 404, якщо `redirect: null`. Посилання на такі райони відсутні
+в сусідах, блоках послуг, XML-карті та HTML-карті. При ввімкненому порозі HTML-карта виводить доступні
+сторінки районів під посиланням на розділ районів.
+
 ### Порядок підключення паку (що робить `bin/site deploy`; руками — лише для локального стека)
 
 1. `cp site-<key>/config/parameters.yaml <рушій>/config/site/parameters.local.yaml`

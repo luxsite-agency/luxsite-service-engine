@@ -211,7 +211,8 @@
             {% for d in homeDistricts %}
             {# у назві злиті масив і район («Голосіїв і Голосіївський район») - на
                головній лишаємо коротку частину, інакше на телефоні кожен чип займає рядок -#}
-            <a href="{{ path('sv_district', {slug: d.slug(locale)}) }}">{{ d.loc('name', locale)|split(locale == 'ru' ? ' и ' : ' і ')|first|replace({' район': ''}) }}</a>
+            {% set name = d.loc('name', locale)|split(locale == 'ru' ? ' и ' : ' і ')|first|replace({' район': ''}) %}
+            {% if district_live(d) %}<a href="{{ path('sv_district', {slug: d.slug(locale)}) }}">{{ name }}</a>{% else %}<span>{{ name }} <small>{{ 'district.unpublished'|trans({}, 'servicesite') }}</small></span>{% endif %}
             {% endfor %}
             {# посилання на повний список - тим самим рядком, а не окремою кнопкою -#}
             {% if fixed_page_path('districts') %}<a class="more" href="{{ fixed_page_path('districts') }}">{{ 'district.all_link'|trans({}, 'servicesite') }}</a>{% endif %}

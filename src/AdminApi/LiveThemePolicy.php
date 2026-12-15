@@ -48,7 +48,7 @@ final class LiveThemePolicy
         // форми анкет (app.applications)
         'application_form',
         // мови розгортання (app.locales): перемикач, hreflang, lang
-        'sv_default_locale', 'sv_district_groups', 'sv_has', 'sv_legal_path', 'sv_page_path', 'sv_locale', 'sv_locale_code', 'sv_locales', 'sv_path_locale',
+        'sv_default_locale', 'sv_district_groups', 'district_live', 'sv_has', 'sv_legal_path', 'sv_page_path', 'sv_locale', 'sv_locale_code', 'sv_locales', 'sv_path_locale',
         'calculator_available', 'city_in', 'city_switcher', 'city_url', 'path_city', 'custom_fields', 'custom_field', 'related', 'related_primary', 'footer_catalog', 'item_text', 'ov', 'page_meta', 'page_schema_enabled', 'page_schema', 'page_crumb_parent', 'reviews_title_city',
         'service_path', 'site_brand', 'site_has_blog', 'site_has_calculator', 'site_lead_js', 'site_tags',
         'footer_pages', 'fixed_page_path',

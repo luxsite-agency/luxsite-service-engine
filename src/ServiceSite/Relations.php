@@ -158,6 +158,12 @@ final class Relations
         return $this->defs === [];
     }
 
+    /** @return list<string> */
+    public function keys(): array
+    {
+        return array_map('strval', [...array_keys($this->defs), ...array_keys($this->reverseKeys)]);
+    }
+
     /** Опис прямого зв'язку за ключем; null — такого нема (зворотний ключ тут не шукається, див. resolve()). */
     public function get(string $key): ?array
     {

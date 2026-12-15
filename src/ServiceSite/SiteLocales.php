@@ -105,6 +105,19 @@ final class SiteLocales
         return $prefix === null ? $path : substr($path, strlen($prefix) + 1);
     }
 
+    /** Шлях із конфігу без мовного префікса → шлях мовою сторінки. Явний префікс зберігаємо. */
+    public function localizePath(string $target, string $locale): string
+    {
+        $path = explode('?', $target, 2)[0];
+        foreach (array_slice($this->locales, 1) as $prefix) {
+            if ($path === '/' . $prefix || str_starts_with($path, '/' . $prefix . '/')) {
+                return $target;
+            }
+        }
+
+        return ($locale === $this->default() ? '' : '/' . $locale) . $target;
+    }
+
     private function prefixOf(string $path): ?string
     {
         foreach (\array_slice($this->locales, 1) as $l) {

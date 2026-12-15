@@ -13,6 +13,7 @@ use App\Repository\ServiceCalcTypeRepository;
 use App\Repository\ServiceDistrictRepository;
 use App\Repository\ServiceItemRepository;
 use App\ServiceSite\CalculatorAvailability;
+use App\ServiceSite\DistrictLive;
 use App\ServiceSite\ServiceCityAware;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -32,6 +33,7 @@ final class DistrictController extends AbstractController
         private readonly ServiceCalcTypeRepository $calcTypes,
         private readonly ServiceCalcFactorRepository $calcFactors,
         private readonly CalculatorAvailability $calculator,
+        private readonly DistrictLive $districtLive,
         private readonly \App\ServiceSite\FixedPages $fixedPages,
     ) {
     }
@@ -91,16 +93,27 @@ final class DistrictController extends AbstractController
         // Стара схема (перші сайти): картки primary-районів; групи без своєї сторінки-району (передмістя) -
         // списком тут, бо інакше на них не було б жодного посилання
         $primaryGroups = array_map(static fn ($d) => $d->locRaw('group', $groupLocale), $primary);
-        $orphanGroups = array_values(array_filter(
-            $grouped,
-            static fn (array $group) => !\in_array($group['districts'][0]->locRaw('group', $groupLocale), $primaryGroups, true),
-        ));
+        $orphanGroups = [];
+        $cityGroups = [];
+        foreach ($grouped as $group) {
+            if (!\in_array($group['districts'][0]->locRaw('group', $groupLocale), $primaryGroups, true)) {
+                $orphanGroups[] = $group;
+                continue;
+            }
+            // Місцевості мають залишатися в переліку, навіть коли сторінка їхнього адмінрайону недоступна.
+            if ($this->districtLive->enabled()) {
+                $group['districts'] = array_values(array_filter($group['districts'], static fn (ServiceDistrict $d): bool => !$d->isPrimary()));
+                if ($group['districts'] !== []) {
+                    $cityGroups[] = $group;
+                }
+            }
+        }
 
         return $this->render('services/district/index.html.twig', [
             'site' => $this->serviceSite($request),
             'city' => $city,
             'primary' => $primary,
-            'cityGroups' => [],
+            'cityGroups' => $cityGroups,
             'districtGroups' => $orphanGroups,
             'altUrls' => $this->altUrls('sv_districts'),
         ]);
@@ -117,7 +130,13 @@ final class DistrictController extends AbstractController
         $city = $this->serviceCity($request);
         $district = $this->districts->findOneActiveBySlug($city, $slug, $request->getLocale())
             ?? throw $this->createNotFoundException('Район не знайдено.');
-        $this->requireInLocale($district, $request->getLocale());
+        $locale = $request->getLocale();
+        $this->requireInLocale($district, $locale);
+        if (!$this->districtLive->isLive($district, $locale)) {
+            $target = $this->districtLive->redirectPath($locale);
+
+            return $target === null ? throw $this->createNotFoundException('Сторінка району ще не опублікована.') : $this->redirect($target, 301);
+        }
 
         return $this->render('services/district/show.html.twig', [
             'site' => $this->serviceSite($request),
