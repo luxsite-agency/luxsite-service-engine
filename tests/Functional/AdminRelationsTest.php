@@ -36,6 +36,11 @@ final class AdminRelationsTest extends SeoTestCase
         self::assertStringContainsString('Статті послуги', $item, 'у послуги — зворотний бік зв\'язку статті');
         self::assertMatchesRegularExpression('~name="ServiceItem\[relations\]\[item_posts\]\[\]"[^>]*disabled~', $item, 'зворотний бік лише для читання');
 
+        $district = (string) $this->http('GET', $this->url('service-district/' . $this->districtId . '/edit'))->getContent();
+        self::assertStringContainsString('Зв\'язки', $district);
+        self::assertStringContainsString('name="ServiceDistrict[relations][district_items][]"', $district);
+        self::assertMatchesRegularExpression('~name="ServiceDistrict\[relations\]\[district_cases\]\[\]"[^>]*disabled~', $district);
+
         $category = (string) $this->http('GET', $this->url('service-category/' . $this->categoryId . '/edit'))->getContent();
         self::assertStringNotContainsString('[relations]', $category, 'для розділу зв\'язків у конфігу нема');
     }

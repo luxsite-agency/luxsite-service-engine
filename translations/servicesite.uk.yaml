@@ -63,6 +63,7 @@ prices.col_price: Ціна, грн
 prices.note: Ціни на сайті орієнтовні. Остаточну вартість називає майстер після уточнення деталей.
 
 district.title: Райони обслуговування
+district.unpublished: 'Працюємо тут, сторінку ще не опубліковано'
 # <title> і H1 сторінки /districts/: пак перекриває цілком (параметри %site%, %city%, %cityGen%, %cityLoc%)
 district.page_title: '%district_title% - %site% %city%'
 district.page_h1: '%district_title% - %city%'

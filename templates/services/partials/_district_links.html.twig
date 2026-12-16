@@ -2,6 +2,7 @@
 {# Блок посилань на локації. Використовується на сторінці району (сусіди),
    на сторінці послуги (ротований зріз) і на головній (офіційні райони).
    Параметри: districts, title (ключ перекладу), lead (необовʼязковий текст). -#}
+{% set districts = districts|filter(d => district_live(d)) %}
 {% if districts is not empty %}
 <section class="block">
     <h2>{{ title }}</h2>

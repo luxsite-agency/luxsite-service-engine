@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace App\ServiceSite;
 
+use App\Entity\ServiceDistrict;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -79,6 +80,12 @@ final class RelationManager
     public function related(object $entity, string $key, ?string $locale = null): array
     {
         $active = array_values(array_filter($this->all($entity, $key), static fn (object $r): bool => !method_exists($r, 'isActive') || $r->isActive()));
+
+        $locale ??= $this->locales->current();
+        if (\in_array($locale, SiteLocales::OWN_CONTENT, true)) {
+            $active = array_values(array_filter($active, static fn (object $r): bool => !$r instanceof ServiceDistrict
+                || trim((string) $r->locRaw('name', $locale)) !== ''));
+        }
 
         return $this->locales->only($active, $locale);
     }
@@ -173,7 +180,7 @@ final class RelationManager
     }
 
     /**
-     * Записи, які можна вибрати для зв'язку в адмінці: ід → підпис, без самого запису, з фільтрами to_parent / to_category.
+     * Записи, які можна вибрати для зв'язку в адмінці: без самого запису, з фільтрами to_parent / to_category / to_city.
      *
      * @return array<string, int> підпис → ід
      */
@@ -213,8 +220,17 @@ final class RelationManager
                 $this->em->getRepository($class)->findBy(['slugUk' => $slug]),
                 fn (object $r): bool => $this->matchesTarget($def, $r, $from),
             ));
-            if (\count($candidates) !== 1) {
-                throw new \InvalidArgumentException(sprintf('Зв\'язок «%s»: %s «%s» %s.', $def['key'], $def['to'], $slug, $candidates === [] ? 'не знайдено (або не підходить за to_parent / to_category)' : 'неоднозначний (кілька записів з таким slug_uk)'));
+            if ($candidates === []) {
+                throw new \InvalidArgumentException(sprintf('Зв\'язок «%s»: %s «%s» не знайдено (або не підходить за to_parent / to_category / to_city).', $def['key'], $def['to'], $slug));
+            }
+            if (\count($candidates) > 1) {
+                $where = 'кілька записів з таким slug_uk';
+                if ($def['to'] === 'district') {
+                    $cities = array_map(static fn (ServiceDistrict $district): string => $district->getCity()->getSlug(), $candidates);
+                    sort($cities);
+                    $where = 'міста: ' . implode(', ', $cities);
+                }
+                throw new \InvalidArgumentException(sprintf('Зв\'язок «%s»: %s «%s» неоднозначний (%s).', $def['key'], $def['to'], $slug, $where));
             }
             $ids[] = (int) $candidates[0]->getId();
         }
@@ -241,7 +257,7 @@ final class RelationManager
 
     /**
      * Ід цілей: цілі числа без дублів, одне значення для multiple: false, порядок за id для ordered: false;
-     * кожна ціль існує й підходить за to_parent / to_category.
+     * кожна ціль існує й підходить за to_parent / to_category / to_city.
      *
      * @param list<int|string> $ids
      *
@@ -274,14 +290,14 @@ final class RelationManager
                 throw new \InvalidArgumentException(sprintf('Зв\'язок «%s»: %s з id %d не існує.', $def['key'], $def['to'], $id));
             }
             if ($found[$id] === $entity || !$this->matchesTarget($def, $found[$id], $entity)) {
-                throw new \InvalidArgumentException(sprintf('Зв\'язок «%s»: %s з id %d не підходить (сам на себе, з іншого сайту або не за to_parent / to_category).', $def['key'], $def['to'], $id));
+                throw new \InvalidArgumentException(sprintf('Зв\'язок «%s»: %s з id %d не підходить (сам на себе, з іншого сайту або не за to_parent / to_category / to_city).', $def['key'], $def['to'], $id));
             }
         }
 
         return $clean;
     }
 
-    /** Сайт запису (бренд): свій або через місто (відгук). null — запис без сайту, обмеження не діє. */
+    /** Сайт запису (бренд): свій або через місто (район, відгук). null — запис без сайту, обмеження не діє. */
     private static function siteOf(object $record): ?object
     {
         if (method_exists($record, 'getSite')) {
@@ -291,7 +307,7 @@ final class RelationManager
         return method_exists($record, 'getCity') ? $record->getCity()?->getSite() : null;
     }
 
-    /** Ціль підходить: з того ж сайту, що й $from (зв'язки між брендами заборонені), і за to_parent / to_category. */
+    /** Ціль підходить: з того ж сайту, що й $from (зв'язки між брендами заборонені), і за to_parent / to_category / to_city. */
     private function matchesTarget(array $def, object $record, ?object $from = null): bool
     {
         $fromSite = $from !== null ? self::siteOf($from) : null;
@@ -312,7 +328,8 @@ final class RelationManager
             }
         }
 
-        return true;
+        return $def['to_city'] === [] || ($record instanceof ServiceDistrict
+            && \in_array($record->getCity()?->getSlug(), $def['to_city'], true));
     }
 
     /** @param list<int> $ids */

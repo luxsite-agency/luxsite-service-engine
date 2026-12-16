@@ -49,7 +49,7 @@ use Vich\UploaderBundle\Storage\StorageInterface;
  *   districts: [{city, slug, name_uk, name_ru?, title_uk?, lead_uk?, desc_uk?, group_uk?, sub_areas_uk?, primary?, min_price?, faq_uk?}]
  *   reviews: [{city, author_uk, text_uk, stars?, date?}]
  *   team: [{city, name_uk, role_uk?, desc_uk?, position?}]
- *   (categories, items, posts, pages: relations?: {<ключ app.relations>: [slug_uk…]} — зв'язки з іншими записами; список замінює попередній)
+ *   (categories, items, posts, pages, districts: relations?: {<ключ app.relations>: [slug_uk…]} — зв'язки з іншими записами; список замінює попередній)
  *   posts: [{slug, title_uk, lead_uk?, desc_uk?, meta_title_uk?, meta_desc_uk?, published?: YYYY-MM-DD, section?: ключ app.post_sections}]
  *     — section не задано чи null — типовий розділ
  *   pages: [{slug, slug_ru?, slug_en?, parent?: slug, title_uk, title_ru?, title_en?, h1_uk?, lead_uk?, desc_uk? (або body_uk?), meta_title_uk?,
@@ -117,6 +117,8 @@ final class SiteSeedCommand
 
         $this->baseDir = (string) realpath(\dirname($file));
         $this->dryRun = $dryRun;
+        // команда — сервіс: зв'язки з попереднього невдалого прогону (виняток до applyRelations) не мають потрапити в цей
+        $this->relationRows = [];
         // файли обкладинок і галерей перевіряємо до першого запису: Vich копіює файл на persist(), і помилка в останній
         // сторінці лишила б у медіа файли перших
         foreach ($data['pages'] ?? [] as $p) {
@@ -367,6 +369,7 @@ final class SiteSeedCommand
         $dist->setActive(true);
         $this->em->persist($dist);
         $this->count('district', $new);
+        $this->stageRelations($dist, $d, 'districts');
     }
 
     /** @param array<string, mixed> $d */

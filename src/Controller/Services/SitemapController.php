@@ -9,6 +9,7 @@ namespace App\Controller\Services;
 
 use App\Repository\ServiceCategoryCityRepository;
 use App\Entity\ServiceCity;
+use App\Entity\ServiceDistrict;
 use App\Repository\ServiceCategoryRepository;
 use App\Repository\ServiceCityRepository;
 use App\Repository\ServiceDistrictRepository;
@@ -19,6 +20,7 @@ use App\Repository\ServicePostRepository;
 use App\Repository\ServiceReviewRepository;
 use App\ServiceSite\CalculatorAvailability;
 use App\ServiceSite\CatalogUrls;
+use App\ServiceSite\DistrictLive;
 use App\ServiceSite\ServiceCityAware;
 use App\ServiceSite\SiteLocales;
 use App\Settings\SiteSettingKeys;
@@ -53,6 +55,7 @@ final class SitemapController extends AbstractController
         private readonly ServiceCategoryCityRepository $categoryTexts,
         private readonly ServiceReviewRepository $reviews,
         private readonly SiteSettings $settings,
+        private readonly DistrictLive $districtLive,
         private readonly ?\App\ServiceSite\PostSections $sections = null,
     ) {
     }
@@ -114,6 +117,9 @@ final class SitemapController extends AbstractController
 
                     return !isset($folders['/' . $segment]);
                 });
+            }
+            if ($content instanceof ServiceDistrict) {
+                $urls = array_filter($urls, fn (string $locale): bool => $this->districtLive->isLive($content, $locale), \ARRAY_FILTER_USE_KEY);
             }
             if ($urls !== []) {
                 // route і record — для шаблону паку (свої lastmod/priority за полями запису); record головної й розділів — null

@@ -9,6 +9,9 @@ namespace App\Tests\Functional;
 
 use App\AdminApi\AdminApiTokens;
 use App\AdminApi\ApiScope;
+use App\Entity\ServiceCity;
+use App\Entity\ServiceDistrict;
+use App\Entity\ServiceSite;
 use App\Entity\User;
 use App\Tests\Support\RelationsKernel;
 use Symfony\Component\HttpFoundation\Request;
@@ -25,6 +28,8 @@ final class RelationsApiTest extends SeoTestCase
     protected function tearDown(): void
     {
         $this->db()->executeStatement("DELETE FROM service_relation WHERE from_type = 'post' AND from_id = ?", [$this->postId]);
+        $this->db()->executeStatement("DELETE FROM service_relation WHERE from_type = 'district' AND from_id = ?", [$this->districtId]);
+        $this->db()->executeStatement('DELETE FROM service_site WHERE slug = ?', [$this->slug . '-other']);
         parent::tearDown();
     }
 
@@ -43,6 +48,40 @@ final class RelationsApiTest extends SeoTestCase
         $r = $this->patch($token, ['title_uk' => 'Новий заголовок', 'relations' => ['post_items' => []]]);
         self::assertSame(200, $r->getStatusCode(), mb_substr((string) $r->getContent(), 0, 400));
         self::assertSame([], json_decode((string) $r->getContent(), true)['relations']['post_items'] ?? null);
+    }
+
+    public function testPatchAndGetDistrictRelations(): void
+    {
+        $token = $this->token();
+        $path = 'districts/' . $this->districtId;
+        $response = $this->patch($token, ['relations' => ['district_items' => ['item-' . $this->s]]], $path);
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+        self::assertSame([$this->itemId], json_decode((string) $response->getContent(), true)['relations']['district_items'] ?? null);
+
+        $request = Request::create('https://' . $this->adminHost . '/api/admin/v1/' . $this->slug . '/' . $path, 'GET', server: [
+            'HTTP_AUTHORIZATION' => 'Bearer ' . $token,
+        ]);
+        $response = static::$kernel->handle($request);
+        static::$kernel->terminate($request, $response);
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+        self::assertSame([$this->itemId], json_decode((string) $response->getContent(), true)['relations']['district_items'] ?? null);
+    }
+
+    public function testPatchRejectsDistrictFromAnotherSite(): void
+    {
+        $slug = $this->slug . '-other';
+        $site = (new ServiceSite())->setSlug($slug)->setName('Інший сайт')->setApexDomain($slug . '.example');
+        $city = (new ServiceCity())->setSite($site)->setSlug('main')->setHost($slug . '.example')->setNameNomUk('Інше місто');
+        $district = (new ServiceDistrict())->setCity($city)->setSlugUk('foreign')->setNameUk('Чужий район');
+        $em = $this->em();
+        $em->persist($site);
+        $em->persist($city);
+        $em->persist($district);
+        $em->flush();
+
+        $response = $this->patch($this->token(), ['relations' => ['post_districts' => ['foreign']]]);
+        self::assertSame(422, $response->getStatusCode(), (string) $response->getContent());
+        self::assertStringContainsString('не знайдено', json_decode((string) $response->getContent(), true)['error'] ?? '');
     }
 
     public function testPatchRejectsUnknownKeyUnknownSlugAndReverseKey(): void
@@ -69,10 +108,10 @@ final class RelationsApiTest extends SeoTestCase
     }
 
     /** @param array<string, mixed> $body */
-    private function patch(string $token, array $body): Response
+    private function patch(string $token, array $body, ?string $path = null): Response
     {
         $kernel = static::$kernel ?? throw new \LogicException('bootKernel() спершу');
-        $request = Request::create('https://' . $this->adminHost . '/api/admin/v1/' . $this->slug . '/posts/' . $this->postId, 'PATCH', [], [], [], [
+        $request = Request::create('https://' . $this->adminHost . '/api/admin/v1/' . $this->slug . '/' . ($path ?? 'posts/' . $this->postId), 'PATCH', [], [], [], [
             'HTTP_AUTHORIZATION' => 'Bearer ' . $token,
             'CONTENT_TYPE' => 'application/json',
         ], (string) json_encode($body));

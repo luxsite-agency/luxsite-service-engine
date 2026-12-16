@@ -59,6 +59,7 @@ prices.col_price: Цена, грн
 prices.note: Цены на сайте ориентировочные. Окончательную стоимость называет мастер после уточнения деталей.
 
 district.title: Районы обслуживания
+district.unpublished: 'Работаем здесь, страница ещё не опубликована'
 district.page_title: '%district_title% - %site% %city%'
 district.page_h1: '%district_title% - %city%'
 district.h1_prefix: Услуги

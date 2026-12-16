@@ -57,6 +57,7 @@ prices.col_price: 'Precio, UAH'
 prices.note: Los precios en este sitio web son estimados. Su técnico confirmará el costo final después de revisar los detalles.
 
 district.title: Zonas de servicio
+district.unpublished: 'Trabajamos aquí, la página todavía no está publicada'
 district.page_title: '%district_title% - %site% %city%'
 district.page_h1: '%district_title% - %city%'
 district.h1_prefix: Servicios

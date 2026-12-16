@@ -76,14 +76,7 @@ final class FixedPages extends AbstractExtension
 
             return $this->urls->generate('sv_' . $key, ['_locale' => $locale]);
         }
-        $target = RedirectPath::normalizeTarget($value);
-        foreach (array_slice($this->locales->deployment(), 1) as $prefix) {
-            if (str_starts_with($target, '/' . $prefix . '/') || $target === '/' . $prefix) {
-                return $target;
-            }
-        }
-
-        return ($locale === $this->locales->default() ? '' : '/' . $locale) . $target;
+        return $this->locales->localizePath(RedirectPath::normalizeTarget($value), $locale);
     }
 
     public function getFunctions(): array

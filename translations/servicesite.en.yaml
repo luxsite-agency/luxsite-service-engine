@@ -62,6 +62,7 @@ prices.col_price: 'Price, UAH'
 prices.note: Prices on this website are estimates. Your technician will confirm the final cost after discussing the details.
 
 district.title: Service areas
+district.unpublished: 'We work here, page not published yet'
 # <title> and H1 of the /districts/ page: site pack overrides completely (parameters %site%, %city%, %cityGen%, %cityLoc%)
 district.page_title: '%district_title% - %site% %city%'
 district.page_h1: '%district_title% - %city%'

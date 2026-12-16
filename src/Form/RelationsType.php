@@ -116,6 +116,10 @@ final class RelationsType extends AbstractType
             $parts[] = 'Розділи: ' . implode(', ', $def['to_category']) . '.';
         }
 
+        if ($def['to_city'] !== []) {
+            $parts[] = 'Міста: ' . implode(', ', $def['to_city']) . '.';
+        }
+
         return implode(' ', $parts);
     }
 }

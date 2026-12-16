@@ -17,7 +17,7 @@ final class RelationsKernel extends Kernel
     {
         parent::configureContainer($container);
         $container->parameters()->set('app.pages', true);
-        $container->parameters()->set('app.locales', ['uk', 'ru', 'en']);
+        $container->parameters()->set('app.locales', ['uk', 'ru', 'en', 'es']);
         $container->parameters()->set('app.relations', [
             'post_items' => [
                 'from' => 'post', 'to' => 'item', 'multiple' => true, 'ordered' => true, 'primary' => true,
@@ -30,6 +30,13 @@ final class RelationsKernel extends Kernel
                 'reverse' => ['key' => 'author_posts', 'label' => ['uk' => 'Публікації автора']],
             ],
             'see_also' => ['from' => 'post', 'to' => 'post', 'multiple' => true, 'label' => ['uk' => 'Дивіться також']],
+            'case_districts' => [
+                'from' => 'page', 'from_parent' => 'cases', 'to' => 'district', 'ordered' => true,
+                'reverse' => ['key' => 'district_cases'],
+            ],
+            'case_main_districts' => ['from' => 'page', 'from_parent' => 'cases', 'to' => 'district', 'to_city' => ['main']],
+            'post_districts' => ['from' => 'post', 'to' => 'district'],
+            'district_items' => ['from' => 'district', 'to' => 'item'],
             'case_items' => [
                 'from' => 'page', 'from_parent' => 'cases', 'to' => 'item', 'to_category' => ['svc'], 'multiple' => true,
                 'label' => ['uk' => 'Послуги кейсу'],

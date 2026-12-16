@@ -22,6 +22,7 @@ use App\Repository\ServicePostRepository;
 use App\ServiceSite\CalculatorAvailability;
 use App\ServiceSite\CatalogUrls;
 use App\ServiceSite\CustomFields;
+use App\ServiceSite\DistrictLive;
 use App\ServiceSite\SiteLocales;
 use App\ServiceSite\LeadConsent;
 use App\ServiceSite\LeadFields;
@@ -74,6 +75,7 @@ final class ServiceSiteExtension extends AbstractExtension implements \Symfony\C
         private readonly ?\App\ServiceSite\RelationManager $relationManager = null,
         private readonly ?\App\ServiceSite\PostSections $postSections = null,
         private readonly ?\Symfony\Contracts\Translation\TranslatorInterface $translator = null,
+        private readonly ?DistrictLive $districtLive = null,
     ) {
     }
 
@@ -142,6 +144,7 @@ final class ServiceSiteExtension extends AbstractExtension implements \Symfony\C
             new TwigFunction('city_in', $this->cityIn(...)),
             // райони поточного міста групами мовою сторінки — мегаменю «Локації», хаб, футер (05.11.2026)
             new TwigFunction('sv_district_groups', $this->districtGroups(...)),
+            new TwigFunction('district_live', fn (ServiceDistrict $district, ?string $locale = null): bool => $this->districtLive?->isLive($district, $locale ?? $this->locales()->current()) ?? true),
             new TwigFunction('ov', $this->ov(...)),
             new TwigFunction('item_text', $this->itemText(...)),
             new TwigFunction('footer_catalog', $this->footerCatalog(...)),
