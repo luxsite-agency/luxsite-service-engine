@@ -13,6 +13,8 @@ use App\Entity\ServiceItem;
 use App\Entity\ServiceLead;
 use App\Entity\ServicePrice;
 use App\Entity\ServiceSite;
+use App\Tests\Support\EnglishLeadMailKernel;
+use Symfony\Component\Mime\Email;
 
 /**
  * Калькулятор «за прайсом» (режим обирається сам, стандарт рушія з 24.10.2026): 404 і жодних посилань без позицій
@@ -22,6 +24,11 @@ use App\Entity\ServiceSite;
  */
 final class CalculatorPricelistTest extends SeoTestCase
 {
+    protected static function getKernelClass(): string
+    {
+        return EnglishLeadMailKernel::class;
+    }
+
     public function testNoCalculatorWithoutPricelistRows(): void
     {
         self::assertSame(404, $this->http('GET', 'https://' . $this->apex . '/calculator/')->getStatusCode());
@@ -84,6 +91,7 @@ final class CalculatorPricelistTest extends SeoTestCase
     public function testLeadIsRecomputedOnServer(): void
     {
         $ids = $this->seedPricelist();
+        $this->db()->executeStatement('UPDATE service_city SET lead_emails = ? WHERE id = ?', ['sales@example.test', $this->branchCityId]);
 
         // заявка з хоста філії: прихована там послуга в розрахунок не йде, навіть якщо її id прийшов з форми
         $page = (string) $this->http('GET', 'https://' . $this->branch . '/calculator/')->getContent();
@@ -105,6 +113,9 @@ final class CalculatorPricelistTest extends SeoTestCase
         ], ['REMOTE_ADDR' => '10.9.' . random_int(0, 255) . '.' . random_int(1, 254)]);
         self::assertSame(302, $r->getStatusCode(), (string) $r->getContent());
         self::assertSame('/thank-you/?src=calc', $r->headers->get('Location'));
+        $mail = self::getMailerMessage();
+        self::assertInstanceOf(Email::class, $mail);
+        self::assertStringStartsWith('New calculator request from ' . $this->branch . ': ', $mail->getSubject());
 
         $lead = $this->em()->getRepository(ServiceLead::class)->findOneBy(['city' => $this->branchCityId], ['id' => 'DESC']);
         self::assertInstanceOf(ServiceLead::class, $lead);

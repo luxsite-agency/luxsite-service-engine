@@ -117,6 +117,7 @@ parameters:
     # Події dataLayer після успішної заявки (/thanks): кожна з тими самими полями lead_type, city, site_host. Пак із чужим
     # GTM, де ціль GA4 висить на іншій події, додає її: [generate_lead, form_submit]
     app.lead_events: [generate_lead]
+    app.lead_mail_locale: 'uk'
     # Чистий HTML на хостах сайтів (вимога власника 25.10.2026, docs/site-pack.md «Чистий HTML»): з відповідей text/html прибираються
     # коментарі розробника — HTML <!-- -->, CSS /* */ у <style>, JS /* */ і // в інлайн-скриптах (HtmlCommentsSubscriber);
     # статика теми в релізі — app:html:strip-static при deploy. Не чіпає <pre>/<textarea>/<code>, JSON-LD, умовні коментарі.
