@@ -157,8 +157,26 @@ class Kernel extends BaseKernel
         }
         // розділи статей: ключі, унікальні незарезервовані префікси, типовий розділ (PostSections)
         $default = $this->container->getParameter('app.post_section_default');
-        PostSections::validate((array) $this->container->getParameter('app.post_sections'), \is_string($default) ? $default : null,
-            $this->container->getParameter('app.locales'), array_filter([CalculatorRoutes::firstSegment($this->container->getParameter('app.calculator.path'))]));
+        $default = \is_string($default) ? $default : null;
+        $sections = (array) $this->container->getParameter('app.post_sections');
+        $locales = $this->container->getParameter('app.locales');
+        $calculatorSegment = CalculatorRoutes::firstSegment($this->container->getParameter('app.calculator.path'));
+        PostSections::validate($sections, $default, $locales, array_filter([$calculatorSegment]));
+
+        $districts = (string) $this->container->getParameter('app.districts_prefix');
+        if (!preg_match('/\A[a-z0-9-]+\z/', $districts)) {
+            throw new \InvalidArgumentException(sprintf('app.districts_prefix: очікується сегмент [a-z0-9-], отримано «%s».', $districts));
+        }
+        $reserved = [
+            ...array_diff(CatalogUrls::RESERVED_SEGMENTS, ['districts']),
+            ...$locales,
+            $blog,
+            ...(new PostSections($sections, $default, $blog))->prefixes(),
+            $calculatorSegment,
+        ];
+        if (\in_array($districts, $reserved, true)) {
+            throw new \InvalidArgumentException(sprintf('app.districts_prefix: «%s» — зарезервований сегмент іншого розділу сайту.', $districts));
+        }
         $routes->import($this->getConfigDir().'/routes/catalog/'.$scheme.'.yaml');
         // калькулятор: адреса з паку або типова за режимом (CalculatorRoutes через CalculatorRouteLoader); тут лише валідація параметра
         CalculatorRoutes::normalizePath($this->container->getParameter('app.calculator.path'));

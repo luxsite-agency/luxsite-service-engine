@@ -21,7 +21,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Райони обслуговування міста: /districts/ і /districts/<slug>/.
+ * Список районів обслуговування міста й окремі сторінки районів.
  */
 final class DistrictController extends AbstractController
 {
@@ -39,7 +39,7 @@ final class DistrictController extends AbstractController
     }
 
     #[Route(
-        path: ['uk' => '/districts/', 'ru' => '/ru/districts/'],
+        path: ['uk' => '/%app.districts_prefix%/', 'ru' => '/ru/%app.districts_prefix%/'],
         name: 'sv_districts',
         priority: 10,
         condition: "request.attributes.has('service_city')",
@@ -120,7 +120,7 @@ final class DistrictController extends AbstractController
     }
 
     #[Route(
-        path: ['uk' => '/districts/{slug}/', 'ru' => '/ru/districts/{slug}/'],
+        path: ['uk' => '/%app.districts_prefix%/{slug}/', 'ru' => '/ru/%app.districts_prefix%/{slug}/'],
         name: 'sv_district',
         priority: 10,
         condition: "request.attributes.has('service_city')",

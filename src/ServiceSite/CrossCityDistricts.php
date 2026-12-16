@@ -23,7 +23,6 @@ use Symfony\Component\HttpFoundation\Request;
 final class CrossCityDistricts
 {
     private const DEV_SUFFIX = '.localhost';
-    public const PATH_RE = '~^/(ru/)?districts/([^/]+)/?$~';
 
     /** @param array<string, mixed> $clean */
     public function __construct(
@@ -31,6 +30,7 @@ final class CrossCityDistricts
         private readonly ServiceDistrictRepository $districts,
         #[Autowire('%app.clean_urls%')] private readonly array $clean = [],
         private readonly ?SiteLocales $siteLocales = null,
+        #[Autowire('%app.districts_prefix%')] private readonly string $districtsPrefix = 'districts',
     ) {
     }
 
@@ -48,7 +48,7 @@ final class CrossCityDistricts
         $locales = $this->siteLocales?->enabled($site) ?? LocalizedRoutes::DECLARED;
         $default = $this->siteLocales?->default() ?? 'uk';
         $prefixes = implode('|', array_map(static fn (string $l): string => preg_quote($l, '~'), array_values(array_diff($locales, [$default]))));
-        $pattern = '~^/' . ($prefixes !== '' ? '(?:(' . $prefixes . ')/)?' : '()') . 'districts/([^/]+)/?$~';
+        $pattern = '~^/' . ($prefixes !== '' ? '(?:(' . $prefixes . ')/)?' : '()') . preg_quote($this->districtsPrefix, '~') . '/([^/]+)/?$~';
         if (!$this->enabled() || !preg_match($pattern, $path, $m)) {
             return null;
         }
@@ -63,7 +63,7 @@ final class CrossCityDistricts
             }
 
             return $request->getScheme() . '://' . $this->hostFor($other, $site, $request) . $other->apexFolder()
-                . ($locale === $default ? '' : '/' . $locale) . '/districts/' . $slug . '/';
+                . ($locale === $default ? '' : '/' . $locale) . '/' . $this->districtsPrefix . '/' . $slug . '/';
         }
 
         return null;

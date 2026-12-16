@@ -183,7 +183,7 @@ final class SitemapController extends AbstractController
                 $item,
             );
         }
-        // сайт без районів — порожнього /districts/ у карті не показуємо
+        // Список районів додаємо до карти, якщо в місті є райони.
         $districts = $this->districts->findActiveByCity($city);
         if ($districts !== []) {
             $add('sv_districts', [], $newestOf($districts));
