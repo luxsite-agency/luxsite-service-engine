@@ -143,7 +143,7 @@ class ServiceLeadCrudController extends AbstractCrudController
         $lead->setSpamReason(null);
         $this->em->flush();
         $city = $lead->getCity();
-        $inCrm = $this->dispatcher->dispatch($lead, 'Заявка', $city?->getHost() ?? '');
+        $inCrm = $this->dispatcher->dispatch($lead, 'lead', $city?->getHost() ?? '');
         $this->addFlash('success', sprintf(
             'Заявка #%d (%s) більше не спам (було: %s): лист менеджерам надіслано%s.',
             $lead->getId(),

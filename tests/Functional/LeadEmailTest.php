@@ -24,6 +24,20 @@ class LeadEmailTest extends SeoTestCase
         $this->db()->executeStatement('UPDATE service_city SET lead_emails = ? WHERE id = ?', ['sales@example.test', $this->apexCityId]);
     }
 
+    public function testLeadMailIsUkrainianByDefault(): void
+    {
+        $this->post(['name' => 'Ann', 'message' => 'Test request']);
+        $lead = $this->lastLead();
+
+        $mail = self::getMailerMessage();
+        self::assertInstanceOf(Email::class, $mail);
+        self::assertSame("Заявка з {$this->apex}: {$lead->getPhone()} (Головне)", $mail->getSubject());
+        self::assertSame(
+            "Телефон: {$lead->getPhone()}\nІм'я: Ann\nПовідомлення:\nTest request\n\nДжерело: прямий захід\nСторінка: https://{$this->apex}/contacts/\nМісто: {$this->apex}",
+            $mail->getTextBody(),
+        );
+    }
+
     /** B1 */
     public function testEmailIsStoredAndMailed(): void
     {
