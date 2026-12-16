@@ -1,0 +1,22 @@
+subject:
+    lead: 'Заявка з %host%: %phone% (%city%)'
+    calculator: 'Заявка з калькулятора з %host%: %phone% (%city%)'
+    custom: '%prefix% з %host%: %phone% (%city%)'
+body: |-
+    Телефон: %phone%
+    Ім'я: %name%
+    %extra%Повідомлення:
+    %message%
+    %files%
+    Джерело: %source%
+    Сторінка: %page%
+    Місто: %city%
+email: 'Email: %value%'
+service: 'Послуга: %value%'
+context: 'Звідки: %value%'
+files: 'Файли (відкриваються після входу в адмінку):'
+consent: 'Згода на обробку персональних даних: так (%date%)'
+sender: Заявки
+source:
+    direct: прямий захід
+    referral: 'перехід з %host%'

@@ -1,0 +1,22 @@
+subject:
+    lead: 'New request from %host%: %phone% (%city%)'
+    calculator: 'New calculator request from %host%: %phone% (%city%)'
+    custom: '%prefix% from %host%: %phone% (%city%)'
+body: |-
+    Phone: %phone%
+    Name: %name%
+    %extra%Message:
+    %message%
+    %files%
+    Source: %source%
+    Page: %page%
+    City: %city%
+email: 'Email: %value%'
+service: 'Service: %value%'
+context: 'From: %value%'
+files: 'Files (opens after signing in to the admin panel):'
+consent: 'Consent to personal data processing: yes (%date%)'
+sender: Requests
+source:
+    direct: direct visit
+    referral: 'referral from %host%'
