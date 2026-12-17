@@ -17,7 +17,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * 404 на /districts/<slug>/ (або /ru/districts/<slug>/) хоста одного міста, а район із таким slug є в іншому
+ * 404 на сторінці району одного міста, а район із таким slug є в іншому
  * активному місті того ж сайту → 301 на той самий шлях на хості того міста (логіка — CrossCityDistricts).
  * Послуги не потребують: їхні адреси однакові на всіх хостах сайту.
  */
