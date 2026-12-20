@@ -25,7 +25,7 @@ use Symfony\Component\HttpFoundation\Request;
  *  - телефон: лише цифри й розділювачі, не менше phone_min_digits цифр, префікс із phone_country_codes;
  *  - ім'я без розмітки, SQL і посилань; повідомлення без SQL-проб і тегів-посилань, посилань не більше max_urls
  *    (без кирилиці на uk/ru-сайті — жодного), від 40 символів без кирилиці на uk/ru-сайті — спам (latin_only);
- *  - Cloudflare Turnstile, якщо задано ключі (Turnstile).
+ *  - Turnstile на stage/satellites не перенесено (ключ turnstile у мапі ігнорується).
  *
  * Що робити зі спрацюванням, вирішує контролер: заявка зберігається зі spam_reason (LeadSpamRecorder), у пошту й CRM
  * не йде; людина бачить подяку без події конверсії, а на RETRY_REASONS — «спробуйте ще раз» (повтор проходить).
@@ -72,7 +72,6 @@ final class LeadSpamGuard
         #[Autowire('%kernel.secret%')]
         private readonly string $secret,
         private readonly LoggerInterface $logger,
-        private readonly ?Turnstile $turnstile = null,
     ) {
         $this->config = self::normalize($config);
     }
@@ -266,10 +265,6 @@ final class LeadSpamGuard
             if ($this->config['latin_only'] && $cyrillicExpected && !$cyrillic && mb_strlen($value) >= 40) {
                 return 'latin-only';
             }
-        }
-
-        if ($this->turnstile !== null && $this->turnstile->enabled()) {
-            return $this->turnstile->verify($request);
         }
 
         return null;

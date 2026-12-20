@@ -142,4 +142,24 @@ final class ContentSpamTest extends HttpKernelTestCase
         self::assertSame('reader@example.com', $lead?->getEmail());
         self::assertNull($lead?->getSpamReason());
     }
+
+    /** Спам-запис не робить дублем наступну справжню відправку з тією ж адресою (codex P1, 20.12.2026). */
+    public function testRetryAfterTooFastIsNotDuplicate(): void
+    {
+        [$token, $ft] = $this->form();
+        $this->post(['_token' => $token, '_ft' => $ft, 'email' => 'same@example.com', 'message' => 'Питання']);
+        self::assertStringStartsWith('too-fast', (string) $this->lastLead()?->getSpamReason());
+        $ft = self::getContainer()->get(\App\ServiceSite\LeadSpamGuard::class)->formToken(time() - 20);
+        $r = $this->post(['_token' => $token, '_ft' => $ft, 'email' => 'same@example.com', 'message' => 'Питання']);
+        self::assertStringContainsString('src=contact', (string) $r->headers->get('Location'), 'не dup');
+        self::assertNull($this->lastLead()?->getSpamReason());
+    }
+
+    private function em(): EntityManagerInterface
+    {
+        /** @var EntityManagerInterface $em */
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+
+        return $em;
+    }
 }
