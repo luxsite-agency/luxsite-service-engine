@@ -75,6 +75,10 @@ class ServiceLead implements TimestampableInterface
     #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
     private bool $consent = false;
 
+    /** Причина, з якої LeadSpamGuard визнав заявку спамом (honeypot, too-fast, url:message…); null — звичайна заявка. */
+    #[ORM\Column(length: 120, nullable: true)]
+    private ?string $spamReason = null;
+
     /** Сторінка, з якої відправлено форму */
     #[ORM\Column(length: 512, nullable: true)]
     private ?string $pageUrl = null;
@@ -457,6 +461,23 @@ class ServiceLead implements TimestampableInterface
         $this->crmError = $crmError;
 
         return $this;
+    }
+
+    public function getSpamReason(): ?string
+    {
+        return $this->spamReason;
+    }
+
+    public function setSpamReason(?string $spamReason): self
+    {
+        $this->spamReason = $spamReason;
+
+        return $this;
+    }
+
+    public function isSpam(): bool
+    {
+        return $this->spamReason !== null;
     }
 
     public function __toString(): string
