@@ -50,6 +50,8 @@ final class LiveThemePolicy
         'sv_path_locale',
         // NewsLight (09.12.2026): популярні статті, сусідні статті, маяк переглядів
         'sv_adjacent_posts', 'sv_popular_posts', 'sv_popular_tags', 'sv_view_beacon',
+        // мітка часу форм заявки й зв'язку (LeadSpamGuard, приховане поле _ft)
+        'lead_form_ts',
     ];
 
     /** Тести. Поза списком: constant. */
