@@ -550,9 +550,10 @@ class ServiceCity implements TimestampableInterface
         return $this->nameNomUk;
     }
 
-    public function setNameNomUk(string $nameNomUk): self
+    /** Порожнє поле адмінки приходить null (сайт лише англійською, 21.12.2026: 500 на збереженні) — зберігаємо ''. */
+    public function setNameNomUk(?string $nameNomUk): self
     {
-        $this->nameNomUk = $nameNomUk;
+        $this->nameNomUk = $nameNomUk ?? '';
 
         return $this;
     }
