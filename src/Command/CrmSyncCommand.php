@@ -56,6 +56,8 @@ class CrmSyncCommand
             ->select('l')
             ->from(ServiceLead::class, 'l')
             ->where('l.crmExternalId IS NULL')
+            // спам (LeadSpamGuard) у CRM не йде
+            ->andWhere('l.spamReason IS NULL')
             // оброблені вручну назад у CRM не тягнемо
             ->andWhere('l.processed = false')
             ->andWhere('l.createdAt >= :since')

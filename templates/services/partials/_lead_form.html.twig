@@ -20,6 +20,7 @@
         <input type="hidden" name="_token" value="{{ csrf_token('sv_lead') }}">
         <input type="hidden" name="lead_type" value="{{ lead_type }}">
         <input type="text" name="website" value="" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
+        {% set _ft = lead_form_ts() %}{% if _ft %}<input type="hidden" name="_ft" value="{{ _ft }}">{% endif %}
         <input type="tel" name="phone" required placeholder="{{ 'lead.phone'|trans({}, 'servicesite') }}" style="padding:.55rem;border:1px solid #ccc;border-radius:6px;min-width:200px" aria-label="{{ 'lead.phone'|trans({}, 'servicesite') }}">
         <input type="text" name="name" placeholder="{{ 'lead.name'|trans({}, 'servicesite') }}" style="padding:.55rem;border:1px solid #ccc;border-radius:6px;min-width:180px" aria-label="{{ 'lead.name'|trans({}, 'servicesite') }}">
         <input type="text" name="message" placeholder="{{ 'lead.message'|trans({}, 'servicesite') }}" style="padding:.55rem;border:1px solid #ccc;border-radius:6px;flex:1;min-width:220px" aria-label="{{ 'lead.message'|trans({}, 'servicesite') }}">

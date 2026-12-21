@@ -13,6 +13,8 @@ use App\Repository\ServiceLeadRepository;
 use App\ServiceSite\LeadNotifier;
 use App\ServiceSite\Crm\LeadCrmConnector;
 use App\ServiceSite\LeadRateLimit;
+use App\ServiceSite\LeadSpamGuard;
+use App\ServiceSite\LeadSpamRecorder;
 use App\ServiceSite\ServiceCityAware;
 use App\ServiceSite\SiteLocales;
 use Doctrine\ORM\EntityManagerInterface;
@@ -25,7 +27,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 /**
  * Заявка з форми (телефон + ім'я + повідомлення). Виправляє типовий борг
  * Joomla-сайтів: персистенція в БД, маршрутизація на email МІСТА (не хардкод),
- * rate limit + honeypot + CSRF. Мейл шле LeadNotifier (best effort: заявка
+ * rate limit + CSRF + LeadSpamGuard (honeypot, мітка часу _ft, сміття й стоп-слова; правила — app.lead_spam, спам
+ * зберігається зі spam_reason без листа й CRM). Мейл шле LeadNotifier (best effort: заявка
  * вже в БД, падіння SMTP її не втрачає).
  */
 final class LeadController extends AbstractController
@@ -43,6 +46,8 @@ final class LeadController extends AbstractController
         private readonly LeadCrmConnector $crm,
         private readonly LeadRateLimit $rateLimit,
         private readonly TranslatorInterface $translator,
+        private readonly LeadSpamGuard $spamGuard,
+        private readonly LeadSpamRecorder $spam,
     ) {
     }
 
@@ -66,12 +71,20 @@ final class LeadController extends AbstractController
             return $this->redirect($back);
         }
 
-        // honeypot: приховане поле, яке заповнюють лише боти
-        if ((string) $request->request->get('website', '') !== '') {
-            return $this->redirect($back);
+        $content = $this->serviceSite($request)->isContent();
+        if (!$this->spamGuard->enabled()) {
+            // app.lead_spam вимкнено (типово) — як до захисту: пастка website мовчки веде назад на форму, без запису
+            if ((string) $request->request->get('website', '') !== '') {
+                return $this->redirect($back);
+            }
+        } elseif (null !== $reason = $this->spamGuard->blockReason($request, $locale, ['name'], ['message'], null, !$content)) {
+            // форма зв'язку контентного сайту без телефону — правила телефону не діють (checkPhone = false)
+            $this->spam->record($request, $city, $reason, $content ? 'contact' : 'lead', $back, $locale);
+
+            return $this->spamResponse($reason, $back, $locale);
         }
 
-        if ($this->serviceSite($request)->isContent()) {
+        if ($content) {
             return $this->contact($request, $back, $locale);
         }
 
@@ -179,6 +192,24 @@ final class LeadController extends AbstractController
             ['_locale' => $locale, 'src' => 'contact', 'service' => $service, 'context' => $context],
             static fn ($v) => $v !== null,
         ));
+    }
+
+    /**
+     * Відповідь на спам: «спробуйте ще раз» лише для причин, після яких повтор проходить (надто швидко, застаріла вкладка,
+     * короткий номер); решта — звичайна подяка без події конверсії (src=ok), щоб бот не підбирав обхід.
+     */
+    private function spamResponse(string $reason, string $back, string $locale): Response
+    {
+        if (LeadSpamGuard::isRetryReason($reason)) {
+            $cyr = \in_array($locale, ['uk', 'ru'], true);
+            $this->addFlash('lead_error', str_starts_with($reason, 'phone')
+                ? ($cyr ? 'Перевірте номер телефону.' : 'Please check your phone number.')
+                : ($cyr ? 'Не вдалося надіслати, спробуйте ще раз.' : 'Could not send the form. Please try again.'));
+
+            return $this->redirect($back);
+        }
+
+        return $this->redirectToRoute('sv_thanks', ['_locale' => $locale, 'src' => 'ok']);
     }
 
     /** Однорядкове значення поля форми: без тегів і керівних символів, обрізане; порожнє → null */

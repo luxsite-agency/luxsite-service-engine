@@ -105,6 +105,11 @@ parameters:
     # Події dataLayer після успішної заявки (/thanks): кожна з тими самими полями lead_type, city, site_host. Пак із чужим
     # GTM, де ціль GA4 висить на іншій події, додає її: [generate_lead, form_submit]
     app.lead_events: [generate_lead]
+    # Захист форм заявок і зв'язку (LeadSpamGuard, порт з main 20.12.2026): false — як до захисту (пастка website, CSRF, ліміт
+    # з IP); true чи мапа — honeypot, мітка часу _ft (Twig lead_form_ts()), сміття й посилання в полях, телефон (лише форми з
+    # телефоном), стоп-слова block_words, на stage/satellites ще time_required. Спам — у «Заявки» зі spam_reason, без листа,
+    # подяка src=ok без конверсії. Ключі й дефолти — LeadSpamGuard::DEFAULTS, опис — docs/site-pack.md у main.
+    app.lead_spam: false
     # Чистий HTML на хостах сайтів (вимога власника 25.10.2026, docs/site-pack.md «Чистий HTML»): з відповідей text/html прибираються
     # коментарі розробника — HTML <!-- -->, CSS /* */ у <style>, JS /* */ і // в інлайн-скриптах (HtmlCommentsSubscriber);
     # статика теми в релізі — app:html:strip-static при deploy. Не чіпає <pre>/<textarea>/<code>, JSON-LD, умовні коментарі.

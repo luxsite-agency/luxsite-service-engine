@@ -34,6 +34,8 @@ class ServiceLeadRepository extends ServiceEntityRepository
         return $this->createQueryBuilder('l')
             ->andWhere('l.city = :city')->setParameter('city', $city)
             ->andWhere('l.email = :email')->setParameter('email', $email)
+            // спам-запис (LeadSpamGuard) не робить дублем наступну справжню заявку
+            ->andWhere('l.spamReason IS NULL')
             ->andWhere('l.createdAt >= :since')->setParameter('since', new \DateTimeImmutable(sprintf('-%d seconds', $seconds)))
             ->setMaxResults(1)
             ->getQuery()->getOneOrNullResult();
@@ -50,6 +52,7 @@ class ServiceLeadRepository extends ServiceEntityRepository
         $candidates = $this->createQueryBuilder('l')
             ->andWhere('l.city = :city')
             ->andWhere('l.createdAt >= :since')
+            ->andWhere('l.spamReason IS NULL')
             ->setParameter('city', $city)
             ->setParameter('since', new \DateTimeImmutable(sprintf('-%d seconds', $seconds)))
             ->orderBy('l.id', 'DESC')

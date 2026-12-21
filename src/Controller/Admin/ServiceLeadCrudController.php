@@ -115,6 +115,8 @@ class ServiceLeadCrudController extends AbstractCrudController
             ->setHelp('Текст останньої помилки відправки. Порожньо - помилок не було.');
         yield DateTimeField::new('createdAt', 'Створено')->onlyOnIndex()
             ->setHelp('Час у часовому поясі сервера.');
+        yield TextField::new('spamReason', 'Спам (причина)')->setFormTypeOption('disabled', true)
+            ->setHelp('Захист форм (app.lead_spam) визнав заявку спамом: листа не було, у CRM не йде. Порожньо — звичайна заявка.');
         yield BooleanField::new('processed', 'Оброблено')
             ->setHelp(
                 'Службова позначка: оброблені заявки крон більше не чіпає, навіть якщо їх не вдалося '

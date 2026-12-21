@@ -27,6 +27,7 @@
         <input type="hidden" name="lead_type" value="contact">
         {# honeypot: заповнюють лише боти #}
         <input type="text" name="website" value="" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+        {% set _ft = lead_form_ts() %}{% if _ft %}<input type="hidden" name="_ft" value="{{ _ft }}">{% endif %}
         <label>{{ 'lead.name'|trans({}, 'servicesite') }}<input type="text" name="name" maxlength="128" autocomplete="name"></label>
         <label>{{ 'contact.email'|trans({}, 'servicesite') }}<input type="email" name="email" maxlength="190" required autocomplete="email"></label>
         <label>{{ 'contact.message'|trans({}, 'servicesite') }}<textarea name="message" rows="6" maxlength="3000" required></textarea></label>
