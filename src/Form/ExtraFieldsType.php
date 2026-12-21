@@ -24,12 +24,25 @@ final class ExtraFieldsType extends AbstractType
         private readonly CustomFields $fields,
         #[Autowire('%app.locales%')]
         private readonly array $locales = ['uk', 'ru'],
+        private readonly ?\EasyCorp\Bundle\EasyAdminBundle\Contracts\Provider\AdminContextProviderInterface $admin = null,
     ) {
     }
 
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $defs = $this->fields->definitions((string) $options['record_type']);
+        // вкладки «Блоки» й «Додаткові поля» — дві форми на одну колонку extra: only = blocks | plain | all
+        $blockKeys = array_column(array_filter($defs, static fn (array $d): bool => $d['type'] === 'blocks'), 'key');
+        $only = (string) $options['only'];
+        $stash = $options['stash'];
+        if ($only !== 'all') {
+            $defs = array_values(array_filter($defs, static fn (array $d): bool => ($d['type'] === 'blocks') === ($only === 'blocks')));
+        }
+        // назви глобальних блоків сайту редагованого запису: вибір зі списку в рядку blocks
+        $entity = $this->admin?->getContext()?->getEntity()?->getInstance();
+        $shared = \is_object($entity) ? $this->fields->sharedNames($entity, (string) $options['record_type']) : [];
+        $usage = \is_object($entity) ? $this->fields->sharedUsage($entity, (string) $options['record_type']) : [];
+        $isSharedPage = \is_object($entity) && $this->fields->isSharedPage($entity, (string) $options['record_type']);
         foreach ($defs as $def) {
             $scope = $def['categories'] !== [] ? ' (розділи: ' . implode(', ', $def['categories']) . ')' : '';
             $suffix = trim($def['suffix']['uk']);
@@ -39,6 +52,9 @@ final class ExtraFieldsType extends AbstractType
                 $builder->add($def['key'], ExtraNodeType::class, [
                     'def' => $def,
                     'locales' => $this->locales,
+                    'shared_names' => $shared[$def['key']] ?? [],
+                    'shared_usage' => $usage[$def['key']] ?? [],
+                    'is_shared_page' => $isSharedPage,
                     'label' => $def['label']['uk'],
                     'help' => trim($help . ($def['type'] === 'list' ? ' Повторюваний блок: кнопка «Додати» додає рядок.' : '')) ?: null,
                 ]);
@@ -72,7 +88,7 @@ final class ExtraFieldsType extends AbstractType
             // назад. У масиві лишаються й ключі, яких у формі нема (мапер пише лише в поля-діти): так зберігаються
             // значення полів, прибраних з паку. Але для нелокалізованого поля в формі є лише __uk, а ru з імпорту
             // лишалося б старим і /ru/ показував би його (extraValue бере ru першим) — тому ru таких полів прибираємо.
-            static function (?array $flat) use ($defs): ?array {
+            static function (?array $flat) use ($defs, $only, $stash, $blockKeys): ?array {
                 $localized = [];
                 foreach ($defs as $def) {
                     $localized[$def['key']] = (bool) $def['localized'];
@@ -97,6 +113,15 @@ final class ExtraFieldsType extends AbstractType
                     }
                 }
 
+                // «Блоки» ідуть у формі першими: свої ключі лишають у stash, а форма «Додаткові поля», що пише останньою, їх підставляє
+                if ($stash instanceof \ArrayObject) {
+                    if ($only === 'blocks') {
+                        $stash['blocks'] = array_intersect_key($extra, array_flip($blockKeys));
+                    } elseif ($only === 'plain' && isset($stash['blocks'])) {
+                        $extra = array_diff_key($extra, array_flip($blockKeys)) + (array) $stash['blocks'];
+                    }
+                }
+
                 return $extra === [] ? null : $extra;
             },
         ));
@@ -104,7 +129,8 @@ final class ExtraFieldsType extends AbstractType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $resolver->setDefaults(['data_class' => null, 'record_type' => 'item', 'required' => false]);
+        $resolver->setDefaults(['data_class' => null, 'record_type' => 'item', 'required' => false, 'only' => 'all', 'stash' => null]);
+        $resolver->setAllowedValues('only', ['all', 'blocks', 'plain']);
         $resolver->setAllowedValues('record_type', ['item', 'post', 'category', 'page', 'work', 'member']);
         // EasyAdmin бачить json-поле як колекцію і підмішує свої опції (allow_add,
         // entry_type тощо). Нам вони не потрібні, але без оголошення форма падає

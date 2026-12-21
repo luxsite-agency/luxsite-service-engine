@@ -16,6 +16,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
+use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IdField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
@@ -30,6 +31,7 @@ class ServiceTeamMemberCrudController extends AbstractCrudController
     use RelationsTabTrait;
     use FieldHintTrait;
     use ImageFieldsTrait;
+    use PublicPageTabTrait;
 
     /** У списку виноситься наперед: імʼя, а не місто */
     private const INDEX_PRIMARY = 'nameUk';
@@ -70,6 +72,7 @@ class ServiceTeamMemberCrudController extends AbstractCrudController
     private function fieldList(string $pageName): iterable
     {
         yield IdField::new('id')->onlyOnIndex();
+        yield FormField::addTab('Основне', 'fa fa-gear');
         yield AssociationField::new('city', 'Місто')
             ->setHelp('Людину видно лише на сайті цього міста, у блоці «Команда».');
         yield TextField::new('nameUk', 'Ім\'я uk')->setRequired(!array_intersect(['en', 'es'], $this->locales) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')
@@ -112,6 +115,8 @@ class ServiceTeamMemberCrudController extends AbstractCrudController
                 ->setFormTypeOption('record_type', 'member')
                 ->setHelp('Набір полів задає пак сайту (app.custom_fields.member).');
         }
+
+        yield from $this->publicPageTab();
 
         yield from $this->relationsTab('member', false);
     }

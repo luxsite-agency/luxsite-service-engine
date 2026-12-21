@@ -55,6 +55,11 @@ parameters:
     # services, districts — індекси /services/ і /districts/: false (404) для сайту без каталогу чи районів
     app.fixed_pages: { faq: true, contacts: true, reviews: true, privacy: true, terms: true, services: true, districts: true }
     app.pages: false
+    # Публічні сторінки записів: ServiceWork (work, кейси) і ServiceTeamMember (member, команда) — /<префікс>/<slug>/ (ru — /ru/…).
+    # Тип => префікс адреси ([a-z0-9-]); порожньо (типово) — сторінок нема. Запис без slug_uk сторінки не має.
+    #   app.entity_pages: { work: case, member: member }
+    # Шаблон: services/entity/show.html.twig, пак перекриває цілком або services/entity/<тип>.html.twig.
+    app.entity_pages: {}
     # Приймач POST /__lead (форми) і /__visit (звіти visit.js) сайту, що переїхав з воркера (SiteReceiverController):
     # false — вимкнено (404); { default_next: '/consultation/?sent=1' } — увімкнено, 303 на _next свого домену чи default_next.
     # Канали заявки окремо: store (ServiceLead, типово true), telegram (заявки й візити; TELEGRAM_BOT_TOKEN і TELEGRAM_CHAT_ID

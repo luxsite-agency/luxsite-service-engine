@@ -48,7 +48,8 @@ use Vich\UploaderBundle\Storage\StorageInterface;
  *            prices?: [{city, name_uk, name_ru?, price?, prefix?, text_uk?, unit_uk?, per_unit?, calculator?}]}]
  *   districts: [{city, slug, name_uk, name_ru?, title_uk?, lead_uk?, desc_uk?, group_uk?, sub_areas_uk?, primary?, min_price?, faq_uk?}]
  *   reviews: [{city, author_uk, text_uk, stars?, date?}]
- *   team: [{city, name_uk, role_uk?, desc_uk?, position?}]
+ *   team: [{city, name_uk, role_uk?, desc_uk?, position?, slug?, slug_ru?, slug_en?, slug_es?, h1_uk?, meta_title_uk?, meta_desc_uk?, noindex?}]
+ *   (categories, items, posts: extra?: як у pages — значення app.custom_fields.<category|item|post>)
  *   (categories, items, posts, pages, districts: relations?: {<ключ app.relations>: [slug_uk…]} — зв'язки з іншими записами; список замінює попередній)
  *   posts: [{slug, title_uk, lead_uk?, desc_uk?, meta_title_uk?, meta_desc_uk?, published?: YYYY-MM-DD, section?: ключ app.post_sections}]
  *     — section не задано чи null — типовий розділ
@@ -284,6 +285,9 @@ final class SiteSeedCommand
         if (isset($d['noindex'])) {
             $cat->setNoindex((bool) $d['noindex']);
         }
+        if (\array_key_exists('extra', $d)) {
+            $cat->setExtra($this->extra('category', (array) $d['extra'], (array) $cat->getExtra()));
+        }
         $cat->setActive(true);
         $this->em->persist($cat);
         $this->count('category', $new);
@@ -318,6 +322,9 @@ final class SiteSeedCommand
         }
         foreach ($d['price_hidden_cities'] ?? [] as $slug) {
             $item->addPriceHiddenCity($this->cityOf($cities, $slug));
+        }
+        if (\array_key_exists('extra', $d)) {
+            $item->setExtra($this->extra('item', (array) $d['extra'], (array) $item->getExtra()));
         }
         $item->setActive(true);
         $this->em->persist($item);
@@ -399,7 +406,16 @@ final class SiteSeedCommand
         $m = $this->em->getRepository(ServiceTeamMember::class)->findOneBy(['city' => $city, 'nameUk' => $d['name_uk']]);
         $new = $m === null;
         $m ??= (new ServiceTeamMember())->setCity($city)->setNameUk((string) $d['name_uk']);
-        $this->loc($m, $d, ['name' => 'name', 'role' => 'role', 'desc' => 'desc']);
+        $this->loc($m, $d, ['name' => 'name', 'role' => 'role', 'desc' => 'desc', 'h1' => 'h1', 'meta_title' => 'metaTitle', 'meta_desc' => 'metaDesc']);
+        // сторінка запису (app.entity_pages): slug по мовах і noindex; без slug сторінки нема
+        foreach (['slug' => 'setSlugUk', 'slug_ru' => 'setSlugRu', 'slug_en' => 'setSlugEn', 'slug_es' => 'setSlugEs'] as $key => $setter) {
+            if (\array_key_exists($key, $d)) {
+                $m->$setter(\is_scalar($d[$key]) && (string) $d[$key] !== '' ? (string) $d[$key] : null);
+            }
+        }
+        if (\array_key_exists('noindex', $d)) {
+            $m->setNoindex((bool) $d['noindex']);
+        }
         $m->setPosition((int) ($d['position'] ?? ($i + 1) * 10));
         $m->setActive(true);
         $this->em->persist($m);
@@ -421,6 +437,9 @@ final class SiteSeedCommand
                 throw new \RuntimeException(sprintf('posts: невідомий розділ «%s» (стаття %s); є: %s.', $section, $d['slug'], implode(', ', $this->postSections?->keys() ?? []) ?: 'розділів нема (app.post_sections)'));
             }
             $post->setSection($section);
+        }
+        if (\array_key_exists('extra', $d)) {
+            $post->setExtra($this->extra('post', (array) $d['extra'], (array) $post->getExtra()));
         }
         $post->setActive(true);
         $this->em->persist($post);
@@ -469,7 +488,7 @@ final class SiteSeedCommand
             $page->addHiddenCity($this->cityOf($cities, $slug));
         }
         if (\array_key_exists('extra', $d)) {
-            $page->setExtra($this->extra((array) $d['extra'], (array) $page->getExtra()));
+            $page->setExtra($this->extra('page', (array) $d['extra'], (array) $page->getExtra()));
         }
         if (!empty($d['cover'])) {
             $this->cover($page, \is_array($d['cover']) ? $d['cover'] : ['file' => (string) $d['cover']]);
@@ -521,16 +540,17 @@ final class SiteSeedCommand
      *
      * @return array<string, array<string, mixed>>
      */
-    private function extra(array $values, array $current): array
+    private function extra(string $recordType, array $values, array $current): array
     {
         // скаляр — усіма мовами розгортання; ru окремо лише там, де нема uk (інакше ru бере uk, як і раніше)
         $langs = array_values(array_filter($this->locales, fn (string $l): bool => $l !== 'ru' || !\in_array('uk', $this->locales, true))) ?: ['uk'];
+        $section = ['page' => 'pages', 'item' => 'items', 'category' => 'categories', 'post' => 'posts'][$recordType] ?? $recordType;
         foreach ($values as $key => $value) {
             $key = (string) $key;
             if (preg_match('/^[a-z0-9_]{1,40}$/', $key) !== 1) {
-                throw new \RuntimeException(sprintf('pages: extra — ключ «%s»: лише [a-z0-9_], до 40 символів (як в app.custom_fields).', $key));
+                throw new \RuntimeException(sprintf('%s: extra — ключ «%s»: лише [a-z0-9_], до 40 символів (як в app.custom_fields).', $section, $key));
             }
-            $def = $this->customFields->definition('page', $key);
+            $def = $this->customFields->definition($recordType, $key);
             if ($def !== null && !\in_array($def['type'], CustomFields::LANG_TYPES, true)) {
                 // select, url, image, link, group, list…: структура за описом поля в паку (CustomFields::seedNode)
                 $node = $this->customFields->seedNode($def, $value, $langs);
@@ -543,7 +563,7 @@ final class SiteSeedCommand
             }
             if (\is_array($value)) {
                 if (array_diff(array_keys($value), ['uk', 'ru', 'en', 'es']) !== []) {
-                    throw new \RuntimeException(sprintf('pages: extra.%s — мови лише uk, ru, en, es.', $key));
+                    throw new \RuntimeException(sprintf('%s: extra.%s — мови лише uk, ru, en, es.', $section, $key));
                 }
                 $current[$key] = array_map(static fn ($v): string => \is_scalar($v) ? (string) $v : '', $value);
             } elseif ($value === null || trim((string) $value) === '') {

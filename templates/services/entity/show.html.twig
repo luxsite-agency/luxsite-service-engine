@@ -1,0 +1,50 @@
+{# SPDX-License-Identifier: Apache-2.0. Copyright 2026 LuxSite (https://luxsite.agency). See LICENSE and NOTICE. -#}
+{# Сторінка запису app.entity_pages (EntityPageController): кейс ServiceWork (kind=work) і майстер ServiceTeamMember
+   (kind=member), /<префікс>/<slug>/. Змінні: entity, kind, prefix, site, city, locale, altUrls. Пак перекриває цілком
+   (templates/services/entity/show.html.twig) або лише для типу (entity/work.html.twig, entity/member.html.twig), або
+   блоками через {% extends '@engine/services/entity/show.html.twig' %} (title, metaDescription, entity_body). Тіло кейса
+   чи біографію пак тримає в entity.extra (custom_field(entity, 'ключ', locale), custom_fields(entity, locale)). #}
+{% extends 'services/base.html.twig' %}
+
+{% set _title = entity.loc(kind == 'member' ? 'name' : 'title', locale) %}
+{% set _img = entity.imageName ? (kind == 'member' ? '/media/service_team/' : '/media/service_work/') ~ entity.imageName : null %}
+{% set _lead = kind == 'member' ? entity.loc('role', locale) : entity.loc('caption', locale) %}
+
+{% block title %}{{ entity.loc('metaTitle', locale) ?: (_title ~ ' - ' ~ site.name) }}{% endblock %}
+
+{% block metaDescription %}{{ (entity.loc('metaDesc', locale) ?: _lead ?: entity.loc('desc', locale) ?: '')|striptags|slice(0, 300) }}{% endblock %}
+{% block ogImage %}{{ _img ?? (theme.url('og_image') ?? theme.url('hero_image') ?? site.heroImagePath ?? '') }}{% endblock %}
+
+{% block schema %}
+    {% import 'services/partials/_schema.html.twig' as schema %}
+    {{ schema.crumbs([{'name': 'common.breadcrumb_home'|trans({}, 'servicesite'), 'url': url('sv_home', {_locale: locale})}, {'name': _title}]) }}
+    {{ schema.ld({
+        '@context': 'https://schema.org',
+        '@type': kind == 'member' ? 'ProfilePage' : 'WebPage',
+        'name': _title,
+        'url': altUrls[locale],
+        'inLanguage': sv_locale_code(locale, 'schema'),
+        'isPartOf': {'@type': 'WebSite', 'url': app.request.schemeAndHttpHost ~ app.request.baseUrl ~ '/'},
+    }) }}
+{% endblock %}
+
+{% block body %}
+    <nav class="breadcrumbs">
+        <a href="{{ path('sv_home') }}">{{ 'common.breadcrumb_home'|trans({}, 'servicesite') }}</a> →
+        {{ _title }}
+    </nav>
+    <h1>{{ entity.h1(locale) }}</h1>
+    {% if _img %}
+    <img src="{{ _img }}" alt="{{ entity.imageAlt ?: _title }}" width="1200" height="675" class="post-cover">
+    {% endif %}
+    {% block entity_body %}
+    {% if _lead %}<p class="lead">{{ _lead|striptags }}</p>{% endif %}
+    {% if kind == 'member' and entity.loc('desc', locale) %}<div class="page-text">{{ entity.loc('desc', locale)|raw }}</div>{% endif %}
+    {% set _specs = custom_fields(entity, locale) %}
+    {% if _specs is not empty %}
+    <dl class="page-fields">
+        {% for f in _specs %}<dt>{{ f.label }}</dt><dd>{{ f.value }}</dd>{% endfor %}
+    </dl>
+    {% endif %}
+    {% endblock %}
+{% endblock %}

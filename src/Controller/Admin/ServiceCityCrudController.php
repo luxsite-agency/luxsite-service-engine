@@ -116,73 +116,72 @@ class ServiceCityCrudController extends AbstractCrudController
             ->setHelp('Адреси через кому; порожньо = заявки йдуть на публічний email');
         yield TextField::new('hours', 'Години роботи')->hideOnIndex()->setColumns(6)
             ->setHelp('Графік, як його видно на сайті: «Пн-Нд, 9:00-21:00».');
-        yield TextareaField::new('addressUk', 'Адреса (uk)')->hideOnIndex()->setColumns(6)
-            ->setHelp('Показується у футері. Кілька адрес - кожна з нового рядка; у розмітку Google іде лише перший рядок. Порожньо - адреси на сайті немає.');
-        yield TextareaField::new('addressRu', 'Адреса (ru)')->hideOnIndex()->setColumns(6)
+        yield FormField::addFieldset('Адреса')->setHelp('Показується у футері. Кілька адрес - кожна з нового рядка; у розмітку Google іде лише перший рядок. Порожньо - адреси на сайті немає.');
+        yield TextareaField::new('addressUk', 'uk')->hideOnIndex()->setColumns(12);
+        yield TextareaField::new('addressRu', 'ru')->hideOnIndex()->setColumns(12)
             ->setHelp('Порожньо - на ru-сторінках буде українська.');
         if (\in_array('en', $this->locales, true)) {
-            yield TextareaField::new('addressEn', 'Адреса (en)')->hideOnIndex()->setColumns(6);
+            yield TextareaField::new('addressEn', 'en')->hideOnIndex()->setColumns(12);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextareaField::new('addressEs', 'Адреса (en)')->hideOnIndex()->setColumns(6);
+            yield TextareaField::new('addressEs', 'es')->hideOnIndex()->setColumns(12);
         }
-        yield TextareaField::new('aboutWhereUk', '«Про нас»: де працюємо (uk)')->hideOnIndex()->setColumns(6)
-            ->setHelp('Абзац під заголовком «Де ми працюємо» на сторінці «Про нас»: райони й передмістя цього міста. Порожньо - розділу не буде.');
-        yield TextareaField::new('aboutWhereRu', '«Про нас»: де працюємо (ru)')->hideOnIndex()->setColumns(6);
+        yield FormField::addFieldset('«Про нас»: де працюємо')->setHelp('Абзац під заголовком «Де ми працюємо» на сторінці «Про нас»: райони й передмістя цього міста. Порожньо - розділу не буде.');
+        yield TextareaField::new('aboutWhereUk', 'uk')->hideOnIndex()->setColumns(12);
+        yield TextareaField::new('aboutWhereRu', 'ru')->hideOnIndex()->setColumns(12);
         if (\in_array('en', $this->locales, true)) {
-            yield TextareaField::new('aboutWhereEn', '«Про нас»: де працюємо (en)')->hideOnIndex()->setColumns(6);
+            yield TextareaField::new('aboutWhereEn', 'en')->hideOnIndex()->setColumns(12);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextareaField::new('aboutWhereEs', '«Про нас»: де працюємо (en)')->hideOnIndex()->setColumns(6);
+            yield TextareaField::new('aboutWhereEs', 'es')->hideOnIndex()->setColumns(12);
         }
-        yield HtmlField::new('aboutUk', '«Про нас» для міста (uk)')->hideOnIndex()->setColumns(6)
-            ->setHelp('Повний текст сторінки «Про нас» лише для цього міста (можна з маркером <!--city-where-->). Порожньо = спільний текст бренду.');
-        yield HtmlField::new('aboutRu', '«Про нас» для міста (ru)')->hideOnIndex()->setColumns(6);
-        yield TextField::new('priceNoteUk', 'Умова про ціни для міста (uk)')->hideOnIndex()->setColumns(6)
-            ->setHelp('Один рядок лише для цього міста, напр. «Мінімальний виклик — від 1500 грн»: під таблицями цін на головній і сторінці послуги, біля підсумку калькулятора й під заголовком форми заявки. Порожньо - рядка нема.');
-        yield TextField::new('priceNoteRu', 'Умова про ціни для міста (ru)')->hideOnIndex()->setColumns(6)
+        yield FormField::addFieldset('«Про нас» для міста')->setHelp('Повний текст сторінки «Про нас» лише для цього міста (можна з маркером <!--city-where-->). Порожньо = спільний текст бренду.');
+        yield HtmlField::new('aboutUk', 'uk')->hideOnIndex()->setColumns(12);
+        yield HtmlField::new('aboutRu', 'ru')->hideOnIndex()->setColumns(12);
+        yield FormField::addFieldset('Умова про ціни для міста')->setHelp('Один рядок лише для цього міста, напр. «Мінімальний виклик — від 1500 грн»: під таблицями цін на головній і сторінці послуги, біля підсумку калькулятора й під заголовком форми заявки. Порожньо - рядка нема.');
+        yield TextField::new('priceNoteUk', 'uk')->hideOnIndex()->setColumns(12);
+        yield TextField::new('priceNoteRu', 'ru')->hideOnIndex()->setColumns(12)
             ->setHelp('Порожньо - на ru-сторінках буде українська.');
         if (\in_array('en', $this->locales, true)) {
-            yield TextField::new('priceNoteEn', 'Умова про ціни для міста (en)')->hideOnIndex()->setColumns(6);
+            yield TextField::new('priceNoteEn', 'en')->hideOnIndex()->setColumns(12);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextField::new('priceNoteEs', 'Умова про ціни для міста (en)')->hideOnIndex()->setColumns(6);
+            yield TextField::new('priceNoteEs', 'es')->hideOnIndex()->setColumns(12);
         }
         yield TextField::new('mapEmbedUrl', 'Карта: посилання для вставки')->hideOnIndex()->setColumns(12)
             ->setHelp('Google Maps: «Поділитися → Вставити карту», скопіювати адресу з src="…". Порожньо - блок карти на контактах не показуємо');
         yield TextField::new('mapLinkUrl', 'Карта: посилання на листинг')->hideOnIndex()->setColumns(12)
             ->setHelp('Куди веде кнопка «Відкрити на Google Картах»: посилання з кнопки «Поділитися» у картці компанії');
         yield FormField::addTab('Назва міста', 'fa fa-spell-check');
-        yield FormField::addFieldset('Відмінки: українська зліва, російська справа');
-        yield TextField::new('nameNomUk', 'Називний uk')->setColumns(6)
-            ->setHelp('Називний відмінок: «Київ». Використовується в назвах і перемикачі міст.');
-        yield TextField::new('nameNomRu', 'Називний ru')->hideOnIndex()->setColumns(6);
-        yield TextField::new('nameGenUk', 'Родовий uk')->hideOnIndex()->setColumns(6)
-            ->setHelp('Родовий: «Києва» - «райони Києва».');
-        yield TextField::new('nameGenRu', 'Родовий ru')->hideOnIndex()->setColumns(6);
-        yield TextField::new('nameDatUk', 'Давальний uk')->hideOnIndex()->setColumns(6)
-            ->setHelp('Давальний: «Києву».');
-        yield TextField::new('nameDatRu', 'Давальний ru')->hideOnIndex()->setColumns(6);
-        yield TextField::new('nameLocUk', 'Місцевий uk')->hideOnIndex()->setColumns(6)
-            ->setHelp('«у Києві» - без прийменника');
-        yield TextField::new('nameLocRu', 'Місцевий ru')->hideOnIndex()->setColumns(6);
+        yield FormField::addFieldset('Називний')->setHelp('Називний відмінок: «Київ». Використовується в назвах і перемикачі міст.');
+        yield TextField::new('nameNomUk', 'uk')->setColumns(12);
+        yield TextField::new('nameNomRu', 'ru')->hideOnIndex()->setColumns(12);
+        yield FormField::addFieldset('Родовий')->setHelp('Родовий: «Києва» - «райони Києва».');
+        yield TextField::new('nameGenUk', 'uk')->hideOnIndex()->setColumns(12);
+        yield TextField::new('nameGenRu', 'ru')->hideOnIndex()->setColumns(12);
+        yield FormField::addFieldset('Давальний')->setHelp('Давальний: «Києву».');
+        yield TextField::new('nameDatUk', 'uk')->hideOnIndex()->setColumns(12);
+        yield TextField::new('nameDatRu', 'ru')->hideOnIndex()->setColumns(12);
+        yield FormField::addFieldset('Місцевий')->setHelp('«у Києві» - без прийменника');
+        yield TextField::new('nameLocUk', 'uk')->hideOnIndex()->setColumns(12);
+        yield TextField::new('nameLocRu', 'ru')->hideOnIndex()->setColumns(12);
 
         yield FormField::addTab('Тексти головної', 'fa fa-align-left');
-        yield TextField::new('introTitleUk', 'H1 uk')->hideOnIndex()->setColumns(6)
-            ->setHelp('Заголовок H1 головної сторінки міста.');
-        yield TextField::new('introTitleRu', 'H1 ru')->hideOnIndex()->setColumns(6);
-        yield HtmlField::new('introTextUk', 'Інтро uk')->hideOnIndex()->setColumns(6)
-            ->setHelp('Текст під заголовком на головній.');
-        yield HtmlField::new('introTextRu', 'Інтро ru')->hideOnIndex()->setColumns(6);
-        yield HtmlField::new('text2Uk', 'Блок 2 uk')->hideOnIndex()->setColumns(6)
-            ->setHelp('Другий блок тексту головної - під переліком послуг.');
-        yield HtmlField::new('text2Ru', 'Блок 2 ru')->hideOnIndex()->setColumns(6);
-        yield HtmlField::new('text3Uk', 'Блок 3 uk')->hideOnIndex()->setColumns(6)
-            ->setHelp('Третій блок - під таблицею цін.');
-        yield HtmlField::new('text3Ru', 'Блок 3 ru')->hideOnIndex()->setColumns(6);
-        yield HtmlField::new('districtsIntroUk', 'Інтро районів uk')->hideOnIndex()->setColumns(6)
-            ->setHelp('Вступний текст на сторінці переліку районів.');
-        yield HtmlField::new('districtsIntroRu', 'Інтро районів ru')->hideOnIndex()->setColumns(6);
+        yield FormField::addFieldset('H1')->setHelp('Заголовок H1 головної сторінки міста.');
+        yield TextField::new('introTitleUk', 'uk')->hideOnIndex()->setColumns(12);
+        yield TextField::new('introTitleRu', 'ru')->hideOnIndex()->setColumns(12);
+        yield FormField::addFieldset('Інтро')->setHelp('Текст під заголовком на головній.');
+        yield HtmlField::new('introTextUk', 'uk')->hideOnIndex()->setColumns(12);
+        yield HtmlField::new('introTextRu', 'ru')->hideOnIndex()->setColumns(12);
+        yield FormField::addFieldset('Блок 2')->setHelp('Другий блок тексту головної - під переліком послуг.');
+        yield HtmlField::new('text2Uk', 'uk')->hideOnIndex()->setColumns(12);
+        yield HtmlField::new('text2Ru', 'ru')->hideOnIndex()->setColumns(12);
+        yield FormField::addFieldset('Блок 3')->setHelp('Третій блок - під таблицею цін.');
+        yield HtmlField::new('text3Uk', 'uk')->hideOnIndex()->setColumns(12);
+        yield HtmlField::new('text3Ru', 'ru')->hideOnIndex()->setColumns(12);
+        yield FormField::addFieldset('Інтро районів')->setHelp('Вступний текст на сторінці переліку районів.');
+        yield HtmlField::new('districtsIntroUk', 'uk')->hideOnIndex()->setColumns(12);
+        yield HtmlField::new('districtsIntroRu', 'ru')->hideOnIndex()->setColumns(12);
 
         if (\in_array('en', $this->locales, true)) {
             yield HtmlField::new('districtsIntroEn', 'Інтро районів en')->hideOnIndex()->setColumns(6);
@@ -191,22 +190,22 @@ class ServiceCityCrudController extends AbstractCrudController
             yield HtmlField::new('districtsIntroEs', 'Інтро районів es')->hideOnIndex()->setColumns(6);
         }
         yield FormField::addTab('FAQ', 'fa fa-circle-question');
-        yield CollectionField::new('faqUk', 'FAQ uk')->hideOnIndex()->setColumns(6)
+        yield FormField::addFieldset('FAQ')->setHelp('Питання і відповіді на головній. Потрапляють у мікророзмітку FAQ.');
+        yield CollectionField::new('faqUk', 'uk')->hideOnIndex()->setColumns(12)
             ->setEntryType(ServiceFaqItemType::class)
-            ->allowAdd()->allowDelete()
-            ->setHelp('Питання і відповіді на головній. Потрапляють у мікророзмітку FAQ.');
-        yield CollectionField::new('faqRu', 'FAQ ru')->hideOnIndex()->setColumns(6)
+            ->allowAdd()->allowDelete();
+        yield CollectionField::new('faqRu', 'ru')->hideOnIndex()->setColumns(12)
             ->setEntryType(ServiceFaqItemType::class)
             ->allowAdd()->allowDelete()
             ->setHelp('Порядок пунктів у ru має збігатися з uk');
 
         yield FormField::addTab('SEO', 'fa fa-magnifying-glass');
-        yield TextField::new('metaTitleUk', 'Meta title uk')->hideOnIndex()->setColumns(6)
-            ->setHelp('До ~60 символів');
-        yield TextField::new('metaTitleRu', 'Meta title ru')->hideOnIndex()->setColumns(6);
-        yield TextareaField::new('metaDescUk', 'Meta description uk')->hideOnIndex()->setColumns(6)
-            ->setHelp('~150-160 символів');
-        yield TextareaField::new('metaDescRu', 'Meta description ru')->hideOnIndex()->setColumns(6);
+        yield FormField::addFieldset('Meta title')->setHelp('До ~60 символів');
+        yield TextField::new('metaTitleUk', 'uk')->hideOnIndex()->setColumns(12);
+        yield TextField::new('metaTitleRu', 'ru')->hideOnIndex()->setColumns(12);
+        yield FormField::addFieldset('Meta description')->setHelp('~150-160 символів');
+        yield TextareaField::new('metaDescUk', 'uk')->hideOnIndex()->setColumns(12);
+        yield TextareaField::new('metaDescRu', 'ru')->hideOnIndex()->setColumns(12);
 
         if (\in_array('en', $this->locales, true)) {
             yield FormField::addTab('English', 'fa fa-language');

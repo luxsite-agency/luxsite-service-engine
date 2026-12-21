@@ -42,6 +42,21 @@ final class ExtraNodeType extends AbstractType
         }
 
         $common = ['label' => false, 'required' => false];
+        if ($def['localized'] && \in_array($def['type'], CustomFields::LOCALIZABLE_TYPES, true)) {
+            // окреме значення на мову: {data: {uk: вузол, ru: вузол…}}, кожна мова — звичайний вузол цього ж поля без localized
+            $perLang = [];
+            foreach (self::langs($def, $locales) as $lang) {
+                $perLang[] = ['key' => $lang, 'localized' => false, 'show_if' => null, 'label' => ['uk' => $def['label']['uk'] . ' (' . $lang . ')'] + $def['label']] + $def;
+            }
+            $builder->add('data', ExtraRowType::class, $common + ['fields' => $perLang, 'locales' => $locales, 'depth' => $depth + 1]);
+            // значення, збережене до localized: true (одне на всі мови), показуємо як uk
+            $builder->get('data')->addModelTransformer(new CallbackTransformer(
+                static fn (mixed $v): mixed => $v === null || CustomFields::isLangMap($v) ? $v : ['uk' => ['data' => $v]],
+                static fn (mixed $v): mixed => $v,
+            ));
+
+            return;
+        }
         switch ($def['type']) {
             case 'select':
                 $choices = [];
@@ -49,6 +64,9 @@ final class ExtraNodeType extends AbstractType
                     $choices[$o['label']['uk']] = $o['value'];
                 }
                 $builder->add('data', ChoiceType::class, $common + ['choices' => $choices, 'placeholder' => '—']);
+                break;
+            case 'string':
+                $builder->add('data', TextType::class, $common);
                 break;
             case 'url':
                 // не UrlType: його <input type="url"> браузер приймає лише з протоколом, а тут і /шлях
@@ -82,6 +100,23 @@ final class ExtraNodeType extends AbstractType
             case 'link':
                 $builder->add('data', ExtraRowType::class, $common + ['fields' => $def['fields'], 'locales' => $locales, 'depth' => $depth + 1]);
                 break;
+            case 'langs':
+                $choices = [];
+                foreach (array_unique(['uk', ...array_intersect(['ru', 'en', 'es'], $locales)]) as $l) {
+                    $choices[$l] = $l;
+                }
+                $builder->add('data', ChoiceType::class, $common + ['choices' => $choices, 'multiple' => true, 'expanded' => true]);
+                break;
+            case 'blocks':
+                $builder->add('data', CollectionType::class, $common + [
+                    'entry_type' => ExtraBlockType::class,
+                    'entry_options' => ['def' => $def, 'locales' => $locales, 'depth' => $depth + 1, 'label' => false, 'shared_names' => (array) $options['shared_names'], 'shared_usage' => (array) $options['shared_usage'], 'is_shared_page' => (bool) $options['is_shared_page']],
+                    'allow_add' => true,
+                    'allow_delete' => true,
+                    'prototype_name' => '__blk' . $depth . '__',
+                    'by_reference' => false,
+                ]);
+                break;
             case 'list':
                 $builder->add('data', CollectionType::class, $common + [
                     'entry_type' => ExtraRowType::class,
@@ -98,7 +133,7 @@ final class ExtraNodeType extends AbstractType
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setRequired('def');
-        $resolver->setDefaults(['locales' => ['uk', 'ru'], 'depth' => 0, 'required' => false, 'label' => false]);
+        $resolver->setDefaults(['shared_names' => [], 'shared_usage' => [], 'is_shared_page' => false, 'locales' => ['uk', 'ru'], 'depth' => 0, 'required' => false, 'label' => false]);
         $resolver->setAllowedTypes('def', 'array');
         $resolver->setAllowedTypes('depth', 'int');
     }

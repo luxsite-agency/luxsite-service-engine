@@ -28,6 +28,17 @@ final class PageSeedKernel extends Kernel
                 ['key' => 'links', 'type' => 'list', 'fields' => [['key' => 'cta', 'type' => 'link']]],
             ]],
             ['key' => 'kind', 'type' => 'select', 'label' => ['uk' => 'Тип', 'en' => 'Kind'], 'options' => ['a' => 'A', 'b' => 'B']],
+            ['key' => 'layout', 'type' => 'blocks', 'shared' => ['page' => 'shared-blocks'], 'types' => [
+                ['key' => 'hero', 'label' => ['uk' => 'Герой', 'en' => 'Hero'], 'fields' => [
+                    ['key' => 'title', 'type' => 'text', 'localized' => true],
+                    ['key' => 'mode', 'type' => 'select', 'options' => ['image' => 'Image', 'text' => 'Text']],
+                    ['key' => 'note', 'type' => 'text', 'show_if' => ['field' => 'mode', 'equals' => 'text']],
+                ]],
+            ]],
+        ], 'item' => [
+            ['key' => 'tonnage', 'label' => ['uk' => 'Тоннаж', 'en' => 'Tonnage']],
+        ], 'category' => [
+            ['key' => 'badge', 'label' => ['uk' => 'Бейдж', 'en' => 'Badge']],
         ]]);
     }
 

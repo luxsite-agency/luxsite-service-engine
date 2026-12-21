@@ -14,6 +14,7 @@ use App\ServiceSite\ExtraFieldsTrait;
 use App\ServiceSite\LocalizedFieldsTrait;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\HttpFoundation\File\File;
 use Symfony\Component\Validator\Constraints as Assert;
 use Vich\UploaderBundle\Mapping\Attribute as Vich;
@@ -29,6 +30,10 @@ use Vich\UploaderBundle\Mapping\Attribute as Vich;
  * чистих приміщеннях. Поле лишили на випадок справжньої пари, а не щоб
  * імітувати її кадруванням.
  */
+#[UniqueEntity(fields: ['city', 'slugUk'], errorPath: 'slugUk', message: 'Слаг uk уже використовується в цьому місті.')]
+#[UniqueEntity(fields: ['city', 'slugRu'], errorPath: 'slugRu', message: 'Слаг ru уже використовується в цьому місті.')]
+#[UniqueEntity(fields: ['city', 'slugEn'], errorPath: 'slugEn', message: 'Слаг en уже використовується в цьому місті.')]
+#[UniqueEntity(fields: ['city', 'slugEs'], errorPath: 'slugEs', message: 'Слаг es уже використовується в цьому місті.')]
 #[ORM\Entity(repositoryClass: ServiceWorkRepository::class)]
 #[ORM\Table(name: 'service_work')]
 #[ORM\Index(columns: ['city_id', 'active', 'position'], name: 'idx_work_city')]
@@ -38,6 +43,7 @@ class ServiceWork implements TimestampableInterface
 {
     use ExtraFieldsTrait;
     use LocalizedFieldsTrait;
+    use \App\ServiceSite\PublicPageFieldsTrait;
     use TimestampsTrait;
 
     #[ORM\Id]
@@ -288,6 +294,11 @@ class ServiceWork implements TimestampableInterface
     public function hasPair(): bool
     {
         return $this->imageName !== null && $this->beforeName !== null;
+    }
+
+    public function pageTitle(string $locale): string
+    {
+        return (string) ($this->loc('title', $locale) ?: $this->titleUk);
     }
 
     public function __toString(): string

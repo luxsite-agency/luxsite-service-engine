@@ -14,6 +14,7 @@ use App\ServiceSite\ExtraFieldsTrait;
 use App\ServiceSite\LocalizedFieldsTrait;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\HttpFoundation\File\File;
 use Symfony\Component\Validator\Constraints as Assert;
 use Vich\UploaderBundle\Mapping\Attribute as Vich;
@@ -22,6 +23,10 @@ use Vich\UploaderBundle\Mapping\Attribute as Vich;
  * Майстер команди (блок «Наша команда»). Скоупиться по місту.
  * Окрема сутність (не JSON у ServiceCity), бо фото — через Vich.
  */
+#[UniqueEntity(fields: ['city', 'slugUk'], errorPath: 'slugUk', message: 'Слаг uk уже використовується в цьому місті.')]
+#[UniqueEntity(fields: ['city', 'slugRu'], errorPath: 'slugRu', message: 'Слаг ru уже використовується в цьому місті.')]
+#[UniqueEntity(fields: ['city', 'slugEn'], errorPath: 'slugEn', message: 'Слаг en уже використовується в цьому місті.')]
+#[UniqueEntity(fields: ['city', 'slugEs'], errorPath: 'slugEs', message: 'Слаг es уже використовується в цьому місті.')]
 #[ORM\Entity(repositoryClass: ServiceTeamMemberRepository::class)]
 #[ORM\Table(name: 'service_team_member')]
 #[ORM\Index(columns: ['city_id', 'active', 'position'], name: 'idx_svc_team_city_active')]
@@ -30,6 +35,7 @@ class ServiceTeamMember implements TimestampableInterface
 {
     use ExtraFieldsTrait;
     use LocalizedFieldsTrait;
+    use \App\ServiceSite\PublicPageFieldsTrait;
     use TimestampsTrait;
 
     #[ORM\Id]
@@ -245,6 +251,11 @@ class ServiceTeamMember implements TimestampableInterface
         $this->active = $active;
 
         return $this;
+    }
+
+    public function pageTitle(string $locale): string
+    {
+        return (string) ($this->loc('name', $locale) ?: $this->nameUk);
     }
 
     public function __toString(): string

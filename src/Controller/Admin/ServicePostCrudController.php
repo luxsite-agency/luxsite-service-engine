@@ -8,7 +8,6 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Entity\ServicePost;
-use App\Form\ExtraFieldsType;
 use App\ServiceSite\CustomFields;
 use App\ServiceSite\PostSections;
 use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
@@ -33,6 +32,8 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted('ROLE_MODERATOR')]
 class ServicePostCrudController extends AbstractCrudController
 {
+    use ExtraTabsTrait;
+
     use CancelActionTrait;
     use RelationsTabTrait;
     use FieldHintTrait;
@@ -188,12 +189,7 @@ class ServicePostCrudController extends AbstractCrudController
             yield HtmlField::new('descEs', 'Текст es')->hideOnIndex()->setColumns(12);
         }
 
-        if ($this->customFields->has('post')) {
-            yield FormField::addTab('Додаткові поля', 'fa fa-list');
-            yield Field::new('extra', 'Додаткові поля')->hideOnIndex()->setFormType(ExtraFieldsType::class)
-                ->setFormTypeOption('record_type', 'post')
-                ->setHelp('Набір полів задає пак сайту (app.custom_fields).');
-        }
+        yield from $this->extraTabs('post', 'Набір полів задає пак сайту (app.custom_fields).');
 
         yield from $this->relationsTab('post');
 

@@ -54,14 +54,24 @@ final class ExtraTree
     /** Текст вузла мовою сторінки: ru → uk, якщо ru порожнє; en, es — без фолбеку на uk (як extraValue). */
     public static function pick(array $langs, string $locale): ?string
     {
-        if (\in_array($locale, SiteLocales::OWN_CONTENT, true)) {
-            $v = $langs[$locale] ?? null;
-        } else {
-            $lang = $locale === 'ru' ? 'ru' : 'uk';
-            $v = $langs[$lang] ?? $langs['uk'] ?? null;
-        }
+        $key = self::pickKey($langs, $locale);
+        $v = $key === null ? null : $langs[$key];
 
         return \is_string($v) ? $v : null;
+    }
+
+    /** Ключ мови в мапі {uk, ru, en, es}, з якого брати значення для мови сторінки (ті самі правила, що в pick); null — нема. */
+    public static function pickKey(array $langs, string $locale): ?string
+    {
+        if (\in_array($locale, SiteLocales::OWN_CONTENT, true)) {
+            return isset($langs[$locale]) ? $locale : null;
+        }
+        $lang = $locale === 'ru' ? 'ru' : 'uk';
+        if (isset($langs[$lang])) {
+            return $lang;
+        }
+
+        return isset($langs['uk']) ? 'uk' : null;
     }
 
     /**

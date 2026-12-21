@@ -57,6 +57,7 @@ final class SitemapController extends AbstractController
         private readonly SiteSettings $settings,
         private readonly DistrictLive $districtLive,
         private readonly ?\App\ServiceSite\PostSections $sections = null,
+        private readonly ?\App\ServiceSite\EntityPages $entityPages = null,
     ) {
     }
 
@@ -234,6 +235,15 @@ final class SitemapController extends AbstractController
                     continue;
                 }
                 $add('sv_page', static fn (string $l): array => ['path' => $page->path($l)], $page->getUpdatedAt(), $page);
+            }
+        }
+        // сторінки записів app.entity_pages (кейси, команда): активні, зі slug, без noindex
+        if ($this->entityPages !== null && $this->entityPages->enabled()) {
+            foreach ($this->entityPages->liveRecords($city) as [, $prefix, $record]) {
+                if ($record->isNoindex()) {
+                    continue;
+                }
+                $add('sv_entity', static fn (string $l): array => ['prefix' => $prefix, 'slug' => $record->slug($l)], $record->getUpdatedAt() ?? $record->getCreatedAt(), $record);
             }
         }
         // калькулятор є, де він наповнений (типи прибирання або позиції прайсу з in_calculator); адреса — дійсна для режиму
