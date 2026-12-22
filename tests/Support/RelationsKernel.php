@@ -11,7 +11,7 @@ use App\Kernel;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 /** Сайт на сторінках app.pages із зв'язками між записами (app.relations): стаття ↔ послуги, автор-сторінка, кейс → послуги */
-final class RelationsKernel extends Kernel
+class RelationsKernel extends Kernel
 {
     protected function configureContainer(ContainerConfigurator $container): void
     {
@@ -28,6 +28,11 @@ final class RelationsKernel extends Kernel
                 'from' => 'post', 'to' => 'page', 'to_parent' => 'team', 'multiple' => false,
                 'label' => ['uk' => 'Автор'],
                 'reverse' => ['key' => 'author_posts', 'label' => ['uk' => 'Публікації автора']],
+            ],
+            'post_authors' => [
+                'from' => 'post', 'to' => 'page', 'to_parent' => 'team', 'ordered' => true, 'primary' => true,
+                'label' => ['uk' => 'Автори статті'],
+                'reverse' => ['key' => 'author_articles', 'label' => ['uk' => 'Статті автора'], 'editable' => true],
             ],
             'see_also' => ['from' => 'post', 'to' => 'post', 'multiple' => true, 'label' => ['uk' => 'Дивіться також']],
             'case_districts' => [

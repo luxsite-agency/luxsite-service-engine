@@ -8,7 +8,10 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Repository\ServiceSiteRepository;
+use App\ServiceSite\CustomFields;
 use App\Security\GoogleOAuthConfig;
+use App\Entity\ServicePage;
+use Doctrine\ORM\EntityManagerInterface;
 use App\Settings\AdminBranding;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminDashboard;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Assets;
@@ -29,6 +32,8 @@ class DashboardController extends AbstractDashboardController
         private readonly GoogleOAuthConfig $googleOAuth,
         private readonly ServiceSiteRepository $sites,
         private readonly AdminUrlGeneratorInterface $adminUrls,
+        private readonly CustomFields $customFields,
+        private readonly EntityManagerInterface $em,
     ) {
     }
 
@@ -59,8 +64,16 @@ class DashboardController extends AbstractDashboardController
 
     public function configureCrud(): Crud
     {
-        // повна ширина контенту: пари uk|ru у 2 колонки потребують місця
-        return Crud::new()->renderContentMaximized();
+        // повна ширина контенту: мовні поля й редактори тексту йдуть на всю ширину
+        // у заголовку редагування й перегляду - назва запису, в усіх розділах.
+        // Заголовок EasyAdmin виводиться через |raw, тому назву екрануємо
+        $title = static fn (?object $entity = null): string => $entity instanceof \Stringable && (string) $entity !== ''
+            ? '%entity_label_singular%: ' . htmlspecialchars((string) $entity, \ENT_QUOTES)
+            : '%entity_label_singular%';
+
+        return Crud::new()->renderContentMaximized()->addFormTheme('admin/form/lang_group.html.twig')
+            ->setPageTitle(Crud::PAGE_EDIT, $title)
+            ->setPageTitle(Crud::PAGE_DETAIL, $title);
     }
 
     public function configureAssets(): Assets
@@ -68,6 +81,8 @@ class DashboardController extends AbstractDashboardController
         // відкриття таба з помилкою валідації після сабміту.
         // ⚠️ не класти в public/admin/ - реальна тека затіняє роут /admin (nginx $uri/)
         return Assets::new()
+            // увесь власний CSS адмінки — лише в цьому файлі
+            ->addCssFile('assets/admin.css')
             ->addJsFile('assets/admin-tabs.js')
             // кругла підказка біля назв колонок у списках
             ->addJsFile('assets/admin-hints.js')
@@ -94,6 +109,7 @@ class DashboardController extends AbstractDashboardController
             yield MenuItem::linkTo(ServicePageCrudController::class, 'Сторінки', 'fa fa-file-lines');
         }
         yield MenuItem::linkTo(ServiceWorkCrudController::class, 'Наші роботи', 'fa fa-camera');
+        yield from $this->sharedBlocksMenu();
 
         yield MenuItem::section('Калькулятор');
         yield MenuItem::linkTo(ServiceCalcTypeCrudController::class, 'Типи: базові ціни', 'fa fa-broom');
@@ -142,5 +158,19 @@ class DashboardController extends AbstractDashboardController
 
         yield MenuItem::section();
         yield MenuItem::linkToLogout('Вийти', 'fa fa-sign-out');
+    }
+
+    /** «Глобальні блоки»: службова сторінка сайту, описана паком (app.custom_fields … shared.page); нема опису чи сторінки — нема пункту. */
+    private function sharedBlocksMenu(): iterable
+    {
+        $slugs = $this->customFields->sharedPageSlugs();
+        if ($slugs === []) {
+            return;
+        }
+        $pages = $this->em->getRepository(ServicePage::class)->findBy(['slugUk' => $slugs], ['id' => 'ASC']);
+        foreach ($pages as $page) {
+            yield MenuItem::linkTo(ServicePageCrudController::class, \count($pages) > 1 ? sprintf('Глобальні блоки (%s)', $page->getSite()?->getName()) : 'Глобальні блоки', 'fa fa-cubes')
+                ->setAction('edit')->setEntityId($page->getId())->setPermission('ROLE_MODERATOR');
+        }
     }
 }

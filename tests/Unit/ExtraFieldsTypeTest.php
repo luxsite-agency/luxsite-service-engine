@@ -30,19 +30,20 @@ final class ExtraFieldsTypeTest extends TypeTestCase
     public function testFieldsFollowPackDefinitionAndRoundTrip(): void
     {
         $form = $this->factory->create(ExtraFieldsType::class, ['tonnage' => ['uk' => 'від 23', 'ru' => 'от 23'], 'dimensions' => ['uk' => '11 х 2']], ['record_type' => 'item']);
-        self::assertSame(['tonnage__uk', 'tonnage__ru', 'dimensions__uk'], array_keys($form->all()));
-        self::assertSame('от 23', $form->get('tonnage__ru')->getData());
+        self::assertSame(['tonnage', 'dimensions'], array_keys($form->all()));
+        self::assertSame(['uk', 'ru'], array_keys($form->get('tonnage')->all()));
+        self::assertSame('от 23', $form->get('tonnage')->get('ru')->getData());
 
-        $form->submit(['tonnage__uk' => '24', 'tonnage__ru' => '', 'dimensions__uk' => ' 12 х 3 ']);
+        $form->submit(['tonnage' => ['uk' => '24', 'ru' => ''], 'dimensions' => ['uk' => ' 12 х 3 ']]);
         self::assertTrue($form->isSynchronized());
         self::assertSame(['tonnage' => ['uk' => '24'], 'dimensions' => ['uk' => '12 х 3']], $form->getData());
     }
 
     public function testNonLocalizedFieldDropsStaleRuValue(): void
     {
-        // імпорт пише uk і ru; у формі нелокалізоване поле має лише __uk — після збереження ru не має лишатися старим
+        // імпорт пише uk і ru; у формі нелокалізоване поле має лише uk — після збереження ru не має лишатися старим
         $form = $this->factory->create(ExtraFieldsType::class, ['dimensions' => ['uk' => '11 х 2', 'ru' => '11 х 2 (старе)'], 'tonnage' => ['uk' => '20', 'ru' => '20 т']], ['record_type' => 'item']);
-        $form->submit(['tonnage__uk' => '20', 'tonnage__ru' => '20 т', 'dimensions__uk' => '12 х 3']);
+        $form->submit(['tonnage' => ['uk' => '20', 'ru' => '20 т'], 'dimensions' => ['uk' => '12 х 3']]);
         self::assertTrue($form->isSynchronized());
         $data = $form->getData();
         ksort($data);

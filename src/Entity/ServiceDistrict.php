@@ -31,6 +31,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 class ServiceDistrict implements TimestampableInterface
 {
     use LocalizedFieldsTrait;
+    use \App\ServiceSite\NoindexTrait;
     use TimestampsTrait;
 
     #[ORM\Id]

@@ -68,6 +68,69 @@ final class ExtraBlocksFormTest extends TypeTestCase
         ]]], $form->getData());
     }
 
+    public function testReorderKeepsHiddenDataWithItsBlock(): void
+    {
+        // у кожного блока — те, чого у формі нема: мова поза app.locales і прибране з паку підполе
+        $row = static fn (string $t): array => ['type' => ['data' => 'faq'], 'fields' => ['data' => ['q' => ['uk' => $t, 'en' => 'en-' . $t], 'gone' => ['data' => 'gone-' . $t]]]];
+        $form = $this->factory->create(ExtraFieldsType::class, ['layout' => ['data' => [$row('A'), $row('B'), $row('C')]]], ['record_type' => 'page']);
+        $sent = static fn (string $t): array => ['type' => ['data' => 'faq'], 'f_faq' => ['data' => ['q' => ['uk' => $t]]]];
+        // браузер надсилає блоки в новому порядку, імена (індекси) лишаються свої; B видалено
+        $form->submit(['layout' => ['data' => [2 => $sent('C'), 0 => $sent('A'), 3 => $sent('new')]]]);
+
+        self::assertSame([$row('C'), $row('A'), ['type' => ['data' => 'faq'], 'fields' => ['data' => ['q' => ['uk' => 'new']]]]], $form->getData()['layout']['data']);
+        $view = $form->createView();
+        self::assertSame(['2', '0', '3'], array_map('strval', array_keys($view['layout']['data']->children)), 'повторний показ форми — у тому ж порядку');
+    }
+
+    public function testUnknownTypeAndMissingSharedBlockSurviveSave(): void
+    {
+        $unknown = ['type' => ['data' => 'old_type'], 'fields' => ['data' => ['x' => ['uk' => 'Дані']]]];
+        $form = $this->factory->create(ExtraNodeType::class, null, [
+            'def' => (new CustomFields(['page' => [['key' => 'layout', 'type' => 'blocks', 'shared' => ['page' => 's'], 'types' => [['key' => 'a', 'fields' => [['key' => 'x']]]]]]]))->definition('page', 'layout'),
+            'shared_names' => ['Є'],
+        ]);
+        $form->setData(['data' => [$unknown, ['shared' => ['data' => 'Перейменований']]]]);
+        // відправляємо те, що браузер узяв би з форми без змін
+        $value = static function (\Symfony\Component\Form\FormView $v) use (&$value): mixed {
+            if ($v->children === []) {
+                return isset($v->vars['checked']) ? ($v->vars['checked'] ? $v->vars['value'] : null) : $v->vars['value'];
+            }
+            $out = [];
+            foreach ($v->children as $k => $c) {
+                $x = $value($c);
+                if ($x !== null) {
+                    $out[$k] = $x;
+                }
+            }
+
+            return $out;
+        };
+        $form->submit($value($form->createView()));
+
+        self::assertTrue($form->isSynchronized() && $form->isValid(), (string) $form->getErrors(true));
+        $rows = \App\ServiceSite\ExtraTree::clean($form->getData())['data'];
+        self::assertSame($unknown, $rows[0]);
+        self::assertSame(['shared' => ['data' => 'Перейменований']], $rows[1]);
+    }
+
+    public function testRecordsKeepSubmittedOrder(): void
+    {
+        $choices = ['Анна' => '1', 'Борис' => '2', 'Віктор' => '3'];
+        $form = $this->factory->create(\App\Form\ExtraRecordsType::class, ['3', '1'], ['of' => 'member', 'choices' => $choices]);
+        self::assertSame(['3', '1', '2'], array_values(array_map(static fn ($c): string => $c->value, $form->createView()->vars['choices'])), 'обрані — першими, у збереженому порядку');
+        $form->submit(['2', '3', '1']);
+        self::assertSame(['2', '3', '1'], $form->getData());
+    }
+
+    public function testOldSingleValueGoesToEveryLanguageWhenLocalizedIsTurnedOn(): void
+    {
+        $def = (new CustomFields(['page' => [['key' => 'doc', 'type' => 'url', 'localized' => true]]]))->definition('page', 'doc');
+        $form = $this->factory->create(ExtraNodeType::class, ['data' => '/a.pdf'], ['def' => $def, 'locales' => ['uk', 'ru', 'en']]);
+        $form->submit(['data' => ['uk' => ['data' => '/a.pdf'], 'ru' => ['data' => ''], 'en' => ['data' => '/a.pdf']]]);
+        self::assertSame(['data' => ['uk' => ['data' => '/a.pdf'], 'en' => ['data' => '/a.pdf']]], \App\ServiceSite\ExtraTree::clean($form->getData()));
+        self::assertSame('/a.pdf', $form->createView()['data']['en']['data']->vars['value']);
+    }
+
     public function testSharedChoiceIsSelectWhenNamesGiven(): void
     {
         $form = $this->factory->create(ExtraFieldsType::class, ['layout' => ['data' => [['shared' => ['data' => 'Сертифікати 1']]]]], ['record_type' => 'page']);

@@ -19,9 +19,9 @@ use Symfony\Component\Form\FormEvents;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
- * Вкладка «Зв'язки» запису в адмінці (app.relations паку): по списку вибору на кожен прямий зв'язок типу запису,
- * для зворотних (reverse.key) — список лише для читання. Вибір із пошуком; порядок = порядок вибору (для ordered), перший
- * основний (для primary). Збереження не тут: список іде в RelationManager::stage(), а запис після flush робить RelationsListener.
+ * Вкладка «Зв'язки» запису в адмінці (app.relations паку): по списку вибору на кожен прямий зв'язок типу запису.
+ * Зворотні (reverse.key) у формі є лише з reverse.editable паку (двосторонній зв'язок), решту читає тільки шаблон
+ * (related()). Вибір із пошуком; порядок = порядок вибору (для ordered), перший основний (для primary). Збереження не тут: список іде в RelationManager::stage(), а запис після flush робить RelationsListener.
  */
 final class RelationsType extends AbstractType
 {
@@ -48,7 +48,8 @@ final class RelationsType extends AbstractType
             $current = $this->manager->ids($record, $def['key']);
             $builder->add($def['key'], ChoiceType::class, [
                 'label' => $def['label']['uk'],
-                'choices' => $this->manager->choices($def, $record),
+                // обрані — першими й у своєму порядку: інакше список перемальовується за абеткою й збереження губить порядок
+                'choices' => self::selectedFirst($this->manager->choices($def, $record), $current),
                 'choice_value' => static fn (mixed $v): string => (string) $v,
                 'multiple' => $def['multiple'],
                 'required' => false,
@@ -62,31 +63,43 @@ final class RelationsType extends AbstractType
                 $submitted[$def['key']] = $e->getData();
             });
         }
-        foreach ($relations->reverse($type) as $def) {
-            $related = $this->manager->all($record, $def['reverse']['key']);
-            $choices = [];
-            foreach ($related as $r) {
-                $choices[Relations::recordLabel($r)] = (int) $r->getId();
+        $reverse = $this->manager->editableReverse($record);
+        foreach ($reverse as $def) {
+            $revKey = $def['reverse']['key'];
+            $current = $this->manager->ids($record, $revKey);
+            $choices = $this->manager->sourceChoices($def, $record);
+            // уже пов'язане, але вже не підходить під фільтри, лишається в списку: інакше збереження форми мовчки його зніме
+            foreach ($this->manager->all($record, $revKey) as $linked) {
+                if (!\in_array((int) $linked->getId(), $choices, true)) {
+                    $choices[Relations::recordLabel($linked) . ' #' . $linked->getId()] = (int) $linked->getId();
+                }
             }
-            $builder->add($def['reverse']['key'], ChoiceType::class, [
+            $builder->add($revKey, ChoiceType::class, [
                 'label' => $def['reverse']['label']['uk'],
                 'choices' => $choices,
                 'choice_value' => static fn (mixed $v): string => (string) $v,
                 'multiple' => true,
-                'disabled' => true,
                 'required' => false,
-                'data' => array_values($choices),
-                'help' => 'Лише читання: зв\'язок обирають на іншому боці («' . $def['label']['uk'] . '»).',
+                'data' => $current,
+                'help' => $def['multiple'] ? '' : sprintf('«%s» там має одне значення: вибір тут замінить попереднє.', $def['label']['uk']),
+                'attr' => ['data-ea-widget' => 'ea-autocomplete'],
             ]);
         }
-
         $keys = array_map(static fn (array $d): string => $d['key'], $forward);
-        $builder->addEventListener(FormEvents::POST_SUBMIT, function (FormEvent $event) use ($record, $keys, $submitted): void {
+        $reverseKeys = array_map(static fn (array $d): string => $d['reverse']['key'], $reverse);
+        $builder->addEventListener(FormEvents::POST_SUBMIT, function (FormEvent $event) use ($record, $keys, $reverseKeys, $submitted): void {
             $form = $event->getForm();
             foreach ($keys as $key) {
                 $value = $submitted[$key] ?? null;
                 try {
                     $this->manager->stage($record, $key, array_values(\is_array($value) ? $value : (($value === null || $value === '') ? [] : [$value])));
+                } catch (\InvalidArgumentException $e) {
+                    $form->get($key)->addError(new FormError($e->getMessage()));
+                }
+            }
+            foreach ($reverseKeys as $key) {
+                try {
+                    $this->manager->stageReverse($record, $key, array_values((array) $form->get($key)->getData()));
                 } catch (\InvalidArgumentException $e) {
                     $form->get($key)->addError(new FormError($e->getMessage()));
                 }
@@ -100,6 +113,20 @@ final class RelationsType extends AbstractType
         $resolver->setAllowedTypes('record', ['null', 'object']);
         // EasyAdmin підмішує опції колекції до json/віртуальних полів (як у ExtraFieldsType)
         $resolver->setDefined(['allow_add', 'allow_delete', 'delete_empty', 'entry_type', 'entry_options']);
+    }
+
+    /**
+     * @param array<string, int> $choices
+     * @param list<int>          $selected
+     *
+     * @return array<string, int>
+     */
+    private static function selectedFirst(array $choices, array $selected): array
+    {
+        $rank = array_flip($selected);
+        uasort($choices, static fn (int $a, int $b): int => ($rank[$a] ?? \PHP_INT_MAX) <=> ($rank[$b] ?? \PHP_INT_MAX));
+
+        return $choices;
     }
 
     /** @param array<string, mixed> $def */

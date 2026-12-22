@@ -62,7 +62,7 @@ class ServiceWorkCrudController extends AbstractCrudController
             ->setHelp(
                 'index',
                 'Власні фото з об’єктів. Показуються на сторінках послуг і в галереї. '
-                . 'Порожнє місто = фото видно на всіх чотирьох сайтах, порожня послуга = на всіх сторінках послуг.'
+                . 'Порожнє місто = фото видно в усіх містах, порожня послуга = на всіх сторінках послуг.'
             )
             ->setEntityPermission('ROLE_MODERATOR');
     }
@@ -91,31 +91,30 @@ class ServiceWorkCrudController extends AbstractCrudController
     {
         yield IdField::new('id')->onlyOnIndex();
 
-        yield FormField::addTab('Основне', 'fa fa-gear');
-        yield FormField::addFieldset('Що це за робота');
-        yield TextField::new('titleUk', 'Назва uk')->setRequired(!array_intersect(['en', 'es'], $this->locales) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')->setColumns(6)
+        yield AdminTabs::main();
+        yield TextField::new('titleUk', 'Назва uk')->setRequired(!array_intersect(['en', 'es'], $this->locales) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')
             ->setHelp('Коротко, що на фото: «Хімчистка офісного крісла». Видно підписом під знімком.');
         if (\in_array('en', $this->locales, true)) {
-            yield TextField::new('titleEn', 'Назва en')->setColumns(6)->hideOnIndex()->setRequired(false);
+            yield TextField::new('titleEn', 'Назва en')->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextField::new('titleEs', 'Назва es')->setColumns(6)->hideOnIndex()->setRequired(false);
+            yield TextField::new('titleEs', 'Назва es')->hideOnIndex()->setRequired(false);
         }
-        yield TextField::new('titleRu', 'Назва ru')->hideOnIndex()->setColumns(6)
+        yield TextField::new('titleRu', 'Назва ru')->hideOnIndex()
             ->setHelp('Порожньо = на російській сторінці покажемо українську назву.');
-        yield TextField::new('captionUk', 'Уточнення uk')->hideOnIndex()->setColumns(6)
+        yield TextField::new('captionUk', 'Уточнення uk')->hideOnIndex()
             ->setHelp('Необовʼязковий рядок дрібним: район, тип обʼєкта, чим працювали.');
         if (\in_array('en', $this->locales, true)) {
-            yield TextField::new('captionEn', 'Уточнення en')->hideOnIndex()->setColumns(6)->setRequired(false);
+            yield TextField::new('captionEn', 'Уточнення en')->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextField::new('captionEs', 'Уточнення es')->hideOnIndex()->setColumns(6)->setRequired(false);
+            yield TextField::new('captionEs', 'Уточнення es')->hideOnIndex()->setRequired(false);
         }
-        yield TextField::new('captionRu', 'Уточнення ru')->hideOnIndex()->setColumns(6);
+        yield TextField::new('captionRu', 'Уточнення ru')->hideOnIndex();
 
         yield FormField::addFieldset('Де показувати');
         yield AssociationField::new('city', 'Місто')->hideOnIndex()->setColumns(6)
-            ->setHelp('Порожньо = фото видно на всіх чотирьох сайтах. Ставте місто лише тоді, коли кадр упізнаваний саме там.');
+            ->setHelp('Порожньо = фото видно в усіх містах. Ставте місто лише тоді, коли кадр упізнаваний саме там.');
         yield AssociationField::new('item', 'Послуга')->hideOnIndex()->setColumns(6)
             ->setHelp('Сторінка послуги, де фото показується першим. Порожньо = загальний кадр для всіх послуг і галереї.');
         yield IntegerField::new('position', 'Порядок')->setColumns(6)
@@ -160,8 +159,6 @@ class ServiceWorkCrudController extends AbstractCrudController
             ->onlyOnForms();
         yield TextField::new('beforeAlt', 'Alt фото «до»')->hideOnIndex()->setRequired(false);
 
-        yield from $this->publicPageTab();
-
         yield from $this->extraTabs('work','Набір полів задає пак сайту (app.custom_fields.work).');
 
         yield AssociationField::new('city', 'Місто')->onlyOnIndex()
@@ -169,6 +166,8 @@ class ServiceWorkCrudController extends AbstractCrudController
         yield AssociationField::new('item', 'Послуга')->onlyOnIndex()
             ->formatValue(static fn ($v, $e) => $e->getItem()?->getTitleUk() ?? 'усі послуги');
 
-        yield from $this->relationsTab('work', $this->customFields->has('work'));
+        yield from $this->relationsTab('work');
+
+        yield from $this->publicPageTab();
     }
 }

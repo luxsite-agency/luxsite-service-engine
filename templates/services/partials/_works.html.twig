@@ -12,7 +12,10 @@
     <h2>{{ title|default('works.title'|trans({}, 'servicesite')) }}</h2>
     <div class="works-grid">
         {% for work in works %}
+        {#- кейс із власною сторінкою (app.entity_pages) — картка веде на неї -#}
+        {% set _url = entity_url(work, locale) %}
         <figure class="work-card">
+            {% if _url %}<a class="work-link" href="{{ _url }}">{% endif %}
             {% if work.hasPair %}
             <div class="work-pair">
                 <span class="work-shot">
@@ -33,8 +36,9 @@
                  alt="{{ work.imageAlt ?? work.loc('title', locale) }}"
                  width="1200" height="675" loading="lazy" decoding="async">
             {% endif %}
+            {% if _url %}</a>{% endif %}
             <figcaption>
-                {{ work.loc('title', locale) }}
+                {% if _url %}<a href="{{ _url }}">{{ work.loc('title', locale) }}</a>{% else %}{{ work.loc('title', locale) }}{% endif %}
                 {% if work.loc('caption', locale) %}<span class="meta">{{ work.loc('caption', locale) }}</span>{% endif %}
             </figcaption>
         </figure>

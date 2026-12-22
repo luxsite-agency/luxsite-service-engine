@@ -35,6 +35,7 @@ class ServiceItemCrudController extends AbstractCrudController
     use ExtraTabsTrait;
 
     use CancelActionTrait;
+    use SeoTabTrait;
     use RelationsTabTrait;
     use FieldHintTrait;
     use ImageFieldsTrait;
@@ -92,7 +93,7 @@ class ServiceItemCrudController extends AbstractCrudController
         // індекс (таби діють лише на форму; порядок колонок = порядок оголошення)
         yield IdField::new('id')->onlyOnIndex();
 
-        yield FormField::addTab('Основне', 'fa fa-gear');
+        yield AdminTabs::main();
         yield FormField::addFieldset('Розміщення');
         yield AssociationField::new('site', 'Сайт')->hideOnIndex()->setColumns(6);
         yield AssociationField::new('category', 'Категорія')->setColumns(6)
@@ -101,37 +102,37 @@ class ServiceItemCrudController extends AbstractCrudController
             ->setQueryBuilder(static fn (\Doctrine\ORM\QueryBuilder $qb) => $qb->andWhere('entity.parent IS NULL')->orderBy('entity.titleUk', 'ASC'))
             ->setHelp('Порожньо = послуга верхнього рівня. Обрано = адреса сторінки йде через батьківську (/<категорія>/<батьківська>/<ця>/), '
                 . 'у списку категорії сторінки нема — її показує батьківська. Та сама категорія, один рівень вкладеності.');
-        yield FormField::addFieldset('Назва')->setHelp('Назва послуги, як її бачить відвідувач і як вона стоїть у заголовку сторінки.');
-        yield TextField::new('titleUk', 'uk')->setRequired(!array_intersect(['en', 'es'], $this->locales) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')->setColumns(12);
-        yield TextField::new('titleRu', 'ru')->hideOnIndex()->setColumns(12);
+        yield TextField::new('titleUk', 'Назва uk')->setRequired(!array_intersect(['en', 'es'], $this->locales) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')
+            ->setHelp('Назва послуги, як її бачить відвідувач і як вона стоїть у заголовку сторінки.');
+        yield TextField::new('titleRu', 'Назва ru')->hideOnIndex();
         if (\in_array('en', $this->locales, true)) {
-            yield TextField::new('titleEn', 'en')->setColumns(12)->hideOnIndex()->setRequired(false);
+            yield TextField::new('titleEn', 'Назва en')->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextField::new('titleEs', 'es')->setColumns(12)->hideOnIndex()->setRequired(false);
+            yield TextField::new('titleEs', 'Назва es')->hideOnIndex()->setRequired(false);
         }
-        yield FormField::addFieldset('Слаг');
-        yield TextField::new('slugUk', 'uk')->setRequired(!array_intersect(['en', 'es'], $this->locales) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')->setColumns(12)
+        yield from $this->h1Fields($this->formLangs());
+        yield TextField::new('slugUk', 'Слаг uk')->setRequired(!array_intersect(['en', 'es'], $this->locales) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')
             ->setFormTypeOption('constraints', $this->rootSlugConstraints('uk'));
-        yield TextField::new('slugRu', 'ru')->hideOnIndex()->setColumns(12)
+        yield TextField::new('slugRu', 'Слаг ru')->hideOnIndex()
             ->setFormTypeOption('constraints', $this->rootSlugConstraints('ru'))
             ->setHelp('Порожньо = використовується український слаг');
         if (\in_array('en', $this->locales, true)) {
-            yield TextField::new('slugEn', 'en')->setColumns(12)
+            yield TextField::new('slugEn', 'Слаг en')
                 ->setFormTypeOption('constraints', $this->rootSlugConstraints('en'))->hideOnIndex()->setRequired(false)->setHelp('Порожньо = використовується український слаг');
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextField::new('slugEs', 'es')->setColumns(12)
+            yield TextField::new('slugEs', 'Слаг es')
                 ->setFormTypeOption('constraints', $this->rootSlugConstraints('es'))->hideOnIndex()->setRequired(false)->setHelp('Порожньо = використовується український слаг');
         }
-        yield FormField::addFieldset('Коротка назва')->setHelp('Для карток і меню («Самоскиди»). Порожньо = повна назва.');
-        yield TextField::new('nameUk', 'uk')->hideOnIndex()->setColumns(12);
-        yield TextField::new('nameRu', 'ru')->hideOnIndex()->setColumns(12);
+        yield TextField::new('nameUk', 'Коротка назва uk')->hideOnIndex()
+            ->setHelp('Для карток і меню («Самоскиди»). Порожньо = повна назва.');
+        yield TextField::new('nameRu', 'Коротка назва ru')->hideOnIndex();
         if (\in_array('en', $this->locales, true)) {
-            yield TextField::new('nameEn', 'en')->hideOnIndex()->setColumns(12)->setRequired(false);
+            yield TextField::new('nameEn', 'Коротка назва en')->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextField::new('nameEs', 'es')->hideOnIndex()->setColumns(12)->setRequired(false);
+            yield TextField::new('nameEs', 'Коротка назва es')->hideOnIndex()->setRequired(false);
         }
         yield FormField::addFieldset('Налаштування');
         yield IntegerField::new('position', 'Порядок')->setColumns(4)
@@ -158,69 +159,68 @@ class ServiceItemCrudController extends AbstractCrudController
         yield FormField::addFieldset('Зображення');
         yield from $this->imageFields('/media/service_item');
 
-        yield FormField::addTab('Тексти', 'fa fa-align-left');
-        yield FormField::addFieldset('Лід')->setHelp('Один-два рядки під заголовком. Ідуть також в опис для Google і в мікророзмітку.');
-        yield TextareaField::new('leadUk', 'uk')->hideOnIndex()->setColumns(12);
-        yield TextareaField::new('leadRu', 'ru')->hideOnIndex()->setColumns(12);
+        yield AdminTabs::texts();
+        yield TextareaField::new('leadUk', 'Лід uk')->hideOnIndex()
+            ->setHelp('Один-два рядки під заголовком. Ідуть також в опис для Google і в мікророзмітку.');
+        yield TextareaField::new('leadRu', 'Лід ru')->hideOnIndex();
         if (\in_array('en', $this->locales, true)) {
-            yield TextareaField::new('leadEn', 'en')->hideOnIndex()->setColumns(12)->setRequired(false);
+            yield TextareaField::new('leadEn', 'Лід en')->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextareaField::new('leadEs', 'es')->hideOnIndex()->setColumns(12)->setRequired(false);
+            yield TextareaField::new('leadEs', 'Лід es')->hideOnIndex()->setRequired(false);
         }
-        yield FormField::addFieldset('Опис')->setHelp('Основний текст сторінки, над таблицею цін.');
-        yield HtmlField::new('descUk', 'uk')->hideOnIndex()->setColumns(12);
-        yield HtmlField::new('descRu', 'ru')->hideOnIndex()->setColumns(12);
+        yield HtmlField::new('descUk', 'Опис uk')->hideOnIndex()
+            ->setHelp('Основний текст сторінки, над таблицею цін.');
+        yield HtmlField::new('descRu', 'Опис ru')->hideOnIndex();
         if (\in_array('en', $this->locales, true)) {
-            yield HtmlField::new('descEn', 'en')->hideOnIndex()->setColumns(12)->setRequired(false);
+            yield HtmlField::new('descEn', 'Опис en')->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield HtmlField::new('descEs', 'es')->hideOnIndex()->setColumns(12)->setRequired(false);
+            yield HtmlField::new('descEs', 'Опис es')->hideOnIndex()->setRequired(false);
         }
-        yield FormField::addFieldset('Опис 2')->setHelp('Другий блок - під таблицею цін.');
-        yield HtmlField::new('desc2Uk', 'uk')->hideOnIndex()->setColumns(12);
-        yield HtmlField::new('desc2Ru', 'ru')->hideOnIndex()->setColumns(12);
+        yield HtmlField::new('desc2Uk', 'Опис 2 uk')->hideOnIndex()
+            ->setHelp('Другий блок - під таблицею цін.');
+        yield HtmlField::new('desc2Ru', 'Опис 2 ru')->hideOnIndex();
         if (\in_array('en', $this->locales, true)) {
-            yield HtmlField::new('desc2En', 'en')->hideOnIndex()->setColumns(12)->setRequired(false);
+            yield HtmlField::new('desc2En', 'Опис 2 en')->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield HtmlField::new('desc2Es', 'es')->hideOnIndex()->setColumns(12)->setRequired(false);
+            yield HtmlField::new('desc2Es', 'Опис 2 es')->hideOnIndex()->setRequired(false);
         }
-        yield FormField::addFieldset('Опис 3')->setHelp('Третій блок - у самому низу.');
-        yield HtmlField::new('desc3Uk', 'uk')->hideOnIndex()->setColumns(12);
-        yield HtmlField::new('desc3Ru', 'ru')->hideOnIndex()->setColumns(12);
+        yield HtmlField::new('desc3Uk', 'Опис 3 uk')->hideOnIndex()
+            ->setHelp('Третій блок - у самому низу.');
+        yield HtmlField::new('desc3Ru', 'Опис 3 ru')->hideOnIndex();
         if (\in_array('en', $this->locales, true)) {
-            yield HtmlField::new('desc3En', 'en')->hideOnIndex()->setColumns(12)->setRequired(false);
+            yield HtmlField::new('desc3En', 'Опис 3 en')->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield HtmlField::new('desc3Es', 'es')->hideOnIndex()->setColumns(12)->setRequired(false);
+            yield HtmlField::new('desc3Es', 'Опис 3 es')->hideOnIndex()->setRequired(false);
         }
-        yield FormField::addFieldset('Підпис вкладки цін');
-        yield TextField::new('tabTitleUk', 'uk')->hideOnIndex()->setColumns(12);
-        yield TextField::new('tabTitleRu', 'ru')->hideOnIndex()->setColumns(12);
+        yield TextField::new('tabTitleUk', 'Підпис вкладки цін uk')->hideOnIndex();
+        yield TextField::new('tabTitleRu', 'Підпис вкладки цін ru')->hideOnIndex();
         if (\in_array('en', $this->locales, true)) {
-            yield TextField::new('tabTitleEn', 'en')->hideOnIndex()->setColumns(12)->setRequired(false);
+            yield TextField::new('tabTitleEn', 'Підпис вкладки цін en')->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextField::new('tabTitleEs', 'es')->hideOnIndex()->setColumns(12)->setRequired(false);
+            yield TextField::new('tabTitleEs', 'Підпис вкладки цін es')->hideOnIndex()->setRequired(false);
         }
 
-        yield FormField::addTab('FAQ', 'fa fa-circle-question');
-        yield FormField::addFieldset('FAQ')->setHelp('Питання і відповіді внизу сторінки. Потрапляють у мікророзмітку FAQ.');
-        yield CollectionField::new('faqUk', 'uk')->hideOnIndex()->setColumns(12)
+        yield AdminTabs::faq();
+        yield CollectionField::new('faqUk', 'FAQ uk')->hideOnIndex()
             ->setEntryType(ServiceFaqItemType::class)
-            ->allowAdd()->allowDelete();
-        yield CollectionField::new('faqRu', 'ru')->hideOnIndex()->setColumns(12)
+            ->allowAdd()->allowDelete()
+            ->setHelp('Питання і відповіді внизу сторінки. Потрапляють у мікророзмітку FAQ.');
+        yield CollectionField::new('faqRu', 'FAQ ru')->hideOnIndex()
             ->setEntryType(ServiceFaqItemType::class)
             ->allowAdd()->allowDelete()
             ->setHelp('Порядок пунктів у ru має збігатися з uk');
         if (\in_array('en', $this->locales, true)) {
-            yield CollectionField::new('faqEn', 'en')->hideOnIndex()->setColumns(12)
+            yield CollectionField::new('faqEn', 'FAQ en')->hideOnIndex()
                 ->setEntryType(ServiceFaqItemType::class)
                 ->allowAdd()->allowDelete()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield CollectionField::new('faqEs', 'es')->hideOnIndex()->setColumns(12)
+            yield CollectionField::new('faqEs', 'FAQ es')->hideOnIndex()
                 ->setEntryType(ServiceFaqItemType::class)
                 ->allowAdd()->allowDelete()->setRequired(false);
         }
@@ -229,28 +229,10 @@ class ServiceItemCrudController extends AbstractCrudController
 
         yield from $this->relationsTab('item');
 
-        yield FormField::addTab('SEO', 'fa fa-magnifying-glass');
-        yield FormField::addFieldset('Meta title')->setHelp('До ~60 символів');
-        yield TextField::new('metaTitleUk', 'uk')->hideOnIndex()->setColumns(12);
-        yield TextField::new('metaTitleRu', 'ru')->hideOnIndex()->setColumns(12);
-        if (\in_array('en', $this->locales, true)) {
-            yield TextField::new('metaTitleEn', 'en')->hideOnIndex()->setColumns(12)->setRequired(false);
-        }
-        if (\in_array('es', $this->locales, true)) {
-            yield TextField::new('metaTitleEs', 'es')->hideOnIndex()->setColumns(12)->setRequired(false);
-        }
-        yield FormField::addFieldset('Meta description')->setHelp('~150-160 символів');
-        yield TextareaField::new('metaDescUk', 'uk')->hideOnIndex()->setColumns(12);
-        yield TextareaField::new('metaDescRu', 'ru')->hideOnIndex()->setColumns(12);
-        if (\in_array('en', $this->locales, true)) {
-            yield TextareaField::new('metaDescEn', 'en')->hideOnIndex()->setColumns(12)->setRequired(false);
-        }
-        if (\in_array('es', $this->locales, true)) {
-            yield TextareaField::new('metaDescEs', 'es')->hideOnIndex()->setColumns(12)->setRequired(false);
-        }
+        yield from $this->seoTab();
 
         // індикатор перекладу в списку (той самий titleRu, інший рендер)
-        yield TextField::new('titleRu', 'ru')->onlyOnIndex()
+        yield TextField::new('titleRu', 'Назва ru')->onlyOnIndex()
             ->formatValue(static fn ($v) => $v !== null && $v !== '' ? '✓' : '—');
     }
 }

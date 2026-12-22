@@ -11,6 +11,8 @@ use App\ServiceSite\CustomFields;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\CallbackTransformer;
 use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\Form\FormEvent;
+use Symfony\Component\Form\FormEvents;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
@@ -38,10 +40,10 @@ final class ExtraBlockType extends AbstractType
         if ($def['shared'] !== null) {
             $names = array_values(array_filter((array) $options['shared_names'], 'is_string'));
             $usage = (array) $options['shared_usage'];
-            $label = ['uk' => 'Глобальний блок: оберіть зі списку, щоб показати спільний блок (порожньо = власний блок)', 'ru' => 'Глобальный блок', 'en' => 'Shared block'];
+            $label = ['uk' => 'Глобальний блок', 'ru' => 'Глобальный блок', 'en' => 'Shared block'];
             // є службова сторінка з іменованими блоками — вибір зі списку (з кількістю використань), ні — вільна назва
             $meta[] = $names !== []
-                ? CustomFields::normalize(['key' => 'shared', 'type' => 'select', 'label' => $label, 'options' => array_map(static fn (string $n): array => ['value' => $n, 'label' => ['uk' => $n . ' (використано: ' . (int) ($usage[$n] ?? 0) . ')']], $names)], 'blocks', true)
+                ? CustomFields::normalize(['key' => 'shared', 'type' => 'select', 'label' => $label, 'options' => self::sharedOptions($names, $usage)], 'blocks', true)
                 : CustomFields::normalize(['key' => 'shared', 'type' => 'string', 'label' => $label], 'blocks', true);
             if (!$options['is_shared_page']) {
                 // дії при збереженні запису; видно лише коли доречно (show_if див. admin-blocks.js)
@@ -60,7 +62,12 @@ final class ExtraBlockType extends AbstractType
                 // кількість використань глобальних блоків: JS показує її в заголовку картки й питає підтвердження при видаленні
                 $attr['data-usage'] = json_encode((object) array_map('intval', (array) $options['shared_usage']), JSON_UNESCAPED_UNICODE);
             }
-            $builder->add($m['key'], ExtraNodeType::class, ['def' => $m, 'locales' => $locales, 'depth' => $depth, 'label' => $m['label']['uk'], 'row_attr' => $attr]);
+            $extra = [];
+            if ($m['key'] === 'shared' && \is_string($options['shared_edit_url'])) {
+                // посилання видно, лише коли блок — посилання на глобальний (admin-blocks.js)
+                $extra = ['help' => sprintf('<a class="blk-edit-shared link-primary text-decoration-underline" href="%s" target="_blank" rel="noopener">Редагувати глобальний блок</a>', htmlspecialchars($options['shared_edit_url'], \ENT_QUOTES)), 'help_html' => true];
+            }
+            $builder->add($m['key'], ExtraNodeType::class, ['def' => $m, 'locales' => $locales, 'depth' => $depth, 'label' => $m['label']['uk'], 'row_attr' => $attr] + $extra);
         }
         foreach ($def['fields'] as $t) {
             $builder->add('f_' . $t['key'], ExtraNodeType::class, [
@@ -73,16 +80,65 @@ final class ExtraBlockType extends AbstractType
         }
 
         $types = array_column($def['fields'], 'key');
+        // збережене значення, якого вже нема серед варіантів (тип прибрали з паку, глобальний блок перейменували чи
+        // видалили), лишається варіантом вибору: інакше звичайне збереження форми стерло б його разом із даними блока
+        $builder->addEventListener(FormEvents::PRE_SET_DATA, static function (FormEvent $e) use ($meta, $types, $choices, $options, $locales, $depth): void {
+            $row = $e->getData();
+            if (!\is_array($row)) {
+                return;
+            }
+            $form = $e->getForm();
+            $names = array_values(array_filter((array) $options['shared_names'], 'is_string'));
+            $type = (string) ($row['type']['data'] ?? '');
+            $shared = (string) ($row['shared']['data'] ?? '');
+            $add = static function (string $key, array $list) use ($form, $meta, $locales, $depth): void {
+                $m = array_column($meta, null, 'key')[$key];
+                $old = $form->get($key)->getConfig();
+                $form->add($key, ExtraNodeType::class, [
+                    'def' => CustomFields::normalize(['key' => $key, 'type' => 'select', 'label' => $m['label'], 'options' => $list], 'blocks', true),
+                    'locales' => $locales, 'depth' => $depth, 'label' => $m['label']['uk'],
+                    'row_attr' => $old->getOption('row_attr'), 'help' => $old->getOption('help'), 'help_html' => $old->getOption('help_html'),
+                ]);
+            };
+            if ($type !== '' && !\in_array($type, $types, true)) {
+                $add('type', [...$choices, ['value' => $type, 'label' => ['uk' => $type . ' — такого типу нема в паку, дані блока збережено']]]);
+            }
+            if ($shared !== '' && $names !== [] && !\in_array($shared, $names, true)) {
+                $add('shared', [...self::sharedOptions($names, (array) $options['shared_usage']), ['value' => $shared, 'label' => ['uk' => $shared . ' — не знайдено (перейменований або видалений)']]]);
+            }
+        });
+        if ($options['is_shared_page']) {
+            // на службовій сторінці під назвою — записи, на яких стоїть блок
+            $builder->addEventListener(FormEvents::PRE_SET_DATA, static function (FormEvent $e) use ($options): void {
+                $row = $e->getData();
+                $name = \is_array($row) ? (string) ($row['name']['data'] ?? '') : '';
+                if ($name === '') {
+                    return;
+                }
+                $links = array_map(static fn (array $r): string => $r['url'] === null
+                    ? htmlspecialchars($r['label'], \ENT_QUOTES)
+                    : sprintf('<a href="%s">%s</a>', htmlspecialchars($r['url'], \ENT_QUOTES), htmlspecialchars($r['label'], \ENT_QUOTES)), (array) (($options['shared_used_on'])[$name] ?? []));
+                $old = $e->getForm()->get('name')->getConfig();
+                $e->getForm()->add('name', ExtraNodeType::class, [
+                    'def' => $old->getOption('def'), 'locales' => $old->getOption('locales'), 'depth' => $old->getOption('depth'), 'label' => 'Назва глобального блока',
+                    'row_attr' => $old->getOption('row_attr') + ['data-keep-visible' => '1'],
+                    'help' => $links === [] ? 'Поки ніде не стоїть.' : 'Стоїть на: ' . implode(', ', $links), 'help_html' => true,
+                ]);
+            });
+        }
         $builder->addModelTransformer(new CallbackTransformer(
             static function (mixed $row) use ($types): mixed {
                 if (!\is_array($row)) {
                     return $row;
                 }
                 $type = (string) ($row['type']['data'] ?? '');
-                if (isset($row['fields']) && \in_array($type, $types, true)) {
-                    $row['f_' . $type] = $row['fields'];
+                // дані типу, якого нема в паку, лишаються під fields: форма їх не чіпає
+                if (\in_array($type, $types, true)) {
+                    if (isset($row['fields'])) {
+                        $row['f_' . $type] = $row['fields'];
+                    }
+                    unset($row['fields']);
                 }
-                unset($row['fields']);
 
                 return $row;
             },
@@ -91,6 +147,9 @@ final class ExtraBlockType extends AbstractType
                     return $row;
                 }
                 $type = (string) ($row['type']['data'] ?? '');
+                if (\in_array($type, $types, true)) {
+                    unset($row['fields']);
+                }
                 foreach ($types as $t) {
                     if ($t === $type && isset($row['f_' . $t])) {
                         $row['fields'] = $row['f_' . $t];
@@ -103,10 +162,21 @@ final class ExtraBlockType extends AbstractType
         ));
     }
 
+    /**
+     * @param list<string>       $names
+     * @param array<string, int> $usage
+     *
+     * @return list<array{value: string, label: array{uk: string}}>
+     */
+    private static function sharedOptions(array $names, array $usage): array
+    {
+        return array_map(static fn (string $n): array => ['value' => $n, 'label' => ['uk' => $n . ' (використано: ' . (int) ($usage[$n] ?? 0) . ')']], $names);
+    }
+
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setRequired('def');
-        $resolver->setDefaults(['shared_names' => [], 'shared_usage' => [], 'is_shared_page' => false, 'locales' => ['uk', 'ru'], 'depth' => 1, 'required' => false, 'data_class' => null, 'label' => false]);
+        $resolver->setDefaults(['shared_edit_url' => null, 'shared_used_on' => [], 'shared_names' => [], 'shared_usage' => [], 'is_shared_page' => false, 'locales' => ['uk', 'ru'], 'depth' => 1, 'required' => false, 'data_class' => null, 'label' => false]);
         $resolver->setAllowedTypes('def', 'array');
         $resolver->setAllowedTypes('depth', 'int');
     }

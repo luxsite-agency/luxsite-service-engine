@@ -19,6 +19,9 @@ use Symfony\Component\Validator\Constraints as Assert;
  */
 trait PublicPageFieldsTrait
 {
+    use H1FieldsTrait;
+    use NoindexTrait;
+
     #[ORM\Column(length: 160, nullable: true)]
     #[Assert\Regex(pattern: '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', message: 'Слаг — лише латиниця в нижньому регістрі, цифри й дефіс.')]
     private ?string $slugUk = null;
@@ -59,25 +62,6 @@ trait PublicPageFieldsTrait
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $metaDescEs = null;
 
-    #[ORM\Column(length: 255, nullable: true)]
-    private ?string $h1Uk = null;
-
-    #[ORM\Column(length: 255, nullable: true)]
-    private ?string $h1Ru = null;
-
-    #[ORM\Column(length: 255, nullable: true)]
-    private ?string $h1En = null;
-
-    #[ORM\Column(length: 255, nullable: true)]
-    private ?string $h1Es = null;
-
-    /** Поза індексом: meta robots noindex, follow + X-Robots-Tag, без sitemap.xml */
-    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
-    private bool $noindex = false;
-
-    /** Заголовок запису мовою (назва кейса, ім'я майстра): фолбек H1 і крихт */
-    abstract public function pageTitle(string $locale): string;
-
     /** Чи має запис публічну сторінку: є слаг uk (адреса без нього не будується) */
     public function hasPublicPage(): bool
     {
@@ -88,12 +72,6 @@ trait PublicPageFieldsTrait
     public function slug(string $locale): string
     {
         return (string) $this->loc('slug', $locale);
-    }
-
-    /** H1 мовою: свій H1 > заголовок */
-    public function h1(string $locale): string
-    {
-        return (string) ($this->locRaw('h1', $locale) ?: $this->pageTitle($locale));
     }
 
     public function getSlugUk(): ?string
@@ -238,72 +216,5 @@ trait PublicPageFieldsTrait
         $this->metaDescEs = $v;
 
         return $this;
-    }
-
-    public function getH1Uk(): ?string
-    {
-        return $this->h1Uk;
-    }
-
-    public function setH1Uk(?string $v): self
-    {
-        $this->h1Uk = self::blankToNull($v);
-
-        return $this;
-    }
-
-    public function getH1Ru(): ?string
-    {
-        return $this->h1Ru;
-    }
-
-    public function setH1Ru(?string $v): self
-    {
-        $this->h1Ru = self::blankToNull($v);
-
-        return $this;
-    }
-
-    public function getH1En(): ?string
-    {
-        return $this->h1En;
-    }
-
-    public function setH1En(?string $v): self
-    {
-        $this->h1En = self::blankToNull($v);
-
-        return $this;
-    }
-
-    public function getH1Es(): ?string
-    {
-        return $this->h1Es;
-    }
-
-    public function setH1Es(?string $v): self
-    {
-        $this->h1Es = self::blankToNull($v);
-
-        return $this;
-    }
-
-    public function isNoindex(): bool
-    {
-        return $this->noindex;
-    }
-
-    public function setNoindex(bool $noindex): self
-    {
-        $this->noindex = $noindex;
-
-        return $this;
-    }
-
-    private static function blankToNull(?string $v): ?string
-    {
-        $v = $v !== null ? trim($v) : null;
-
-        return $v === '' ? null : $v;
     }
 }

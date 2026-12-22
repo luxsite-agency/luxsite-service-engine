@@ -53,13 +53,13 @@ trait ExtraTabsTrait
         $stash = new \ArrayObject();
 
         if ($blocks !== []) {
-            yield FormField::addTab('Блоки', 'fa fa-cubes');
+            yield AdminTabs::blocks();
             yield Field::new('extra', false)->hideOnIndex()->setColumns(12)->setFormType(ExtraFieldsType::class)
                 ->setFormTypeOptions(['record_type' => $recordType, 'only' => 'blocks', 'stash' => $stash])
                 ->setHelp('Блоки сторінки: додати, вимкнути, переставити. Типи блоків задає пак (app.custom_fields.' . $recordType . ').');
         }
         if ($plain !== []) {
-            yield FormField::addTab('Додаткові поля', 'fa fa-list');
+            yield AdminTabs::extra();
             // коли блоків нема, це та сама єдина форма, що й раніше
             yield Field::new($blocks === [] ? 'extra' : 'extraPlain', 'Додаткові поля')->hideOnIndex()->setColumns(12)->setFormType(ExtraFieldsType::class)
                 ->setFormTypeOptions(['record_type' => $recordType, 'only' => $blocks === [] ? 'all' : 'plain', 'stash' => $stash] + ($blocks === [] ? [] : ['property_path' => 'extra']))

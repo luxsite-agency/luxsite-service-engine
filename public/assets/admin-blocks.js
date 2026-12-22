@@ -1,4 +1,5 @@
-/* Умовні поля додаткових полів (app.custom_fields): show_if і вибір типу блока в blocks.
+/* Умовні поля додаткових полів (app.custom_fields): show_if і вибір типу блока в blocks; картки блоків (тип і вміст
+ * вгорі, службові поля в згортці «Налаштування блока», порядок перетягуванням) і вибір записів поля records.
  *
  * Рядок форми з data-show-if='{"field":"kind","equals":["a","b"]}' видно, коли сусіднє поле (рядок із data-field="kind"
  * в тому ж контейнері) має одне з значень; без equals - коли воно заповнене. Значення не стираються: сервер при показі
@@ -44,20 +45,13 @@
             }
             var v = valueOf(sibling);
             var show = cond.empty ? v === '' : ((cond.equals && cond.equals.length) ? cond.equals.indexOf(v) !== -1 : v !== '');
-            el.style.display = show ? '' : 'none';
+            el.classList.toggle('d-none', !show);
         });
     }
 
     /* Картки блоків: у згорнутому заголовку видно тип, назву, глобальний/вимкнений і мови. Рядок blocks розпізнається за
-       службовими полями type і disabled (ExtraBlockType); заголовок і колір смужки читаються з уже введених значень. */
-    var STYLE = '.blk-item .form-collection-item-collapse-marker{display:none}.blk-item,.blk-item .accordion-item{width:100%;max-width:100%}@media (min-width:1281px){.blk-item,.blk-item .accordion-item{max-width:60rem}}.blk-item .accordion-button{width:100%}' +
-        '.blk-item .accordion-header{display:flex;align-items:stretch}.blk-item .accordion-header .accordion-button{flex:1 1 auto;width:auto}.blk-item .field-collection-delete-button{position:static;flex:0 0 auto;align-self:center;margin:0 .5rem}.blk-grip{flex:0 0 2.25rem;display:flex;align-items:center;justify-content:center;cursor:grab;color:#8a8f98;font-size:1.3rem;line-height:1;user-select:none;border-right:1px solid #dee2e6}.blk-grip:hover{background:#f1f3f5;color:#495057}.blk-item.is-dragging{opacity:.4}.blk-item.drop-before{box-shadow:0 -4px 0 0 #0d6efd}.blk-item.drop-after{box-shadow:0 4px 0 0 #0d6efd}' +
-        '.blk-item{border-left:4px solid var(--blk-color,#6c757d);border-radius:.375rem;margin-bottom:.5rem;background:var(--bs-body-bg,#fff)}' +
-        '.blk-item .accordion-button{gap:.5rem}.blk-title{font-weight:600}.blk-name{color:#6c757d}' +
-        '.blk-badge{font-size:.7rem;font-weight:600;padding:.15rem .45rem;border-radius:1rem;background:#e9ecef;color:#495057}' +
-        '.blk-badge.is-shared{background:#e0ecff;color:#1d4ed8}.blk-badge.is-off{background:#fde8e8;color:#b91c1c}' +
-        '.blk-item.is-off .blk-title,.blk-item.is-off .blk-name{opacity:.55;text-decoration:line-through}';
-
+       службовими полями type і disabled (ExtraBlockType); заголовок і колір смужки читаються з уже введених значень.
+       Стилі — в assets/admin.css. */
     function field(item, name) {
         return item.querySelector('[data-field="' + name + '"]');
     }
@@ -84,7 +78,7 @@
 
     function badge(text, cls) {
         var b = document.createElement('span');
-        b.className = 'blk-badge' + (cls ? ' ' + cls : '');
+        b.className = 'badge badge-' + (cls || 'secondary');
         b.textContent = text;
         return b;
     }
@@ -105,11 +99,222 @@
         return {name: name, count: parseInt(map[name], 10) || 0};
     }
 
+    /* Службові поля блока (вимкнути, мови, назва, глобальний) — у згортці під вмістом. Вгорі лишаються тип і вміст,
+     * у посилання на глобальний блок — його вибір; на службовій сторінці — назва (data-keep-visible). */
+    function settings(item, shared) {
+        var typeRow = field(item, 'type');
+        var box = typeRow.parentElement.parentElement;
+        var details = box.querySelector(':scope > .blk-settings');
+        if (!details) {
+            details = document.createElement('details');
+            details.className = 'blk-settings mt-3 pt-2 border-top w-100';
+            var summary = document.createElement('summary');
+            summary.className = 'mb-2 small text-body-secondary';
+            summary.textContent = 'Налаштування блока';
+            details.appendChild(summary);
+            box.appendChild(details);
+        }
+        ['disabled', 'langs', 'name', 'shared', 'make_shared', 'make_own'].forEach(function (key) {
+            var row = field(item, key);
+            if (!row) {
+                return;
+            }
+            var wrap = row.parentElement;
+            var top = row.hasAttribute('data-keep-visible') || (key === 'shared' && shared);
+            if (top && wrap.parentElement !== box) {
+                box.insertBefore(wrap, details);
+            } else if (!top && wrap.parentElement !== details) {
+                // у порядку списку, щоб поле, яке повернулось згори, стало на своє місце
+                details.appendChild(wrap);
+            }
+        });
+        var link = item.querySelector('.blk-edit-shared');
+        if (link) {
+            link.classList.toggle('d-none', !shared);
+            var chosen = field(item, 'shared').querySelector('select, input');
+            var base = link.getAttribute('data-base') || link.getAttribute('href');
+            link.setAttribute('data-base', base);
+            if (chosen && chosen.value) {
+                // ?blk=<назва>: службова сторінка відкриє й покаже саме цей блок
+                var url = new URL(base, window.location.href);
+                url.searchParams.set('blk', chosen.value);
+                link.setAttribute('href', url.toString());
+            } else {
+                link.setAttribute('href', base);
+            }
+        }
+        // поле з помилкою не має ховатись у згорнутому блоці
+        if (details.querySelector('.is-invalid, .invalid-feedback')) {
+            details.open = true;
+        }
+    }
+
+    /* Поле records: <select multiple>, порядок option = порядок показу. Замість нього — обрані зі стрілками й пошук. */
+    function records(select) {
+        if (select.getAttribute('data-records-ready')) {
+            return;
+        }
+        select.setAttribute('data-records-ready', '1');
+        select.classList.add('d-none');
+        var root = document.createElement('div');
+        var list = document.createElement('ol');
+        list.className = 'list-group mb-2';
+        var search = document.createElement('input');
+        search.type = 'search';
+        search.className = 'form-control';
+        search.placeholder = 'Додати: почніть вводити імʼя чи назву…';
+        search.setAttribute('aria-label', 'Пошук запису, який додати');
+        var found = document.createElement('div');
+        found.className = 'rec-found list-group mt-1';
+        root.appendChild(list);
+        root.appendChild(search);
+        root.appendChild(found);
+        select.parentNode.insertBefore(root, select.nextSibling);
+
+        function chosen() {
+            return Array.prototype.filter.call(select.options, function (o) { return o.selected; });
+        }
+        // клік по знайденому не забирає фокус із пошуку (Safari не фокусує кнопки, і список зник би до click)
+        found.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+        });
+        function changed() {
+            draw();
+            select.dispatchEvent(new Event('change', {bubbles: true}));
+        }
+        function button(text, title, action, off, cls) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = cls || 'btn btn-sm btn-link';
+            b.textContent = text;
+            b.title = title;
+            b.setAttribute('aria-label', title);
+            b.disabled = !!off;
+            b.addEventListener('click', action);
+            return b;
+        }
+        function draw() {
+            var picked = chosen();
+            list.textContent = '';
+            picked.forEach(function (option, i) {
+                var li = document.createElement('li');
+                li.className = 'list-group-item d-flex align-items-center gap-1';
+                var label = document.createElement('span');
+                label.className = 'flex-grow-1';
+                label.textContent = (i + 1) + '. ' + option.text;
+                li.appendChild(label);
+                li.appendChild(button('↑', 'Вище', function () { select.insertBefore(option, picked[i - 1]); changed(); }, i === 0));
+                li.appendChild(button('↓', 'Нижче', function () { select.insertBefore(picked[i + 1], option); changed(); }, i === picked.length - 1));
+                li.appendChild(button('✕', 'Прибрати', function () { option.selected = false; changed(); }));
+                list.appendChild(li);
+            });
+            if (!picked.length) {
+                var empty = document.createElement('li');
+                empty.className = 'list-group-item small text-body-secondary';
+                empty.textContent = select.options.length ? 'Нікого не обрано.' : 'Записів цього типу на сайті ще нема.';
+                list.appendChild(empty);
+            }
+            offer();
+        }
+        function offer() {
+            var q = search.value.trim().toLowerCase();
+            found.textContent = '';
+            if (!q && document.activeElement !== search) {
+                return;
+            }
+            Array.prototype.forEach.call(select.options, function (option) {
+                if (option.selected || option.text.toLowerCase().indexOf(q) === -1) {
+                    return;
+                }
+                found.appendChild(button('+ ' + option.text, 'Додати ' + option.text, function () {
+                    // доданий стає останнім
+                    select.appendChild(option);
+                    option.selected = true;
+                    search.value = '';
+                    changed();
+                    // список лишається відкритим: людей зазвичай додають кількох поспіль
+                    search.focus();
+                    offer();
+                }, false, 'list-group-item list-group-item-action'));
+            });
+        }
+        search.addEventListener('input', offer);
+        search.addEventListener('focus', offer);
+        search.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                var first = found.querySelector('button');
+                if (first) {
+                    first.click();
+                }
+            } else if (e.key === 'Escape') {
+                search.value = '';
+                search.blur();
+                found.textContent = '';
+            }
+        });
+        root.addEventListener('focusout', function (e) {
+            if (!root.contains(e.relatedTarget)) {
+                search.value = '';
+                found.textContent = '';
+            }
+        });
+        draw();
+    }
+
+    /* Власний заголовок картки замість дампа EasyAdmin («Array (2 items)»). */
+    function headOf(btn) {
+        Array.prototype.slice.call(btn.childNodes).forEach(function (n) {
+            if (n.nodeType === 3 && n.textContent.trim() !== '') {
+                btn.removeChild(n);
+            }
+        });
+        var holder = btn.querySelector('.blk-head');
+        if (!holder) {
+            holder = document.createElement('span');
+            holder.className = 'blk-head d-flex flex-wrap align-items-center gap-2';
+            btn.appendChild(holder);
+        }
+        holder.textContent = '';
+        return holder;
+    }
+
+    /* Перший заповнений текст елемента списку чи галереї. */
+    function firstText(item) {
+        var controls = item.querySelectorAll('textarea, input:not([type]), input[type=text], input[type=url], input[type=number]');
+        for (var i = 0; i < controls.length; i++) {
+            var v = controls[i].value.replace(/<[^>]*>|&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+            if (v) {
+                if (/^(\/|https?:\/\/)\S+$/.test(v)) {
+                    v = v.replace(/\/+$/, '').split('/').pop() || v;
+                }
+                return v.length > 70 ? v.slice(0, 70) + '…' : v;
+            }
+        }
+        return '';
+    }
+
+    function decorateElement(item, btn) {
+        var number = Array.prototype.filter.call(item.parentNode.children, function (c) {
+            return c.classList.contains('field-collection-item');
+        }).indexOf(item) + 1;
+        var title = document.createElement('span');
+        title.className = 'blk-title fw-semibold';
+        title.textContent = number + '. ' + (firstText(item) || 'порожній елемент');
+        headOf(btn).appendChild(title);
+    }
+
     function decorate(item) {
         var typeRow = field(item, 'type');
         var offRow = field(item, 'disabled');
         var btn = item.querySelector('.accordion-button');
-        if (!typeRow || !offRow || !btn) {
+        if (!btn) {
+            return;
+        }
+        if (!typeRow || !offRow || typeRow.closest('.field-collection-item') !== item) {
+            if (item.closest('[data-extra-fields]')) {
+                decorateElement(item, btn);
+            }
             return;
         }
         item.classList.add('blk-item');
@@ -124,12 +329,6 @@
         item.style.setProperty('--blk-color', 'hsl(' + hue(shared ? 'shared' : type || 'new') + ',55%,48%)');
         item.classList.toggle('is-off', off);
 
-        // EasyAdmin пише в заголовок дамп запису («Array (2 items)»): лишаємо лише власний заголовок
-        Array.prototype.slice.call(btn.childNodes).forEach(function (n) {
-            if (n.nodeType === 3 && n.textContent.trim() !== '') {
-                btn.removeChild(n);
-            }
-        });
         var head = btn.parentNode;
         if (!head.querySelector(':scope > .blk-grip')) {
             var grip = document.createElement('span');
@@ -138,47 +337,42 @@
             grip.textContent = '⠿';
             head.insertBefore(grip, btn);
         }
-        var holder = btn.querySelector('.blk-head');
-        if (!holder) {
-            holder = document.createElement('span');
-            holder.className = 'blk-head d-flex flex-wrap align-items-center gap-2';
-            btn.appendChild(holder);
-        }
-        holder.textContent = '';
+        var holder = headOf(btn);
         var title = document.createElement('span');
-        title.className = 'blk-title';
+        title.className = 'blk-title fw-semibold';
         title.textContent = shared ? 'Глобальний блок' : (type || 'Новий блок (оберіть тип)');
         holder.appendChild(title);
         var label = shared || name;
         if (label) {
             var n = document.createElement('span');
-            n.className = 'blk-name';
+            n.className = 'blk-name text-body-secondary';
             n.textContent = '· ' + label;
             holder.appendChild(n);
         }
         if (shared) {
-            holder.appendChild(badge('глобальний', 'is-shared'));
+            holder.appendChild(badge('глобальний', 'primary'));
         }
         var used = shared ? {count: 0} : usedBy(item);
         item.setAttribute('data-used', used.count);
         if (used.count > 0) {
-            holder.appendChild(badge('глобальний, використано: ' + used.count, 'is-shared'));
+            holder.appendChild(badge('глобальний, використано: ' + used.count, 'primary'));
         }
         if (off) {
-            holder.appendChild(badge('вимкнений', 'is-off'));
+            holder.appendChild(badge('вимкнений', 'danger'));
         }
         if (langs.length) {
             holder.appendChild(badge(langs.join(', ')));
         }
+        settings(item, shared);
         // глобальний блок бере тип і дані з службової сторінки: власні поля не потрібні
         Array.prototype.forEach.call(item.querySelectorAll('[data-field]'), function (row) {
             var k = row.getAttribute('data-field');
             if (k === 'type' || k.indexOf('f_') === 0) {
                 row.setAttribute('data-shared-hide', shared ? '1' : '');
                 if (shared) {
-                    row.style.display = 'none';
+                    row.classList.add('d-none');
                 } else if (k === 'type') {
-                    row.style.display = '';
+                    row.classList.remove('d-none');
                 }
             }
         });
@@ -186,20 +380,23 @@
 
     function decorateAll() {
         document.querySelectorAll('.field-collection-item').forEach(decorate);
+        document.querySelectorAll('select[data-records-picker]').forEach(records);
     }
 
-    /* Видалення блока: завжди підтвердження; для глобального блока, що використовується, — з кількістю записів. */
+    /* Видалення блока чи елемента в ньому: завжди підтвердження; для глобального блока, що використовується, — з кількістю
+     * записів. */
     document.addEventListener('click', function (e) {
         var btn = e.target.closest ? e.target.closest('.field-collection-delete-button') : null;
-        var item = btn ? btn.closest('.blk-item') : null;
-        if (!item) {
+        // найближчий елемент, а не блок: кошик вкладеного рядка питає про рядок
+        var item = btn ? btn.closest('.field-collection-item') : null;
+        if (!item || !item.closest('[data-extra-fields]')) {
             return;
         }
         var n = parseInt(item.getAttribute('data-used'), 10) || 0;
-        var title = (item.querySelector('.blk-head') || {}).textContent || 'блок';
+        var title = Array.prototype.map.call((item.querySelector('.blk-head') || {children: []}).children, function (part) { return part.textContent; }).join(' ') || 'блок';
         var msg = n > 0
             ? 'Глобальний блок «' + usedBy(item).name + '» використовується на записах: ' + n + '. Після видалення вони перестануть його показувати. Видалити?'
-            : 'Видалити блок «' + title.trim() + '»?';
+            : 'Видалити ' + (item.classList.contains('blk-item') ? 'блок' : 'елемент') + ' «' + title.trim() + '»?';
         if (!window.confirm(msg)) {
             e.preventDefault();
             e.stopImmediatePropagation();
@@ -207,25 +404,9 @@
     }, true);
 
 
-    /* Перетягування блоків за ручку. Порядок у збереженні = індекс у name полів, тому після скидання
-     * перенумеровуємо name усередині кожної картки (id не чіпаємо: вони лишаються унікальними). */
+    /* Перетягування блоків за ручку. Переставляються лише картки: імена полів не міняються, порядок сервер бере з
+     * порядку, в якому браузер надсилає поля (ExtraNodeType::keepSentOrder). */
     var dragged = null;
-
-    function prefixOf(item) {
-        var holder = item.closest('[data-prototype]');
-        var m = holder ? /name="([^"]*?)__blk\d+__/.exec(holder.getAttribute('data-prototype') || '') : null;
-        return m ? m[1] : null;
-    }
-
-    function renumber(box, prefix) {
-        var items = Array.prototype.filter.call(box.children, function (el) { return el.classList.contains('field-collection-item'); });
-        var re = new RegExp('^' + prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\d+)(?=\\])');
-        items.forEach(function (it, i) {
-            it.querySelectorAll('[name]').forEach(function (el) {
-                el.setAttribute('name', el.getAttribute('name').replace(re, prefix + i));
-            });
-        });
-    }
 
     document.addEventListener('mousedown', function (e) {
         var grip = e.target.closest ? e.target.closest('.blk-grip') : null;
@@ -287,23 +468,74 @@
         item.draggable = false;
         item.classList.remove('is-dragging');
         clearMarks();
-        var prefix = prefixOf(item);
-        if (prefix) {
-            renumber(item.parentNode, prefix);
-        }
     });
 
     function init() {
-        var st = document.createElement('style');
-        st.textContent = STYLE;
-        document.head.appendChild(st);
         var watch = {childList: true, subtree: true};
-        var obs = new MutationObserver(function () { run(); });
+        // повний обхід — лише коли зʼявились чи зникли картки або поля (редактор коду міняє DOM на кожну літеру)
+        var parts = '.field-collection-item, [data-field], [data-show-if], select[data-records-picker]';
+        var relevant = function (node) {
+            return node.nodeType === 1 && (node.matches(parts) || node.querySelector(parts) !== null);
+        };
+        var obs = new MutationObserver(function (changes) {
+            if (changes.some(function (c) {
+                return Array.prototype.some.call(c.addedNodes, relevant) || Array.prototype.some.call(c.removedNodes, relevant);
+            })) {
+                run();
+            }
+        });
         // run сам змінює DOM (заголовки карток): на час запуску спостерігач вимкнено, інакше нескінченний цикл
         var run = function () { obs.disconnect(); refresh(document); decorateAll(); obs.observe(document.body, watch); };
+        // набір тексту й вибір оновлюють лише свій блок: повний обхід сторінки з сотнями полів гальмував кожну літеру
+        var local = function (e) {
+            var t = e.target;
+            if (!t.closest || t.type === 'search' || !t.closest('[data-extra-fields]')) {
+                return;
+            }
+            var items = [];
+            for (var it = t.closest('.field-collection-item'); it; it = it.parentElement.closest('.field-collection-item')) {
+                items.push(it);
+            }
+            obs.disconnect();
+            refresh(items.length ? items[items.length - 1] : t.closest('[data-extra-fields]'));
+            items.forEach(decorate);
+            obs.observe(document.body, watch);
+        };
         run();
-        document.addEventListener('change', run);
-        document.addEventListener('input', run);
+        // службову сторінку глобальних блоків відкривають заради блоків: одразу їхня вкладка
+        var shared = document.querySelector('[data-extra-fields="shared"]');
+        var pane = shared ? shared.closest('.tab-pane') : null;
+        if (pane && pane.id && !window.location.hash) {
+            var tab = document.querySelector('[data-bs-toggle="tab"][href="#' + pane.id + '"], [data-bs-toggle="tab"][data-bs-target="#' + pane.id + '"]');
+            if (tab) {
+                tab.click();
+            }
+            // ?blk=<назва> — прийшли з «Редагувати глобальний блок»: показуємо саме його; інакше сторінка з початку
+            var wanted = new URLSearchParams(window.location.search).get('blk');
+            var show = function () {
+                var block = wanted && Array.prototype.filter.call(pane.querySelectorAll('.blk-item'), function (item) {
+                    var input = (field(item, 'name') || item).querySelector('input');
+                    return input && input.value === wanted;
+                })[0];
+                if (!block) {
+                    window.scrollTo(0, 0);
+                    return;
+                }
+                var toggle = block.querySelector('.accordion-button');
+                if (toggle.classList.contains('collapsed')) {
+                    toggle.click();
+                }
+                block.scrollIntoView({block: 'start'});
+            };
+            // після власних прокруток EasyAdmin і браузера
+            if (document.readyState === 'complete') {
+                setTimeout(show, 100);
+            } else {
+                window.addEventListener('load', function () { setTimeout(show, 100); });
+            }
+        }
+        document.addEventListener('change', local);
+        document.addEventListener('input', local);
     }
 
     if (document.readyState === 'loading') {

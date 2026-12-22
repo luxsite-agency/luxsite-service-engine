@@ -13,8 +13,11 @@ use App\Entity\ServicePage;
 use App\Entity\ServicePost;
 use App\Entity\ServiceTeamMember;
 use App\Entity\ServiceWork;
+use App\Entity\ServiceSite;
+use App\EventSubscriber\ServiceHostSubscriber;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * Додаткові поля записів, які описує пак (app.custom_fields), без нових колонок і коду:
@@ -22,7 +25,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *   app.custom_fields:
  *       item:                                   # тип запису: item (послуга), post (стаття), category (розділ), page (сторінка), work (робота/кейс), member (майстер команди)
  *           - key: tonnage                      # [a-z0-9_]; значення — ExtraFieldsTrait::$extra[key] (ExtraTree)
- *             type: text                        # text (за умовчанням) | textarea | html | string | select | url | number | checkbox | image | file | gallery | link | group | list | blocks
+ *             type: text                        # text (за умовчанням) | textarea | html | string | select | url | number | checkbox | image | file | gallery | link | group | list | blocks | records
  *             label: { uk: Вантажопідйомність, ru: Грузоподъёмность }
  *             suffix: { uk: ' т', ru: ' т' }    # дописується при показі (text, textarea, html, number)
  *             localized: true                   # text/textarea/html: true = окремі значення uk/ru/en…; false = одне (ru бере його ж)
@@ -31,6 +34,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *             options: [{value: a, label: {uk: А}}]       # select; або скорочено {a: А, b: Б}
  *             fields: [ {key, type, …} ]        # group і list: підполя, ті самі ключі опису; вкладеність довільна (list у list)
  *             show_if: {field: <сусіднє підполе>, equals: <значення|список>}   # підполе видно лише за умови (без equals — коли сусіднє заповнене)
+ *             of: member                        # records: тип записів, які редактор обирає прямо тут (ключі Relations::TYPES), порядок зберігається
  *             types: [ {key, label, fields} ]   # blocks: типи блоків; shared: {page: slug} — службова сторінка з глобальними блоками (docs/site-pack.md)
  *
  * Типи: select, url, number, checkbox, image, file — одне значення на всі мови; gallery — список зображень; link — група
@@ -50,7 +54,7 @@ final class CustomFields
     public const array SCALAR_TYPES = ['select', 'url', 'number', 'checkbox', 'image', 'file', 'string'];
 
     /** Структури: {data: список|мапа} */
-    public const array STRUCT_TYPES = ['gallery', 'link', 'group', 'list', 'blocks', 'langs'];
+    public const array STRUCT_TYPES = ['gallery', 'link', 'group', 'list', 'blocks', 'langs', 'records'];
 
     /** Типи, що можуть мати окреме значення для кожної мови (localized: true): {data: {uk: вузол, ru: вузол…}}; у link мовний лише url */
     public const array LOCALIZABLE_TYPES = ['select', 'url', 'image', 'file', 'gallery', 'list'];
@@ -69,6 +73,7 @@ final class CustomFields
         #[Autowire('%app.custom_fields%')]
         array $config = [],
         private readonly ?EntityManagerInterface $em = null,
+        private readonly ?RequestStack $requests = null,
     ) {
         $defs = [];
         foreach ($config as $type => $fields) {
@@ -99,6 +104,14 @@ final class CustomFields
         if (!\in_array($type, [...self::LANG_TYPES, ...self::SCALAR_TYPES, ...self::STRUCT_TYPES], true)) {
             throw new \InvalidArgumentException(sprintf('%s.%s: невідомий тип «%s».', $path, $key, $type));
         }
+        $of = null;
+        if ($type === 'records') {
+            $of = (string) ($f['of'] ?? '');
+            if (!isset(Relations::TYPES[$of])) {
+                throw new \InvalidArgumentException(sprintf('%s.%s: для records потрібен of: %s.', $path, $key, implode(' | ', array_keys(Relations::TYPES))));
+            }
+        }
+
         $label = (array) ($f['label'] ?? []);
         $suffix = (array) ($f['suffix'] ?? []);
 
@@ -185,6 +198,7 @@ final class CustomFields
             'categories' => array_values(array_map('strval', (array) ($f['categories'] ?? []))),
             'options' => $options,
             'fields' => $fields,
+            'of' => $of,
         ];
     }
 
@@ -296,10 +310,75 @@ final class CustomFields
             } elseif ($scalar && $def['type'] === 'number') {
                 $value = $raw . $def['suffix'][$lang];
             }
-            $out[] = ['key' => $def['key'], 'label' => $def['label'][$lang], 'value' => $value, 'raw' => $raw, 'filter' => $def['filter'], 'type' => $def['type'], 'data' => $data];
+            $row = ['key' => $def['key'], 'label' => $def['label'][$lang], 'value' => $value, 'raw' => $raw, 'filter' => $def['filter'], 'type' => $def['type'], 'data' => $data];
+            if (!$scalar) {
+                // структури (blocks, list, gallery, records…): що з них показати типовому шаблону (services/partials/_parts.html.twig)
+                $row['parts'] = $this->parts($def, $data);
+            }
+            $out[] = $row;
         }
 
         return $out;
+    }
+
+    /**
+     * Показуваний вміст структурного значення (результату resolve) у порядку полів паку: тексти, html, зображення,
+     * посилання й записи. Перемикачі (select, checkbox, number) — налаштування блока, не вміст.
+     *
+     * @param array<string, mixed> $def
+     *
+     * @return list<array{kind: string, value: mixed}>
+     */
+    private function parts(array $def, mixed $data): array
+    {
+        if ($data === null || $data === '' || $data === []) {
+            return [];
+        }
+        switch ($def['type']) {
+            case 'text':
+            case 'textarea':
+            case 'string':
+                return \is_scalar($data) ? [['kind' => 'text', 'value' => (string) $data]] : [];
+            case 'html':
+                return \is_scalar($data) ? [['kind' => 'html', 'value' => (string) $data]] : [];
+            case 'image':
+                return \is_string($data) ? [['kind' => 'image', 'value' => $data]] : [];
+            case 'gallery':
+                return array_values(array_map(static fn ($v): array => ['kind' => 'image', 'value' => (string) $v], (array) $data));
+            case 'file':
+            case 'url':
+                return \is_string($data) ? [['kind' => 'link', 'value' => ['url' => $data, 'title' => basename($data)]]] : [];
+            case 'link':
+                return isset($data['url']) ? [['kind' => 'link', 'value' => $data + ['title' => $data['url']]]] : [];
+            case 'records':
+                return [['kind' => 'records', 'value' => $data]];
+            case 'group':
+                $out = [];
+                foreach ($def['fields'] as $sub) {
+                    $out = [...$out, ...$this->parts($sub, $data[$sub['key']] ?? null)];
+                }
+
+                return $out;
+            case 'list':
+                $out = [];
+                foreach ((array) $data as $row) {
+                    $out = [...$out, ...$this->parts(['type' => 'group'] + $def, $row)];
+                }
+
+                return $out;
+            case 'blocks':
+                $types = array_column($def['fields'], null, 'key');
+                $out = [];
+                foreach ((array) $data as $block) {
+                    if (isset($types[$block['type']])) {
+                        $out = [...$out, ...$this->parts($types[$block['type']], $block['data'])];
+                    }
+                }
+
+                return $out;
+        }
+
+        return [];
     }
 
     /** Значення одного поля запису мовою сторінки (рядок, список чи вкладена мапа); null — не заповнено або поля нема. */
@@ -352,6 +431,8 @@ final class CustomFields
             'group', 'link' => $this->resolveRow($def['fields'], $data, $lang, $entity),
             'list' => $this->resolveRows($def['fields'], $data, $lang, $entity),
             'blocks' => $this->resolveBlocks($def, $data, $lang, $entity),
+            // посилання на записи в обраному порядку; самі записи — Twig records()
+            'records' => array_values(array_map(static fn ($id): string => $def['of'] . ':' . $id, array_filter($data, static fn ($id): bool => \is_scalar($id) && ctype_digit((string) $id)))),
             default => $data,
         };
     }
@@ -546,9 +627,27 @@ final class CustomFields
         return $this->sharedCache[$cacheKey];
     }
 
-    private function siteOf(object $entity): ?\App\Entity\ServiceSite
+    /**
+     * Сайт запису: власний або через місто. Запис без міста (кейс «для всіх міст») — сайт запиту, інакше сайт його
+     * послуги, інакше єдиний сайт розгортання; null — визначити нема з чого.
+     */
+    public function siteOf(object $entity): ?ServiceSite
     {
-        return method_exists($entity, 'getSite') ? $entity->getSite() : (method_exists($entity, 'getCity') ? $entity->getCity()?->getSite() : null);
+        $own = method_exists($entity, 'getSite') ? $entity->getSite() : (method_exists($entity, 'getCity') ? $entity->getCity()?->getSite() : null);
+        if ($own !== null) {
+            return $own;
+        }
+        $current = $this->requests?->getMainRequest()?->attributes->get(ServiceHostSubscriber::ATTR_SITE);
+        if ($current instanceof ServiceSite) {
+            return $current;
+        }
+        $fromItem = method_exists($entity, 'getItem') ? $entity->getItem()?->getSite() : null;
+        if ($fromItem !== null) {
+            return $fromItem;
+        }
+        $sites = $this->em?->getRepository(ServiceSite::class)->findBy([], null, 2) ?? [];
+
+        return \count($sites) === 1 ? $sites[0] : null;
     }
 
     /** Службова сторінка з глобальними блоками сайту запису. @param array<string, mixed> $def */
@@ -585,16 +684,26 @@ final class CustomFields
      */
     public function sharedUsage(object $entity, string $recordType): array
     {
+        return array_map(static fn (array $names): array => array_map(\count(...), $names), $this->sharedUsedOn($entity, $recordType));
+    }
+
+    /**
+     * Самі записи, на яких стоїть кожен глобальний блок: {ключ поля blocks: {назва: [запис…]}}.
+     *
+     * @return array<string, array<string, list<object>>>
+     */
+    public function sharedUsedOn(object $entity, string $recordType): array
+    {
         // форма редагування збирає це кілька разів за запит (закладки «Блоки» і «Додаткові поля»): рахуємо один раз
         $key = $recordType . '#' . ($this->siteOf($entity)?->getId() ?? 0);
 
         return $this->usageMemo[$key] ??= $this->computeSharedUsage($entity, $recordType);
     }
 
-    /** @var array<string, array<string, array<string, int>>> */
+    /** @var array<string, array<string, array<string, list<object>>>> */
     private array $usageMemo = [];
 
-    /** @return array<string, array<string, int>> */
+    /** @return array<string, array<string, list<object>>> */
     private function computeSharedUsage(object $entity, string $recordType): array
     {
         $site = $this->siteOf($entity);
@@ -615,7 +724,8 @@ final class CustomFields
         foreach ([ServiceItem::class, ServiceCategory::class, ServicePage::class, ServicePost::class, ServiceWork::class, ServiceTeamMember::class] as $class) {
             $q = $this->em->createQueryBuilder()->select('e')->from($class, 'e')->where('e.extra LIKE :m')->setParameter('m', '%"shared"%');
             foreach ($q->getQuery()->toIterable() as $e) {
-                if ($this->siteOf($e)?->getId() !== $site->getId()) {
+                $own = $this->siteOf($e);
+                if ($own !== null && $own->getId() !== $site->getId()) {
                     continue;
                 }
                 foreach ($keys as $key) {
@@ -627,13 +737,28 @@ final class CustomFields
                         }
                     }
                     foreach (array_keys($names) as $n) {
-                        $out[$key][$n] = ($out[$key][$n] ?? 0) + 1;
+                        $out[$key][$n][] = $e;
                     }
                 }
             }
         }
 
         return $out;
+    }
+
+    /** Slug-и службових сторінок з глобальними блоками, описані паком (меню «Глобальні блоки»). @return list<string> */
+    public function sharedPageSlugs(): array
+    {
+        $out = [];
+        foreach ($this->defs as $defs) {
+            foreach ($defs as $def) {
+                if ($def['type'] === 'blocks' && $def['shared'] !== null) {
+                    $out[$def['shared']['page']] = true;
+                }
+            }
+        }
+
+        return array_map('strval', array_keys($out));
     }
 
     /**
@@ -709,6 +834,74 @@ final class CustomFields
         return $msgs;
     }
 
+    /**
+     * Пройти всі поля records у extra (на будь-якій глибині) й замінити кожне значення: $fn(тип, значення) → значення.
+     *
+     * @param array<string, mixed>                              $extra
+     * @param \Closure(string, list<string>): list<string> $fn
+     *
+     * @return array<string, mixed>
+     */
+    public function mapRecords(string $recordType, array $extra, \Closure $fn): array
+    {
+        foreach ($this->definitions($recordType) as $def) {
+            if (\is_array($extra[$def['key']] ?? null)) {
+                $extra[$def['key']] = $this->mapNode($def, $extra[$def['key']], $fn);
+            }
+        }
+
+        return $extra;
+    }
+
+    /**
+     * @param array<string, mixed> $def
+     * @param array<mixed>         $node
+     *
+     * @return array<mixed>
+     */
+    private function mapNode(array $def, array $node, \Closure $fn): array
+    {
+        $type = $def['type'];
+        if (!\is_array($node['data'] ?? null)) {
+            return $node;
+        }
+        if ($def['localized'] && \in_array($type, self::LOCALIZABLE_TYPES, true) && self::isLangMap($node['data'])) {
+            foreach ($node['data'] as $l => $v) {
+                $node['data'][$l] = $this->mapNode(['localized' => false] + $def, (array) $v, $fn);
+            }
+
+            return $node;
+        }
+        $row = function (array $fields, array $data) use ($fn): array {
+            foreach ($fields as $sub) {
+                if (\is_array($data[$sub['key']] ?? null)) {
+                    $data[$sub['key']] = $this->mapNode($sub, $data[$sub['key']], $fn);
+                }
+            }
+
+            return $data;
+        };
+        if ($type === 'records') {
+            $node['data'] = $fn($def['of'], array_values($node['data']));
+        } elseif ($type === 'group' || $type === 'link') {
+            $node['data'] = $row($def['fields'], $node['data']);
+        } elseif ($type === 'list') {
+            foreach ($node['data'] as $i => $r) {
+                $node['data'][$i] = $row($def['fields'], (array) $r);
+            }
+        } elseif ($type === 'blocks') {
+            $types = array_column($def['fields'], null, 'key');
+            foreach ($node['data'] as $i => $block) {
+                $t = (string) ($block['type']['data'] ?? '');
+                if (isset($types[$t]) && \is_array($block['fields']['data'] ?? null)) {
+                    $node['data'][$i]['fields']['data'] = $row($types[$t]['fields'], $block['fields']['data']);
+                }
+            }
+        }
+
+        return $node;
+    }
+
     /** @param array<string, mixed> $def */
     private function optionLabel(array $def, string $value, string $lang): string
     {
@@ -755,6 +948,12 @@ final class CustomFields
         }
         if ($type === 'blocks') {
             return $this->seedBlocks($def, $value, $langs);
+        }
+        if ($type === 'records') {
+            // слаги записів; «~» — ще не ід: seed замінює їх після запису всіх записів файлу (mapRecords)
+            $list = array_values(array_filter(array_map(static fn ($v): string => trim((string) $v), (array) $value), static fn (string $v): bool => $v !== ''));
+
+            return $list === [] ? null : ['data' => array_map(static fn (string $v): string => '~' . $v, $list)];
         }
         if (\in_array($type, self::LANG_TYPES, true)) {
             if (\is_array($value)) {

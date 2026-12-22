@@ -25,7 +25,13 @@ final class BlocksAdminKernel extends Kernel
                     ['key' => 'mode', 'type' => 'select', 'options' => ['a' => 'A', 'b' => 'B']],
                     ['key' => 'note', 'type' => 'text', 'show_if' => ['field' => 'mode', 'equals' => 'b']],
                 ]],
+                ['key' => 'team', 'label' => ['uk' => 'Команда'], 'fields' => [
+                    ['key' => 'people', 'type' => 'records', 'of' => 'member', 'label' => ['uk' => 'Люди']],
+                ]],
             ]],
+        ], 'member' => [
+            ['key' => 'quote', 'type' => 'text', 'localized' => true, 'label' => ['uk' => 'Цитата']],
+            ['key' => 'layout', 'type' => 'blocks', 'label' => ['uk' => 'Блоки'], 'types' => [['key' => 'quote_block', 'fields' => [['key' => 'text', 'type' => 'text']]]]],
         ]]);
     }
 

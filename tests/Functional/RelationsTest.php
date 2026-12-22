@@ -237,11 +237,44 @@ final class RelationsTest extends HttpKernelTestCase
         self::assertSame([$b, $a], $m->ids($p2, 'post_items'));
         self::assertSame([$this->page('bob')->getId()], $m->ids($p2, 'author'));
 
-        // сторінка автора показує зворотний бік лише для читання
+        // порядок вибору не губиться під час повторного відкриття форми: обрані йдуть першими, у своєму порядку
+        $again = static::getContainer()->get(FormFactoryInterface::class)->create(RelationsType::class, null, ['record' => $p2, 'csrf_protection' => false])->createView();
+        self::assertSame([(string) $b, (string) $a], array_slice(array_values(array_map(static fn ($c): string => $c->value, $again['post_items']->vars['choices'])), 0, 2));
+
+        // зворотних списків у формі нема: зв'язок обирають з одного боку
         $ann = static::getContainer()->get(FormFactoryInterface::class)->create(RelationsType::class, null, ['record' => $this->page('ann'), 'csrf_protection' => false]);
-        self::assertTrue($ann->has('author_posts'));
-        self::assertTrue($ann->get('author_posts')->isDisabled());
+        self::assertFalse($ann->has('author_posts'));
         self::assertFalse($ann->has('author'), 'author — зв\'язок статей, у сторінки його нема');
+    }
+
+    public function testEditableReverseSideKeepsSourceOrder(): void
+    {
+        $m = $this->manager();
+        $p1 = $this->post('p1');
+        $ann = $this->page('ann');
+        $bob = $this->page('bob');
+        $m->set($p1, 'post_authors', [$bob->getId()]);
+        $form = fn () => static::getContainer()->get(FormFactoryInterface::class)
+            ->create(RelationsType::class, null, ['record' => $ann, 'csrf_protection' => false]);
+        $save = function (array $posts) use ($form): void {
+            $f = $form();
+            $f->submit(['author_articles' => array_map('strval', $posts)]);
+            self::assertTrue($f->isValid(), (string) $f->getErrors(true));
+            $this->em()->flush();
+        };
+
+        $save([$p1->getId()]);
+        self::assertSame([$bob->getId(), $ann->getId()], $m->ids($p1, 'post_authors'), 'доданий з картки автора — в кінець');
+
+        $m->set($p1, 'post_authors', [$ann->getId(), $bob->getId()]);
+        $save([$p1->getId()]);
+        self::assertSame([$ann->getId(), $bob->getId()], $m->ids($p1, 'post_authors'), 'повторне збереження порядок не чіпає');
+
+        $save([]);
+        self::assertSame([$bob->getId()], $m->ids($p1, 'post_authors'));
+        self::assertFalse(static::getContainer()->get(FormFactoryInterface::class)
+            ->create(RelationsType::class, null, ['record' => $this->page('loose'), 'csrf_protection' => false])
+            ->has('author_articles'), 'сторінка не з team автором бути не може');
     }
 
     public function testFormRejectsTargetOutsideFilter(): void

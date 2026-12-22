@@ -138,7 +138,7 @@ final class DistrictController extends AbstractController
             return $target === null ? throw $this->createNotFoundException('Сторінка району ще не опублікована.') : $this->redirect($target, 301);
         }
 
-        return $this->render('services/district/show.html.twig', [
+        $response = $this->render('services/district/show.html.twig', [
             'site' => $this->serviceSite($request),
             'city' => $city,
             'district' => $district,
@@ -153,7 +153,13 @@ final class DistrictController extends AbstractController
             'faq' => $district->loc('faq', $request->getLocale())
                 ?: ($this->getParameter('app.district_faq_fallback') ? ($city->loc('faq', $request->getLocale()) ?? []) : []),
             'altUrls' => $this->altUrls('sv_district', fn (string $l): ?array => $this->districtLive->isLive($district, $l) ? ['slug' => $district->slug($l)] : null, $district),
+            'pageNoindex' => $district->isNoindex(),
         ]);
+        if ($district->isNoindex()) {
+            $response->headers->set('X-Robots-Tag', 'noindex, follow');
+        }
+
+        return $response;
     }
 
     /** Сторінка адмінрайону, до якого належить місцевість. */

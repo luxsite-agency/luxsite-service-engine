@@ -29,6 +29,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 class ServiceDistrictCrudController extends AbstractCrudController
 {
     use CancelActionTrait;
+    use SeoTabTrait;
     use FieldHintTrait;
     use RelationsTabTrait;
 
@@ -79,36 +80,36 @@ class ServiceDistrictCrudController extends AbstractCrudController
     {
         yield IdField::new('id')->onlyOnIndex();
 
-        yield FormField::addTab('Основне', 'fa fa-gear');
+        yield AdminTabs::main();
         yield AssociationField::new('city', 'Місто')->setColumns(6)
             ->setHelp('Місто, у якому цей район. Сторінка буде доступна лише на його сайті.');
-        yield FormField::addFieldset('Назва')->setHelp('Назва району, як її говорять місцеві: «Поділ», «Холодна Гора».');
-        yield TextField::new('nameUk', 'uk')->setRequired(!array_intersect(['en', 'es'], $this->locales) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')->setColumns(12);
-        yield TextField::new('nameRu', 'ru')->hideOnIndex()->setColumns(12);
+        yield TextField::new('nameUk', 'Назва uk')->setRequired(!array_intersect(['en', 'es'], $this->locales) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')
+            ->setHelp('Назва району, як її говорять місцеві: «Поділ», «Холодна Гора».');
+        yield TextField::new('nameRu', 'Назва ru')->hideOnIndex();
         if (\in_array('en', $this->locales, true)) {
-            yield TextField::new('nameEn', 'en')->setColumns(12)->hideOnIndex()->setRequired(false);
+            yield TextField::new('nameEn', 'Назва en')->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextField::new('nameEs', 'es')->setColumns(12)->hideOnIndex()->setRequired(false);
+            yield TextField::new('nameEs', 'Назва es')->hideOnIndex()->setRequired(false);
         }
-        yield FormField::addFieldset('Слаг')->setHelp('Частина адреси латиницею. ⚠️ Зміна ламає посилання, які вже проіндексовані.');
-        yield TextField::new('slugUk', 'uk')->setRequired(!array_intersect(['en', 'es'], $this->locales) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')->setColumns(12);
-        yield TextField::new('slugRu', 'ru')->hideOnIndex()->setColumns(12)
+        yield TextField::new('slugUk', 'Слаг uk')->setRequired(!array_intersect(['en', 'es'], $this->locales) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')
+            ->setHelp('Частина адреси латиницею. ⚠️ Зміна ламає посилання, які вже проіндексовані.');
+        yield TextField::new('slugRu', 'Слаг ru')->hideOnIndex()
             ->setHelp('Порожньо = використовується український слаг');
         if (\in_array('en', $this->locales, true)) {
-            yield TextField::new('slugEn', 'en')->setColumns(12)->hideOnIndex()->setRequired(false)->setHelp('Порожньо = використовується український слаг');
+            yield TextField::new('slugEn', 'Слаг en')->hideOnIndex()->setRequired(false)->setHelp('Порожньо = використовується український слаг');
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextField::new('slugEs', 'es')->setColumns(12)->hideOnIndex()->setRequired(false)->setHelp('Порожньо = використовується український слаг');
+            yield TextField::new('slugEs', 'Слаг es')->hideOnIndex()->setRequired(false)->setHelp('Порожньо = використовується український слаг');
         }
-        yield FormField::addFieldset('Група (адмінрайон)')->setHelp('Заголовок в акордеоні «Де ми працюємо», напр. «Оболонський район»; порожньо = група «Інші райони»');
-        yield TextField::new('groupUk', 'uk')->setColumns(12);
-        yield TextField::new('groupRu', 'ru')->hideOnIndex()->setColumns(12);
+        yield TextField::new('groupUk', 'Група (адмінрайон) uk')
+            ->setHelp('Заголовок в акордеоні «Де ми працюємо», напр. «Оболонський район»; порожньо = група «Інші райони»');
+        yield TextField::new('groupRu', 'Група (адмінрайон) ru')->hideOnIndex();
         if (\in_array('en', $this->locales, true)) {
-            yield TextField::new('groupEn', 'en')->setColumns(12)->hideOnIndex()->setRequired(false);
+            yield TextField::new('groupEn', 'Група (адмінрайон) en')->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextField::new('groupEs', 'es')->setColumns(12)->hideOnIndex()->setRequired(false);
+            yield TextField::new('groupEs', 'Група (адмінрайон) es')->hideOnIndex()->setRequired(false);
         }
         yield FormField::addFieldset('Налаштування');
         yield IntegerField::new('minPrice', 'Мін. виїзд, грн')->hideOnIndex()->setColumns(4)
@@ -119,83 +120,67 @@ class ServiceDistrictCrudController extends AbstractCrudController
                 . 'своє не задане.'
             );
         yield BooleanField::new('active', 'Активний')->setColumns(4);
+        yield BooleanField::new('noindex', 'Не індексувати')->hideOnIndex()->setColumns(4)
+            ->setHelp('noindex, follow (meta і X-Robots-Tag), поза sitemap.xml і HTML-картою. Сторінка лишається на сайті.');
         yield BooleanField::new('isPrimary', 'Офіційний район')->setColumns(4)
             ->setHelp('Верхній рівень лінк-мережі: такі сторінки виводяться на головній, у хабі й на послугах');
         yield TextField::new('imageName', 'Файл обкладинки')->hideOnIndex()
             ->setHelp('Порожньо - шаблон бере фото з пулу district-1..10');
         yield TextField::new('imageAlt', 'Опис обкладинки')->hideOnIndex()
             ->setHelp('Опис фото для пошуку і читачів екрана. Українською, навіть на ru-сторінці.');
-        yield FormField::addFieldset('FAQ')->setHelp('Масив {q, a}; дає блок питань і FAQPage-розмітку');
-        yield ArrayField::new('faqUk', 'uk')->setColumns(12)->hideOnIndex();
-        yield ArrayField::new('faqRu', 'ru')->setColumns(12)->hideOnIndex();
+        yield ArrayField::new('faqUk', 'FAQ uk')->hideOnIndex()
+            ->setHelp('Масив {q, a}; дає блок питань і FAQPage-розмітку');
+        yield ArrayField::new('faqRu', 'FAQ ru')->hideOnIndex();
         if (\in_array('en', $this->locales, true)) {
-            yield ArrayField::new('faqEn', 'en')->setColumns(12)->hideOnIndex()->setRequired(false);
+            yield ArrayField::new('faqEn', 'FAQ en')->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield ArrayField::new('faqEs', 'es')->setColumns(12)->hideOnIndex()->setRequired(false);
+            yield ArrayField::new('faqEs', 'FAQ es')->hideOnIndex()->setRequired(false);
         }
 
-        yield FormField::addTab('Тексти', 'fa fa-align-left');
-        yield FormField::addFieldset('Заголовок')->setHelp('Заголовок H1. Порожньо - збирається автоматично з назви району.');
-        yield TextField::new('titleUk', 'uk')->hideOnIndex()->setColumns(12);
-        yield TextField::new('titleRu', 'ru')->hideOnIndex()->setColumns(12);
+        yield AdminTabs::texts();
+        yield TextField::new('titleUk', 'Заголовок uk')->hideOnIndex()
+            ->setHelp('Заголовок H1. Порожньо - збирається автоматично з назви району.');
+        yield TextField::new('titleRu', 'Заголовок ru')->hideOnIndex();
         if (\in_array('en', $this->locales, true)) {
-            yield TextField::new('titleEn', 'en')->hideOnIndex()->setColumns(12)->setRequired(false);
+            yield TextField::new('titleEn', 'Заголовок en')->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextField::new('titleEs', 'es')->hideOnIndex()->setColumns(12)->setRequired(false);
+            yield TextField::new('titleEs', 'Заголовок es')->hideOnIndex()->setRequired(false);
         }
-        yield FormField::addFieldset('Лід')->setHelp('Один-два рядки під заголовком, жирним.');
-        yield TextareaField::new('leadUk', 'uk')->hideOnIndex()->setColumns(12);
-        yield TextareaField::new('leadRu', 'ru')->hideOnIndex()->setColumns(12);
+        yield TextareaField::new('leadUk', 'Лід uk')->hideOnIndex()
+            ->setHelp('Один-два рядки під заголовком, жирним.');
+        yield TextareaField::new('leadRu', 'Лід ru')->hideOnIndex();
         if (\in_array('en', $this->locales, true)) {
-            yield TextareaField::new('leadEn', 'en')->hideOnIndex()->setColumns(12)->setRequired(false);
+            yield TextareaField::new('leadEn', 'Лід en')->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextareaField::new('leadEs', 'es')->hideOnIndex()->setColumns(12)->setRequired(false);
+            yield TextareaField::new('leadEs', 'Лід es')->hideOnIndex()->setRequired(false);
         }
-        yield FormField::addFieldset('Опис')->setHelp('Основний текст сторінки району.');
-        yield HtmlField::new('descUk', 'uk')->hideOnIndex()->setColumns(12);
-        yield HtmlField::new('descRu', 'ru')->hideOnIndex()->setColumns(12);
+        yield HtmlField::new('descUk', 'Опис uk')->hideOnIndex()
+            ->setHelp('Основний текст сторінки району.');
+        yield HtmlField::new('descRu', 'Опис ru')->hideOnIndex();
         if (\in_array('en', $this->locales, true)) {
-            yield HtmlField::new('descEn', 'en')->hideOnIndex()->setColumns(12)->setRequired(false);
+            yield HtmlField::new('descEn', 'Опис en')->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield HtmlField::new('descEs', 'es')->hideOnIndex()->setColumns(12)->setRequired(false);
+            yield HtmlField::new('descEs', 'Опис es')->hideOnIndex()->setRequired(false);
         }
-        yield FormField::addFieldset('Вулиці/мікрорайони')->setHelp('По одному на рядок - для акордеона районів');
-        yield TextareaField::new('subAreasUk', 'uk')->hideOnIndex()->setColumns(12);
-        yield TextareaField::new('subAreasRu', 'ru')->hideOnIndex()->setColumns(12);
+        yield TextareaField::new('subAreasUk', 'Вулиці/мікрорайони uk')->hideOnIndex()
+            ->setHelp('По одному на рядок - для акордеона районів');
+        yield TextareaField::new('subAreasRu', 'Вулиці/мікрорайони ru')->hideOnIndex();
         if (\in_array('en', $this->locales, true)) {
-            yield TextareaField::new('subAreasEn', 'en')->hideOnIndex()->setColumns(12)->setRequired(false);
+            yield TextareaField::new('subAreasEn', 'Вулиці/мікрорайони en')->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextareaField::new('subAreasEs', 'es')->hideOnIndex()->setColumns(12)->setRequired(false);
+            yield TextareaField::new('subAreasEs', 'Вулиці/мікрорайони es')->hideOnIndex()->setRequired(false);
         }
-
-        yield FormField::addTab('SEO', 'fa fa-magnifying-glass');
-        yield FormField::addFieldset('Meta title')->setHelp('До ~60 символів');
-        yield TextField::new('metaTitleUk', 'uk')->hideOnIndex()->setColumns(12);
-        yield TextField::new('metaTitleRu', 'ru')->hideOnIndex()->setColumns(12);
-        if (\in_array('en', $this->locales, true)) {
-            yield TextField::new('metaTitleEn', 'en')->hideOnIndex()->setColumns(12)->setRequired(false);
-        }
-        if (\in_array('es', $this->locales, true)) {
-            yield TextField::new('metaTitleEs', 'es')->hideOnIndex()->setColumns(12)->setRequired(false);
-        }
-        yield FormField::addFieldset('Meta description')->setHelp('~150-160 символів');
-        yield TextareaField::new('metaDescUk', 'uk')->hideOnIndex()->setColumns(12);
-        yield TextareaField::new('metaDescRu', 'ru')->hideOnIndex()->setColumns(12);
-        if (\in_array('en', $this->locales, true)) {
-            yield TextareaField::new('metaDescEn', 'en')->hideOnIndex()->setColumns(12)->setRequired(false);
-        }
-        if (\in_array('es', $this->locales, true)) {
-            yield TextareaField::new('metaDescEs', 'es')->hideOnIndex()->setColumns(12)->setRequired(false);
-        }
-
-        yield TextField::new('nameRu', 'ru')->onlyOnIndex()
-            ->formatValue(static fn ($v) => $v !== null && $v !== '' ? '✓' : '—');
 
         yield from $this->relationsTab('district');
+
+        yield from $this->seoTab();
+
+        yield TextField::new('nameRu', 'Назва ru')->onlyOnIndex()
+            ->formatValue(static fn ($v) => $v !== null && $v !== '' ? '✓' : '—');
     }
 }

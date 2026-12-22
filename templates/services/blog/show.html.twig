@@ -40,7 +40,7 @@
         <a href="{{ path('sv_blog', {blog_section: section.prefix}) }}">{{ post_section_trans(section, 'nav', 'nav.blog') }}</a> →
         {{ post.loc('title', locale) }}
     </nav>
-    <h1>{{ post.loc('title', locale) }}</h1>
+    <h1>{{ post.h1(locale) }}</h1>
     {% if post.publishedAt %}<p class="meta">{{ post.publishedAt|date('d.m.Y') }}</p>{% endif %}
     {% if post.imageName %}
     <img src="/media/service_post/{{ post.imageName }}" alt="{{ post.imageAlt(locale) ?? post.loc('title', locale) }}" width="1200" height="675" class="post-cover">

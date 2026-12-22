@@ -165,6 +165,53 @@ RESERVED_SEGMENTS = {"__lead", "__visit",
 }
 
 
+def entity_pages_errors(pp, pack_dir):
+    pages = pp.get("app.entity_pages")
+    if pages in (None, {}, []):
+        return []
+    if not isinstance(pages, dict):
+        return ["app.entity_pages — мапа {work: <префікс>, member: <префікс>}"]
+    taken = {s: "маршрут сайту" for s in RESERVED_SEGMENTS}
+    locs = pp.get("app.locales")
+    for loc in (locs if isinstance(locs, list) else []):
+        taken[str(loc)] = "мова"
+    if isinstance(pp.get("app.blog_prefix"), str):
+        taken[pp["app.blog_prefix"]] = "app.blog_prefix"
+    sections = pp.get("app.post_sections")
+    for k, sec in (sections.items() if isinstance(sections, dict) else []):
+        prefix = sec.get("prefix", k) if isinstance(sec, dict) else sec
+        taken[str(prefix)] = "розділ статей"
+    calc = pp.get("app.calculator.path")
+    if isinstance(calc, dict) and isinstance(calc.get("uk"), str) and calc["uk"].strip("/"):
+        taken[calc["uk"].strip("/").split("/")[0]] = "калькулятор"
+    # сторінка зі слагом-префіксом (/case/) — це список, з /case/<слаг>/ вона не конфліктує. А от у схемі root розділ
+    # послуг живе на /<слаг>/<послуга>/ — ті самі два сегменти
+    seed_path = os.path.join(pack_dir, "content/seed.yaml")
+    if pp.get("app.catalog.url_scheme") == "root" and os.path.isfile(seed_path):
+        try:
+            seed = load(seed_path) or {}
+        except Exception:  # noqa: BLE001
+            seed = {}
+        for row in (seed.get("categories") if isinstance(seed, dict) else None) or []:
+            if isinstance(row, dict):
+                for f in ("slug", "slug_uk", "slug_ru", "slug_en", "slug_es"):
+                    if row.get(f):
+                        taken.setdefault(str(row[f]), "слаг розділу послуг")
+    errs, seen = [], {}
+    for kind, prefix in pages.items():
+        if kind not in ("work", "member"):
+            errs.append(f"app.entity_pages: невідомий тип «{kind}» (є work, member)")
+        elif not isinstance(prefix, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", prefix):
+            errs.append(f"app.entity_pages.{kind} — сегмент [a-z0-9-] (case, master…), отримано {prefix!r}")
+        elif prefix in taken:
+            errs.append(f"app.entity_pages.{kind} '{prefix}' — адреса вже зайнята ({taken[prefix]})")
+        elif prefix in seen:
+            errs.append(f"app.entity_pages: префікс '{prefix}' у {seen[prefix]} і {kind} — мають бути різні")
+        else:
+            seen[prefix] = kind
+    return errs
+
+
 def check_pack(engine_dir, pack_dir, reg_path, key=None):
     where = f"пак {pack_dir}"
     if not os.path.isdir(pack_dir):
@@ -270,6 +317,9 @@ def check_pack(engine_dir, pack_dir, reg_path, key=None):
                 warn(f"{where}: app.blog_prefix '{blog}' ігнорується: задано app.post_sections (типовий розділ {dkey} — /{dprefix}/); прибери app.blog_prefix")
     elif sdefault not in (None, ""):
         err(f"{where}: app.post_section_default '{sdefault}' без app.post_sections — нема такого розділу")
+    # сторінки записів (дзеркало App\ServiceSite\EntityPages): тип => префікс; хибне рушій мовчки ігнорує, тому ловимо тут
+    for e in entity_pages_errors(pp, pack_dir):
+        err(f"{where}: {e}")
     # калькулятор (дзеркало App\ServiceSite\CalculatorRoutes::normalizePath і CalculatorAvailability::MODES)
     mode = pp.get("app.calculator.mode")
     if mode is not None and mode not in ("auto", "area", "pricelist", "off"):

@@ -42,15 +42,15 @@ final class AdminBlocksFormTest extends SeoTestCase
         self::assertStringContainsString('Сертифікати 2', $html, 'у списку є друга назва зі службової сторінки');
         self::assertStringContainsString('data-show-if', $html, 'show_if/вибір типу віддаються атрибутами');
         self::assertStringContainsString('f_certs', $html, 'підполя типу блока в формі');
-        self::assertStringContainsString('name="ServicePage[extraPlain][tagline__uk]"', $html, 'звичайні поля — на вкладці «Додаткові поля»');
-        self::assertStringNotContainsString('ServicePage[extra][tagline__uk]', $html, 'у блоків нема чужих полів');
+        self::assertStringContainsString('name="ServicePage[extraPlain][tagline][uk]"', $html, 'звичайні поля — на вкладці «Додаткові поля»');
+        self::assertStringNotContainsString('ServicePage[extra][tagline][uk]', $html, 'у блоків нема чужих полів');
         self::assertStringContainsString('admin-blocks.js', $html, 'скрипт підключено');
         self::assertStringContainsString('__blk', $html, 'прототип нового блока для кнопки «Додати»');
 
         $fields = array_filter(self::formFields($html, 'ServicePage'), static fn (string $n): bool => !str_ends_with($n, '[file]'), \ARRAY_FILTER_USE_KEY);
         $fields['ServicePage[site]'] = (string) $this->siteId;
         $fields['ServicePage[extra][layout][data][0][shared][data]'] = 'Сертифікати 2';
-        $fields['ServicePage[extraPlain][tagline__uk]'] = 'Новий слоган';
+        $fields['ServicePage[extraPlain][tagline][uk]'] = 'Новий слоган';
         $saved = $this->http('POST', $url, self::nest($fields) + ['ea' => ['editForm' => ['btn' => 'saveAndReturn']]]);
         self::assertTrue($saved->isRedirect(), 'збережено: ' . $saved->getStatusCode());
 

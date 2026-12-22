@@ -18,6 +18,13 @@ use App\Tests\Support\EntityPagesKernel;
  */
 final class EntityPagesTest extends SeoTestCase
 {
+    protected function tearDown(): void
+    {
+        // кейс без міста не зникає каскадом разом із сайтом
+        $this->db()->executeStatement('DELETE FROM service_work WHERE slug_uk = ?', ['all-cities-' . $this->s]);
+        parent::tearDown();
+    }
+
     protected static function getKernelClass(): string
     {
         return EntityPagesKernel::class;
@@ -90,28 +97,52 @@ final class EntityPagesTest extends SeoTestCase
         self::assertStringNotContainsString('secret-case-' . $this->s, $xml);
     }
 
-    public function testCaseWithSlugIsNotAGalleryShot(): void
+    public function testGalleryKeepsCaseAndLinksToItsPage(): void
     {
         $city = $this->city($this->apexCityId);
         /** @var ServiceWorkRepository $repo */
         $repo = $this->em()->getRepository(ServiceWork::class);
         $titles = array_map(static fn (ServiceWork $w): string => $w->getTitleUk(), $repo->findForCity($city));
         self::assertContains('Кейс без сторінки', $titles);
-        self::assertNotContains('Кейс один', $titles);
+        self::assertContains('Кейс один', $titles);
+
+        $em = $this->em();
+        $em->createQuery('UPDATE ' . ServiceWork::class . ' w SET w.imageName = :i')->execute(['i' => 'x.jpg']);
+        $em->clear();
+        [$status, $html] = $this->get('/');
+        self::assertSame(200, $status);
+        self::assertStringContainsString('href="/case/case-one-' . $this->s . '/"', $html);
     }
 
-    public function testSluggedWorkStaysInGalleryWhenWorkPagesAreOff(): void
+    public function testCaseWithoutCityIsCanonicalOnApexAndOnlyInApexSitemap(): void
     {
-        $city = $this->city($this->apexCityId);
-        $doctrine = self::getContainer()->get('doctrine');
-        $titles = static fn (array $rows): array => array_map(static fn (ServiceWork $w): string => (string) $w->getTitleUk(), $rows);
+        $em = $this->em();
+        $em->persist((new ServiceWork())->setTitleUk('Усюди')->setTitleEn('Everywhere')->setSlugUk('all-cities-' . $this->s)->setActive(true));
+        $em->flush();
+        $em->clear();
+        $path = '/case/all-cities-' . $this->s . '/';
 
-        $off = new ServiceWorkRepository($doctrine, []);
-        self::assertContains('Кейс один', $titles($off->findForCity($city)), 'сторінок кейсів нема: кейс зі слагом лишається в галереї');
+        $r = $this->http('GET', 'https://' . $this->branch . $path);
+        self::assertSame(200, $r->getStatusCode());
+        self::assertStringContainsString('<link rel="canonical" href="https://' . $this->apex . $path . '">', (string) $r->getContent());
+        self::assertStringNotContainsString($path, (string) $this->http('GET', 'https://' . $this->branch . '/sitemap.xml')->getContent());
+        self::assertStringContainsString($path, $this->get('/sitemap.xml')[1]);
+    }
 
-        $on = new ServiceWorkRepository($doctrine, ['work' => 'case']);
-        self::assertNotContains('Кейс один', $titles($on->findForCity($city)), 'сторінки кейсів є: кейс зі слагом виходить із галереї');
-        self::assertContains('Кейс без сторінки', $titles($on->findForCity($city)));
+    public function testSlugClashAcrossCitiesAndLocaleFallbackIsRejected(): void
+    {
+        $validator = self::getContainer()->get('validator');
+        $paths = static fn (object $o): array => array_map(static fn ($v): string => $v->getPropertyPath(), iterator_to_array($validator->validate($o)));
+
+        $everywhere = (new ServiceWork())->setTitleUk('Для всіх')->setSlugUk('case-one-' . $this->s)->setActive(true);
+        self::assertContains('slugUk', $paths($everywhere), 'кейс без міста проти кейса конкретного міста');
+
+        $fallback = (new ServiceWork())->setCity($this->city($this->apexCityId))->setTitleUk('Фолбек')
+            ->setSlugUk('kejs-odin-' . $this->s)->setActive(true);
+        self::assertContains('slugUk', $paths($fallback), 'ru-адреса цього (з uk) збігається з slugRu іншого');
+
+        $other = (new ServiceWork())->setCity($this->city($this->branchCityId))->setTitleUk('Філія')->setSlugUk('case-one-' . $this->s)->setActive(true);
+        self::assertSame([], $paths($other), 'той самий слаг в іншому місті дозволено');
     }
 
     public function testDuplicateSlugInSameCityIsRejected(): void

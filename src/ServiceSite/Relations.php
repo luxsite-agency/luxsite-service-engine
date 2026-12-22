@@ -33,6 +33,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *           primary: false                # true = перший у списку основний (related_primary), адресу й крихти сам не змінює; потребує multiple
  *           label: { uk: Автори, ru: Авторы, en: Authors }
  *           reverse: { key: author_posts, label: { uk: Публікації автора } }   # читання з протилежного боку
+ *                                           # editable: true — зв'язок обирають і з боку цілі (двосторонній)
  *
  * Шаблони: related(entity, key) — записи мовою сторінки (RelationManager), зворотний бік — за reverse.key.
  * Адмінка: вкладка «Зв'язки» (RelationsType). Seed і API: relations: {ключ: [slug_uk…]}. Таблиця — service_relation.
@@ -53,7 +54,7 @@ final class Relations
 
     public const KEY_PATTERN = '/^[a-z0-9_]{1,40}$/';
 
-    /** @var array<string, array{key: string, from: string, from_parent: list<string>, to: string, to_parent: list<string>, to_category: list<string>, to_city: list<string>, multiple: bool, ordered: bool, primary: bool, label: array<string, string>, reverse: ?array{key: string, label: array<string, string>}}> */
+    /** @var array<string, array{key: string, from: string, from_parent: list<string>, to: string, to_parent: list<string>, to_category: list<string>, to_city: list<string>, multiple: bool, ordered: bool, primary: bool, label: array<string, string>, reverse: ?array{key: string, label: array<string, string>, editable: bool}}> */
     private readonly array $defs;
 
     /** @var array<string, string> зворотний ключ → прямий ключ */
@@ -120,7 +121,11 @@ final class Relations
                     throw new \InvalidArgumentException(sprintf('%s.reverse.key: «%s» уже є ключем іншого зв\'язку.', $where, $revKey));
                 }
                 $reverseKeys[$revKey] = $key;
-                $reverse = ['key' => $revKey, 'label' => self::label((array) ($rev['label'] ?? []), $revKey)];
+                $editable = $rev['editable'] ?? false;
+                if (!\is_bool($editable)) {
+                    throw new \InvalidArgumentException(sprintf('%s.reverse.editable: лише true або false.', $where));
+                }
+                $reverse = ['key' => $revKey, 'label' => self::label((array) ($rev['label'] ?? []), $revKey), 'editable' => $editable];
             }
             $defs[$key] = [
                 'key' => $key,
@@ -205,7 +210,7 @@ final class Relations
     }
 
     /**
-     * Зворотні зв'язки типу запису (лише читання): ті, що ведуть до цього типу й мають reverse.
+     * Зворотні зв'язки типу запису: ті, що ведуть до цього типу й мають reverse (у формі — лише reverse.editable).
      *
      * @return list<array>
      */

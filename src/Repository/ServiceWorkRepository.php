@@ -12,26 +12,15 @@ use App\Entity\ServiceItem;
 use App\Entity\ServiceWork;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * @extends ServiceEntityRepository<ServiceWork>
  */
 class ServiceWorkRepository extends ServiceEntityRepository
 {
-    /** @param array<string, string> $pages app.entity_pages: тип => префікс */
-    public function __construct(
-        ManagerRegistry $registry,
-        #[Autowire('%app.entity_pages%')]
-        private readonly array $pages = [],
-    ) {
-        parent::__construct($registry, ServiceWork::class);
-    }
-
-    /** Кейс зі слагом виходить із галерей лише коли пак увімкнув для кейсів публічну сторінку (app.entity_pages.work). */
-    private function pagedKindOn(): bool
+    public function __construct(ManagerRegistry $registry)
     {
-        return \is_string($this->pages['work'] ?? null) && $this->pages['work'] !== '';
+        parent::__construct($registry, ServiceWork::class);
     }
 
     /**
@@ -80,8 +69,6 @@ class ServiceWorkRepository extends ServiceEntityRepository
     {
         $rows = $this->createQueryBuilder('w')
             ->where('w.active = true')
-            // кейс зі сторінкою (є slug) — не кадр галереї, але лише коли такі сторінки ввімкнено
-            ->andWhere($this->pagedKindOn() ? 'w.slugUk IS NULL' : '1 = 1')
             ->andWhere('w.item = :item OR w.item IS NULL')->setParameter('item', $item)
             ->andWhere('w.city = :city OR w.city IS NULL')->setParameter('city', $city)
             // CASE зі зв'язком напряму MySQL не дає порівняти з NULL,
@@ -107,7 +94,6 @@ class ServiceWorkRepository extends ServiceEntityRepository
     {
         return $this->createQueryBuilder('w')
             ->where('w.active = true')
-            ->andWhere($this->pagedKindOn() ? 'w.slugUk IS NULL' : '1 = 1')
             ->andWhere('w.city = :city OR w.city IS NULL')->setParameter('city', $city)
             ->orderBy('w.position', 'ASC')->addOrderBy('w.id', 'DESC')
             ->setMaxResults($limit)

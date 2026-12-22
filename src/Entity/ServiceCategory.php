@@ -35,6 +35,7 @@ use Vich\UploaderBundle\Mapping\Attribute as Vich;
 class ServiceCategory implements TimestampableInterface
 {
     use ExtraFieldsTrait;
+    use \App\ServiceSite\H1FieldsTrait;
     use LocalizedFieldsTrait;
     use TimestampsTrait;
 
@@ -766,5 +767,11 @@ class ServiceCategory implements TimestampableInterface
         $this->metaDescEs = $metaDescEs;
 
         return $this;
+    }
+
+    /** H1 без свого значення */
+    public function pageTitle(string $locale): string
+    {
+        return (string) $this->loc('title', $locale);
     }
 }

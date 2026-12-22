@@ -41,15 +41,6 @@
             icon.setAttribute('data-bs-placement', 'top');
             icon.setAttribute('title', cell.getAttribute('data-hint'));
             icon.innerHTML = '<i class="fa fa-circle-info"></i>';
-            // EasyAdmin робить span усередині заголовка блоковим, і без цього
-            // іконка падає окремим рядком під назву колонки
-            icon.style.setProperty('display', 'inline-block', 'important');
-            icon.style.verticalAlign = 'middle';
-            icon.style.marginInlineStart = '.25rem';
-            icon.style.marginInlineEnd = '.1rem';
-            icon.style.opacity = '.55';
-            icon.style.cursor = 'help';
-
             // впритул до назви, а не в кінець заголовка: між ними інакше
             // стоять стрілки сортування і підказка виглядає відірваною
             var sortIcon = holder.querySelector('svg, .icon, i');

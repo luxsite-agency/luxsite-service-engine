@@ -43,8 +43,10 @@
     {% set _specs = custom_fields(entity, locale) %}
     {% if _specs is not empty %}
     <dl class="page-fields">
-        {% for f in _specs %}<dt>{{ f.label }}</dt><dd>{{ f.value }}</dd>{% endfor %}
+        {% for f in _specs %}{% if f['parts'] is not defined %}<dt>{{ f.label }}</dt><dd>{{ f.value }}</dd>{% endif %}{% endfor %}
     </dl>
     {% endif %}
+    {#- структурні поля (blocks, gallery, records…): вміст без підписів; пак зі своїм дизайном перекриває цей partial -#}
+    {% for f in _specs %}{% if f['parts']|default([]) is not empty %}{{ include('services/partials/_parts.html.twig', {parts: f['parts']}) }}{% endif %}{% endfor %}
     {% endblock %}
 {% endblock %}

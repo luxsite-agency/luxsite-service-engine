@@ -1,0 +1,42 @@
+/* Увесь власний CSS адмінки (DashboardController::configureAssets). Стилі EasyAdmin і Bootstrap лежать у @layer, тож
+ * правила тут переважають без !important. Кольори - лише змінні теми. */
+
+/* таблиці на власних сторінках адмінки й багаторядкові значення анкет */
+.admin-table { max-width: 64rem; }
+.admin-table-wide { max-width: 72rem; }
+.admin-pre-line { white-space: pre-line; }
+
+/* кругла підказка біля назви колонки (admin-hints.js): EasyAdmin робить span у шапці блоковим */
+.datagrid thead .ea-column-hint { display: inline-block; padding: 0; vertical-align: middle; margin-inline: .25rem .1rem; opacity: .55; cursor: help; }
+
+/* картки блоків у додаткових полях (admin-blocks.js) */
+.blk-item,
+.blk-item .accordion-item { width: 100%; max-width: 100%; }
+@media (min-width: 1281px) {
+    .blk-item,
+    .blk-item .accordion-item { max-width: 60rem; }
+}
+/* scroll-margin: блок, до якого прокрутили, не ховається під шапкою сторінки */
+.blk-item { margin-bottom: .5rem; border-left: 4px solid var(--blk-color, var(--bs-border-color)); border-radius: var(--bs-border-radius); background: var(--bs-body-bg); scroll-margin-top: 10rem; }
+.blk-item .form-collection-item-collapse-marker { display: none; }
+.blk-item .accordion-header { display: flex; align-items: stretch; }
+.blk-item .accordion-button { width: 100%; gap: .5rem; }
+.blk-item .accordion-header .accordion-button { flex: 1 1 auto; width: auto; }
+.blk-item .accordion-header .field-collection-delete-button { position: static; flex: 0 0 auto; align-self: center; margin: 0 .5rem; }
+.blk-grip { display: flex; flex: 0 0 2.25rem; align-items: center; justify-content: center; border-right: 1px solid var(--bs-border-color); color: var(--bs-secondary-color); font-size: 1.3rem; line-height: 1; cursor: grab; user-select: none; }
+.blk-grip:hover { background: var(--bs-tertiary-bg); color: var(--bs-body-color); }
+.blk-item.is-dragging { opacity: .4; }
+.blk-item.drop-before { box-shadow: 0 -4px 0 0 var(--bs-primary); }
+.blk-item.drop-after { box-shadow: 0 4px 0 0 var(--bs-primary); }
+.blk-item.is-off .blk-title,
+.blk-item.is-off .blk-name { opacity: .55; text-decoration: line-through; }
+/* назву типу вже видно в заголовку картки й у «Тип блока» */
+.blk-item [data-field^="f_"] > legend,
+.blk-item [data-field^="f_"] > .col-form-label { display: none; }
+.blk-settings > summary { cursor: pointer; }
+
+/* EasyAdmin ховає всі підписи всередині json-поля: без них не видно, де яка мова і що вмикає галочка */
+[data-extra-fields] label:not(:empty) { display: inline-block; }
+
+/* вибір записів поля records */
+.rec-found { max-height: 14rem; overflow: auto; }

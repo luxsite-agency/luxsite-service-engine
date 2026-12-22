@@ -120,7 +120,7 @@
     <div class="hero">
         <div class="hero-content">
             {# у теці міста (/kharkiv/…) H1 з містом, як у title; на апексі й піддоменах — як було -#}
-            {% set _h1 = ov(txt, item, 'title', locale) %}{% set _h1loc = city.loc('nameLoc', locale) ?: city.name(locale) %}
+            {# свій H1 послуги; місто з власним заголовком — його заголовок #}{% set _t = ov(txt, item, 'title', locale) %}{% set _h1 = _t == item.loc('title', locale) ? item.h1(locale) : _t %}{% set _h1loc = city.loc('nameLoc', locale) ?: city.name(locale) %}
             <h1>{{ _h1 }}{% if path_city() and _h1loc not in _h1 and not (_h1 matches '/\\s(у|в|во)\\s\\p{Lu}/u') %} {{ city_in(city, locale) }} {{ _h1loc }}{% endif %}</h1>
             {% set _lead = (txt and txt.loc('lead', locale)) ? txt.loc('lead', locale) : item.loc('lead', locale) %}
             {% if _lead %}
@@ -147,16 +147,19 @@
 
     {# додаткові поля запису з паку (app.custom_fields; тип авто: вантажопідйомність, габарити, об'єм…); нема = блоку нема -#}
     {% set _specs = custom_fields(item, locale) %}
-    {% if _specs is not empty %}
+    {% set _rows = _specs|filter(s => s['parts'] is not defined) %}
+    {% if _rows is not empty %}
     <section class="block">
         <h2>{{ 'catalog.specs_title'|trans({}, 'servicesite') }}</h2>
         <table class="specs">
-            {% for spec in _specs %}
+            {% for spec in _rows %}
             <tr><th scope="row">{{ spec.label }}</th><td>{{ spec.value }}</td></tr>
             {% endfor %}
         </table>
     </section>
     {% endif %}
+    {# структури (blocks, gallery, records…) — вмістом, а не рядком таблиці #}
+    {% for s in _specs %}{% if s['parts']|default([]) is not empty %}<section class="block">{{ include('services/partials/_parts.html.twig', {parts: s['parts']}) }}</section>{% endif %}{% endfor %}
 
     {% set _desc = (txt and txt.loc('desc', locale)) ? txt.loc('desc', locale) : item.loc('desc', locale) %}
     {% if _desc %}<section class="block">{{ _desc|raw }}</section>{% endif %}

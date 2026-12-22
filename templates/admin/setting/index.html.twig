@@ -34,7 +34,7 @@
             </p>
 
             <p class="small text-muted mb-1">{{ (gt ~ 'hosts_help')|trans({'%count%': google.hosts|length}) }}</p>
-            <table class="table table-sm datagrid mb-3" id="google-hosts" style="max-width: 64rem">
+            <table class="table table-sm datagrid mb-3 admin-table" id="google-hosts">
                 <thead><tr><th>{{ (gt ~ 'city')|trans }}</th><th>{{ (gt ~ 'origin')|trans }}</th><th>{{ (gt ~ 'redirect_uri')|trans }}</th></tr></thead>
                 <tbody>
                 {% for h in google.hosts %}
@@ -79,7 +79,7 @@
             {% elseif dns.values is empty %}
                 <p class="small mb-2" id="dns-not-set">{{ (dt ~ 'not_set')|trans }}</p>
             {% else %}
-                <table class="table table-sm datagrid mb-3" id="dns-records" style="max-width: 64rem">
+                <table class="table table-sm datagrid mb-3 admin-table" id="dns-records">
                     <thead><tr><th>{{ (dt ~ 'domain')|trans }}</th><th>{{ (dt ~ 'txt')|trans }}</th><th>{{ (dt ~ 'status')|trans }}</th></tr></thead>
                     <tbody>
                     {% for row in dns.rows %}
@@ -115,7 +115,7 @@
         <section class="mt-4" id="site-tags">
             <h3 class="h5">{{ 'setting.tags.title'|trans }}</h3>
             <p class="small text-muted mb-2">{{ 'setting.tags.help'|trans }}</p>
-            <table class="table table-sm datagrid" style="max-width: 72rem">
+            <table class="table table-sm datagrid admin-table admin-table-wide">
                 <thead><tr>
                     <th>{{ 'setting.tags.city'|trans }}</th>
                     <th>{{ 'setting.tags.city_tag'|trans }}</th>

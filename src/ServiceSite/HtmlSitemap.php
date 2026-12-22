@@ -97,6 +97,9 @@ final class HtmlSitemap
         $apex = $this->cities->findActiveApex($site);
         if ($apex === null || $apex->getId() === $city->getId()) {
             foreach ($this->posts->findPublishedBySite($site, 500, $locale) as $post) {
+                if ($post->isNoindex()) {
+                    continue;
+                }
                 $posts[] = ['title' => (string) $post->loc('title', $locale), 'url' => $this->path('sv_blog_post', ['slug' => $post->slug($locale), 'blog_section' => ($this->sections ?? new PostSections([], null, $this->catalogUrls->blogPrefix()))->prefixOf($post)], $locale)];
             }
         }
@@ -107,7 +110,7 @@ final class HtmlSitemap
             $section = ['title' => $this->t('nav.districts', $locale), 'url' => $this->path('sv_districts', [], $locale)];
             if ($this->districtLive?->enabled()) {
                 foreach ($districts as $district) {
-                    if (($this->locales?->has($district, $locale) ?? true) && $this->districtLive->isLive($district, $locale)) {
+                    if (!$district->isNoindex() && ($this->locales?->has($district, $locale) ?? true) && $this->districtLive->isLive($district, $locale)) {
                         $section['children'][] = [
                             'title' => (string) $district->loc('name', $locale),
                             'url' => $this->path('sv_district', ['slug' => $district->slug($locale)], $locale),

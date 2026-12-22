@@ -9,54 +9,37 @@ namespace App\Controller\Admin;
 
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
-use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 
 /**
- * Вкладка «Сторінка» запису (app.entity_pages): slug, SEO-поля, noindex. Клас-хост має властивість `locales` (app.locales).
- * Сторінка є лише у запису зі slug uk і лише коли пак задав префікс типу в app.entity_pages.
+ * Вкладки «Сторінка» і «SEO» запису (app.entity_pages): slug, H1, noindex, meta. Клас-хост має властивість `locales`
+ * (app.locales). Сторінка є лише у запису зі slug uk і лише коли пак задав префікс типу в app.entity_pages.
  */
 trait PublicPageTabTrait
 {
+    use SeoTabTrait;
+
     /** @return iterable<\EasyCorp\Bundle\EasyAdminBundle\Contracts\Field\FieldInterface> */
     private function publicPageTab(): iterable
     {
-        // uk і ru є завжди, en/es — за app.locales; у кожному блоці мови йдуть поруч (по дві в рядку)
-        $langs = ['uk' => 'Uk', 'ru' => 'Ru'];
-        foreach (['en' => 'En', 'es' => 'Es'] as $lang => $suffix) {
-            if (\in_array($lang, $this->locales, true)) {
-                $langs[$lang] = $suffix;
-            }
-        }
+        $langs = $this->formLangs();
 
-        yield FormField::addTab('Сторінка', 'fa fa-globe');
+        yield AdminTabs::page();
 
-        yield FormField::addFieldset('Адреса сторінки')->setHelp(
-            'Є слаг uk — є окрема сторінка /<префікс>/<слаг>/ (префікс задає пак: app.entity_pages). '
-            . 'Порожній слаг uk — сторінки нема. Латиниця, цифри, дефіс. ⚠️ Зміна слага ламає вже проіндексовані посилання.'
-        );
         foreach ($langs as $lang => $suffix) {
-            yield TextField::new('slug' . $suffix, $lang)->hideOnIndex()->setRequired(false)->setColumns(12)
-                ->setHelp('uk' === $lang ? 'Основна адреса сторінки.' : 'Порожньо = як слаг uk.');
+            yield TextField::new('slug' . $suffix, 'Адреса сторінки ' . $lang)->hideOnIndex()->setRequired(false)
+                ->setHelp('uk' === $lang
+                    ? 'Є слаг uk — є окрема сторінка /<префікс>/<слаг>/ (префікс задає пак: app.entity_pages). '
+                        . 'Порожній слаг uk — сторінки нема. Латиниця, цифри, дефіс. ⚠️ Зміна слага ламає вже проіндексовані посилання. '
+                        . 'Основна адреса сторінки.'
+                    : 'Порожньо = як слаг uk.');
         }
-
-        yield FormField::addFieldset('Заголовок H1')->setHelp('Порожньо — береться заголовок запису.');
-        foreach ($langs as $lang => $suffix) {
-            yield TextField::new('h1' . $suffix, $lang)->hideOnIndex()->setRequired(false)->setColumns(12);
-        }
-
-        yield FormField::addFieldset('Пошукова видача')->setHelp('Те, що бачать у Google: порожні поля заповнюються з назви запису й сайту.');
-        foreach ($langs as $lang => $suffix) {
-            yield TextField::new('metaTitle' . $suffix, $lang)->hideOnIndex()->setRequired(false)->setColumns(12)
-                ->setHelp('До ~60 символів.');
-        }
-        foreach ($langs as $lang => $suffix) {
-            yield TextareaField::new('metaDesc' . $suffix, $lang)->hideOnIndex()->setRequired(false)->setColumns(12)
-                ->setNumOfRows(3)->setHelp('~150–160 символів.');
-        }
+        yield from $this->h1Fields($langs);
 
         yield FormField::addFieldset('Індексація');
         yield BooleanField::new('noindex', 'Не індексувати')->hideOnIndex()->setColumns(12)
             ->setHelp('noindex, follow на сторінці й поза sitemap.xml.');
+
+        yield from $this->seoTab(tabHelp: 'Те, що бачать у Google: порожні поля заповнюються з назви запису й сайту.');
     }
 }

@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace App\ServiceSite;
 
 use App\Entity\ServiceDistrict;
+use App\Entity\ServicePage;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -22,12 +23,16 @@ final class RelationManager
     /** @var \SplObjectStorage<object, array<string, list<int>>> */
     private \SplObjectStorage $pending;
 
+    /** @var \SplObjectStorage<object, array<string, list<int>>> те саме з боку цілі: reverse.key → ід записів-джерел */
+    private \SplObjectStorage $pendingReverse;
+
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly Relations $relations,
         private readonly SiteLocales $locales,
     ) {
         $this->pending = new \SplObjectStorage();
+        $this->pendingReverse = new \SplObjectStorage();
     }
 
     public function relations(): Relations
@@ -153,9 +158,6 @@ final class RelationManager
     /** Записати все, що підготовлено stage(); викликає RelationsListener після flush. */
     public function writePending(): void
     {
-        if (\count($this->pending) === 0) {
-            return;
-        }
         $done = [];
         foreach ($this->pending as $entity) {
             foreach ($this->pending[$entity] as $key => $ids) {
@@ -168,6 +170,125 @@ final class RelationManager
         foreach ($done as $entity) {
             unset($this->pending[$entity]);
         }
+
+        $done = [];
+        foreach ($this->pendingReverse as $entity) {
+            foreach ($this->pendingReverse[$entity] as $key => $ids) {
+                if (method_exists($entity, 'getId') && $entity->getId() !== null) {
+                    $this->writeReverse($entity, $key, $ids);
+                }
+            }
+            $done[] = $entity;
+        }
+        foreach ($done as $entity) {
+            unset($this->pendingReverse[$entity]);
+        }
+    }
+
+    /**
+     * Зворотні зв'язки, які можна обирати на цьому записі (reverse.editable): запис збережений і підходить як ціль.
+     *
+     * @return list<array>
+     */
+    public function editableReverse(object $entity): array
+    {
+        $type = Relations::typeOf($entity);
+        if ($type === null || !method_exists($entity, 'getId') || $entity->getId() === null) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            $this->relations->reverse($type),
+            fn (array $def): bool => $def['reverse']['editable'] && $this->matchesTarget($def, $entity),
+        ));
+    }
+
+    /**
+     * Записи-джерела, які можна обрати з боку цілі: ті, у чиїй формі є цей зв'язок і ця ціль.
+     *
+     * @return array<string, int> підпис → ід
+     */
+    public function sourceChoices(array $def, object $target): array
+    {
+        $out = [];
+        foreach ($this->em->getRepository(Relations::TYPES[$def['from']])->findAll() as $record) {
+            if (!$this->matchesSource($def, $record, $target)) {
+                continue;
+            }
+            $label = Relations::recordLabel($record);
+            if (isset($out[$label])) {
+                $label .= ' #' . $record->getId();
+            }
+            $out[$label] = (int) $record->getId();
+        }
+        ksort($out, SORT_NATURAL | SORT_FLAG_CASE);
+
+        return $out;
+    }
+
+    /**
+     * Підготувати зв'язки, обрані з боку цілі, до запису після flush.
+     *
+     * @param list<int|string> $ids ід записів-джерел
+     */
+    public function stageReverse(object $entity, string $reverseKey, array $ids): void
+    {
+        $def = null;
+        foreach ($this->editableReverse($entity) as $candidate) {
+            if ($candidate['reverse']['key'] === $reverseKey) {
+                $def = $candidate;
+            }
+        }
+        if ($def === null) {
+            throw new \InvalidArgumentException(sprintf('Зв\'язок «%s» з цього боку не редагується.', $reverseKey));
+        }
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn (int $id): bool => $id > 0)));
+        $allowed = [...array_values($this->sourceChoices($def, $entity)), ...$this->ids($entity, $reverseKey)];
+        foreach ($ids as $id) {
+            if (!\in_array($id, $allowed, true)) {
+                throw new \InvalidArgumentException(sprintf('Зв\'язок «%s»: %s з id %d не підходить.', $def['key'], $def['from'], $id));
+            }
+        }
+        $staged = isset($this->pendingReverse[$entity]) ? $this->pendingReverse[$entity] : [];
+        $staged[$reverseKey] = $ids;
+        $this->pendingReverse[$entity] = $staged;
+    }
+
+    /**
+     * Змінюються лише додані й прибрані джерела: у решти список і порядок лишаються. Доданий запис стає в кінець списку
+     * джерела (основний не зміщується), при multiple: false — замінює попереднє значення.
+     *
+     * @param list<int> $sourceIds
+     */
+    private function writeReverse(object $target, string $reverseKey, array $sourceIds): void
+    {
+        $def = $this->relations->resolve($reverseKey)['def'];
+        $targetId = (int) $target->getId();
+        $current = $this->ids($target, $reverseKey);
+        $changed = [...array_diff($sourceIds, $current), ...array_diff($current, $sourceIds)];
+        if ($changed === []) {
+            return;
+        }
+        foreach ($this->em->getRepository(Relations::TYPES[$def['from']])->findBy(['id' => $changed]) as $source) {
+            $list = array_values(array_diff($this->ids($source, $def['key']), [$targetId]));
+            if (\in_array((int) $source->getId(), $sourceIds, true)) {
+                $list = $def['multiple'] ? [...$list, $targetId] : [$targetId];
+            }
+            if (!$def['ordered']) {
+                sort($list);
+            }
+            $this->write($source, $def, $list);
+        }
+    }
+
+    private function matchesSource(array $def, object $source, object $target): bool
+    {
+        if ($source === $target || !$this->matchesTarget($def, $target, $source)) {
+            return false;
+        }
+
+        return $def['from_parent'] === [] || ($source instanceof ServicePage
+            && \in_array($source->getParent()?->getSlugUk(), $def['from_parent'], true));
     }
 
     /** Прибрати всі зв'язки запису (видалений запис — з обох боків). */

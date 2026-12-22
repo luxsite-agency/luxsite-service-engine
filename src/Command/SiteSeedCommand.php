@@ -84,6 +84,9 @@ final class SiteSeedCommand
     /** @var list<array{object, array<string, mixed>, string}> записи з relations: (зв'язки пишемо після основного flush: цілі мають мати id) */
     private array $relationRows = [];
 
+    /** @var list<array{object, string}> записи, яким seed писав extra: поля records зі слагами → ід після flush */
+    private array $extraRows = [];
+
     /** dry-run: файлів не копіюємо (Vich заливає файл уже на persist(), до flush) */
     private bool $dryRun = false;
 
@@ -96,6 +99,7 @@ final class SiteSeedCommand
         #[Autowire('%app.locales%')]
         private readonly array $locales = ['uk', 'ru'],
         private readonly ?\App\ServiceSite\PostSections $postSections = null,
+        private readonly ?\App\ServiceSite\RecordPicker $records = null,
     ) {
     }
 
@@ -120,6 +124,7 @@ final class SiteSeedCommand
         $this->dryRun = $dryRun;
         // команда — сервіс: зв'язки з попереднього невдалого прогону (виняток до applyRelations) не мають потрапити в цей
         $this->relationRows = [];
+        $this->extraRows = [];
         // файли обкладинок і галерей перевіряємо до першого запису: Vich копіює файл на persist(), і помилка в останній
         // сторінці лишила б у медіа файли перших
         foreach ($data['pages'] ?? [] as $p) {
@@ -199,6 +204,7 @@ final class SiteSeedCommand
             $io->note('dry-run: нічого не записано');
         } else {
             $this->em->flush();
+            $this->applyRecords($site);
             $this->applyRelations();
         }
         $rows = [];
@@ -287,6 +293,7 @@ final class SiteSeedCommand
         }
         if (\array_key_exists('extra', $d)) {
             $cat->setExtra($this->extra('category', (array) $d['extra'], (array) $cat->getExtra()));
+            $this->extraRows[] = [$cat, 'category'];
         }
         $cat->setActive(true);
         $this->em->persist($cat);
@@ -325,6 +332,7 @@ final class SiteSeedCommand
         }
         if (\array_key_exists('extra', $d)) {
             $item->setExtra($this->extra('item', (array) $d['extra'], (array) $item->getExtra()));
+            $this->extraRows[] = [$item, 'item'];
         }
         $item->setActive(true);
         $this->em->persist($item);
@@ -440,6 +448,7 @@ final class SiteSeedCommand
         }
         if (\array_key_exists('extra', $d)) {
             $post->setExtra($this->extra('post', (array) $d['extra'], (array) $post->getExtra()));
+            $this->extraRows[] = [$post, 'post'];
         }
         $post->setActive(true);
         $this->em->persist($post);
@@ -489,6 +498,7 @@ final class SiteSeedCommand
         }
         if (\array_key_exists('extra', $d)) {
             $page->setExtra($this->extra('page', (array) $d['extra'], (array) $page->getExtra()));
+            $this->extraRows[] = [$page, 'page'];
         }
         if (!empty($d['cover'])) {
             $this->cover($page, \is_array($d['cover']) ? $d['cover'] : ['file' => (string) $d['cover']]);
@@ -512,6 +522,26 @@ final class SiteSeedCommand
             throw new \RuntimeException(sprintf('%s: relations — мапа {ключ: [slug_uk…]}.', $section));
         }
         $this->relationRows[] = [$entity, $d['relations'], $section . ' ' . ($d['slug'] ?? '?')];
+    }
+
+    /** Поля records: слаги з файлу → ід записів (тепер усі записи файлу мають id). */
+    private function applyRecords(ServiceSite $site): void
+    {
+        foreach ($this->extraRows as [$entity, $type]) {
+            $entity->setExtra($this->customFields->mapRecords($type, (array) $entity->getExtra(), function (string $of, array $values) use ($site): array {
+                return array_map(function (string $v) use ($of, $site): string {
+                    if (!str_starts_with($v, '~') || $this->records === null) {
+                        return $v;
+                    }
+                    try {
+                        return $this->records->idBySlug($of, substr($v, 1), $site);
+                    } catch (\InvalidArgumentException $e) {
+                        throw new \RuntimeException('seed: ' . $e->getMessage(), 0, $e);
+                    }
+                }, $values);
+            }));
+        }
+        $this->extraRows = [];
     }
 
     /** Записати зв'язки після flush; список у файлі замінює попередній, ключів, яких у файлі нема, не чіпаємо. */

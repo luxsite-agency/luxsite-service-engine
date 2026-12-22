@@ -76,6 +76,9 @@ final class ServiceSiteExtension extends AbstractExtension implements \Symfony\C
         private readonly ?\App\ServiceSite\PostSections $postSections = null,
         private readonly ?\Symfony\Contracts\Translation\TranslatorInterface $translator = null,
         private readonly ?DistrictLive $districtLive = null,
+        private readonly ?\App\ServiceSite\RecordPicker $recordPicker = null,
+        private readonly ?\App\ServiceSite\EntityPages $entityPages = null,
+        private readonly ?\App\ServiceSite\RecordList $recordList = null,
     ) {
     }
 
@@ -126,6 +129,26 @@ final class ServiceSiteExtension extends AbstractExtension implements \Symfony\C
         return $city instanceof ServiceCity && $request->attributes->has(ServiceHostSubscriber::ATTR_CITY_FOLDER) ? $city : null;
     }
 
+    /**
+     * Адреса власної сторінки кейса чи учасника команди (app.entity_pages) мовою; null — сторінки нема: тип не ввімкнено,
+     * запис вимкнений, без слага, без перекладу або з іншого міста (на цьому хості адреса дала б 404).
+     */
+    public function entityUrl(object $record, ?string $locale = null): ?string
+    {
+        if (!$record instanceof \App\Entity\ServiceWork && !$record instanceof \App\Entity\ServiceTeamMember) {
+            return null;
+        }
+        $locale ??= $this->locales()->current();
+        $prefix = $this->entityPages?->prefixOf(\App\ServiceSite\EntityPages::kindOfRecord($record));
+        $city = $this->requests->getMainRequest()?->attributes->get(ServiceHostSubscriber::ATTR_CITY);
+        if ($prefix === null || !$record->hasPublicPage() || !$record->isActive() || !$this->locales()->has($record, $locale)
+            || ($city instanceof ServiceCity && $record->getCity() !== null && $record->getCity()->getId() !== $city->getId())) {
+            return null;
+        }
+
+        return $this->urls->generate('sv_entity', ['prefix' => $prefix, 'slug' => $record->slug($locale), '_locale' => $locale]);
+    }
+
     public function getFunctions(): array
     {
         return [
@@ -156,6 +179,12 @@ final class ServiceSiteExtension extends AbstractExtension implements \Symfony\C
             new TwigFunction('custom_field', $this->customFieldOf(...)),
             // зв'язки між записами (app.relations): пов'язані записи мовою сторінки; reverse.key читає протилежний бік
             new TwigFunction('related', fn (object $entity, string $key, ?string $locale = null): array => $this->relationManager?->related($entity, $key, $locale) ?? []),
+            // поле records блока: обрані записи в заданому порядку, мовою сторінки
+            new TwigFunction('records', fn (mixed $value, ?string $locale = null): array => $this->recordPicker?->records($value, $locale) ?? []),
+            // список записів сайту з фільтром, сортуванням і пагінацією: {items, total, page, pages}
+            new TwigFunction('record_list', fn (string $type, array $options = [], ?string $locale = null): array => $this->recordList?->find($type, $options, $locale) ?? ['items' => [], 'total' => 0, 'page' => 1, 'pages' => 1]),
+            // адреса власної сторінки запису (app.entity_pages) або null
+            new TwigFunction('entity_url', fn (object $record, ?string $locale = null): ?string => $this->entityUrl($record, $locale)),
             new TwigFunction('related_primary', fn (object $entity, string $key, ?string $locale = null): ?object => $this->relationManager?->primary($entity, $key, $locale)),
             // мови розгортання й бренду (app.locales, ServiceSite.locales; 22.10.2026) — замість зашитих uk/ru
             new TwigFunction('sv_locale', fn (): string => $this->locales()->current()),

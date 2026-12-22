@@ -133,14 +133,20 @@ final class BlogController extends AbstractController
         $altUrls = $this->altUrls('sv_blog_post', static fn (string $l): ?array => $post->existsIn($l) ? ['slug' => $post->slug($l), 'blog_section' => $prefix] : null);
         $key = $this->sections->keyOf($post);
 
-        return $this->render('services/blog/show.html.twig', [
+        $response = $this->render('services/blog/show.html.twig', [
             'site' => $site,
             'city' => $city,
             'post' => $post,
             'section' => $this->sectionView($key, $prefix, true),
             'altUrls' => $altUrls,
             'canonicalUrls' => $this->apexUrls($altUrls, $city, $this->cities->findActiveApex($site)),
+            'pageNoindex' => $post->isNoindex(),
         ]);
+        if ($post->isNoindex()) {
+            $response->headers->set('X-Robots-Tag', 'noindex, follow');
+        }
+
+        return $response;
     }
 
     private function prefix(Request $request): string

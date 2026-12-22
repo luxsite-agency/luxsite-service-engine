@@ -7,6 +7,8 @@ declare(strict_types=1);
 
 namespace App\Controller\Services;
 
+use App\Entity\ServiceWork;
+use App\Repository\ServiceCityRepository;
 use App\ServiceSite\EntityPages;
 use App\ServiceSite\ServiceCityAware;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -29,6 +31,7 @@ final class EntityPageController extends AbstractController
     public function __construct(
         private readonly EntityPages $entityPages,
         private readonly Environment $twig,
+        private readonly ServiceCityRepository $cities,
     ) {
     }
 
@@ -53,6 +56,7 @@ final class EntityPageController extends AbstractController
         if (!$this->twig->getLoader()->exists($view)) {
             $view = 'services/entity/show.html.twig';
         }
+        $altUrls = $this->altUrls('sv_entity', static fn (string $l): array => ['prefix' => $prefix, 'slug' => $entity->slug($l)], $entity);
         $response = $this->render($view, [
             'site' => $site,
             'city' => $city,
@@ -61,7 +65,10 @@ final class EntityPageController extends AbstractController
             'kind' => $kind,
             'prefix' => $prefix,
             'pageNoindex' => $entity->isNoindex(),
-            'altUrls' => $this->altUrls('sv_entity', static fn (string $l): array => ['prefix' => $prefix, 'slug' => $entity->slug($l)], $entity),
+            'altUrls' => $altUrls,
+            // кейс без міста однаковий на всіх хостах: canonical — на апекс, як у блозі
+            'canonicalUrls' => $entity instanceof ServiceWork && $entity->getCity() === null
+                ? $this->apexUrls($altUrls, $city, $this->cities->findActiveApex($site)) : null,
         ]);
         if ($entity->isNoindex()) {
             $response->headers->set('X-Robots-Tag', 'noindex, follow');

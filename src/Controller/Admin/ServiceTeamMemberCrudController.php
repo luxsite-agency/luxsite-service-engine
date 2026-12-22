@@ -8,7 +8,6 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Entity\ServiceTeamMember;
-use App\Form\ExtraFieldsType;
 use App\ServiceSite\CustomFields;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
@@ -28,6 +27,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 class ServiceTeamMemberCrudController extends AbstractCrudController
 {
     use CancelActionTrait;
+    use ExtraTabsTrait;
     use RelationsTabTrait;
     use FieldHintTrait;
     use ImageFieldsTrait;
@@ -51,7 +51,7 @@ class ServiceTeamMemberCrudController extends AbstractCrudController
     public function configureCrud(Crud $crud): Crud
     {
         return $crud
-            ->setEntityLabelInSingular('Майстер')
+            ->setEntityLabelInSingular('Учасник команди')
             ->setEntityLabelInPlural('Команда')
             ->setDefaultSort(['city' => 'ASC', 'position' => 'ASC'])
             ->setEntityPermission('ROLE_MODERATOR');
@@ -72,7 +72,7 @@ class ServiceTeamMemberCrudController extends AbstractCrudController
     private function fieldList(string $pageName): iterable
     {
         yield IdField::new('id')->onlyOnIndex();
-        yield FormField::addTab('Основне', 'fa fa-gear');
+        yield AdminTabs::main();
         yield AssociationField::new('city', 'Місто')
             ->setHelp('Людину видно лише на сайті цього міста, у блоці «Команда».');
         yield TextField::new('nameUk', 'Ім\'я uk')->setRequired(!array_intersect(['en', 'es'], $this->locales) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')
@@ -110,14 +110,10 @@ class ServiceTeamMemberCrudController extends AbstractCrudController
             ->setHelp('Чим менше число, тим раніше людина в списку.');
         yield BooleanField::new('active', 'Активний')
             ->setHelp('Вимкнений співробітник зникає з сайту, але лишається тут.');
-        if ($this->customFields->has('member')) {
-            yield Field::new('extra', 'Додаткові поля')->hideOnIndex()->setFormType(ExtraFieldsType::class)
-                ->setFormTypeOption('record_type', 'member')
-                ->setHelp('Набір полів задає пак сайту (app.custom_fields.member).');
-        }
+        yield from $this->extraTabs('member', 'Набір полів задає пак сайту (app.custom_fields.member).');
+
+        yield from $this->relationsTab('member');
 
         yield from $this->publicPageTab();
-
-        yield from $this->relationsTab('member', false);
     }
 }

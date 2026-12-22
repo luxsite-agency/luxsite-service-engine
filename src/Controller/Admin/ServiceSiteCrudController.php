@@ -85,7 +85,6 @@ class ServiceSiteCrudController extends AbstractCrudController
         yield TextField::new('heroImagePath', 'Ілюстрація хіро')->hideOnIndex()
             ->setHelp('Шлях від кореня сайту, напр. /themes/<ключ-паку>/hero.webp; порожньо = без ілюстрації');
 
-        yield FormField::addFieldset('Сторінка «Про нас»');
         yield TextField::new('aboutTitleUk', 'Заголовок uk')->hideOnIndex();
         yield TextField::new('aboutTitleRu', 'Заголовок ru')->hideOnIndex();
         yield HtmlField::new('aboutUk', 'Текст uk')->hideOnIndex();
@@ -100,25 +99,23 @@ class ServiceSiteCrudController extends AbstractCrudController
         yield HtmlField::new('termsRu', 'Умови надання послуг ru')->hideOnIndex();
 
         if (\in_array('en', $this->locales, true)) {
-            yield FormField::addFieldset('English');
             yield TextField::new('brandNameEn', 'Коротка назва бренду en')->hideOnIndex();
             yield TextField::new('aboutTitleEn', '«Про нас»: заголовок en')->hideOnIndex();
             yield HtmlField::new('aboutEn', '«Про нас»: текст en')->hideOnIndex()
                 ->setHelp('Порожньо — сторінки «Про нас» англійською нема (без фолбеку на uk).');
             yield HtmlField::new('privacyEn', 'Політика конфіденційності en')->hideOnIndex()
                 ->setHelp('Порожньо — типовий текст рушія англійською');
-            yield HtmlField::new('termsEn', 'Умови en')->hideOnIndex()
+            yield HtmlField::new('termsEn', 'Умови надання послуг en')->hideOnIndex()
                 ->setHelp('Порожньо — типовий текст рушія англійською');
         }
         if (\in_array('es', $this->locales, true)) {
-            yield FormField::addFieldset('English');
             yield TextField::new('brandNameEs', 'Коротка назва бренду es')->hideOnIndex();
             yield TextField::new('aboutTitleEs', '«Про нас»: заголовок es')->hideOnIndex();
             yield HtmlField::new('aboutEs', '«Про нас»: текст es')->hideOnIndex()
                 ->setHelp('Порожньо — сторінки «Про нас» іспанською нема (без фолбеку на uk).');
             yield HtmlField::new('privacyEs', 'Політика конфіденційності es')->hideOnIndex()
                 ->setHelp('Порожньо — типовий текст рушія іспанською');
-            yield HtmlField::new('termsEs', 'Умови es')->hideOnIndex()
+            yield HtmlField::new('termsEs', 'Умови надання послуг es')->hideOnIndex()
                 ->setHelp('Порожньо — типовий текст рушія іспанською');
         }
     }

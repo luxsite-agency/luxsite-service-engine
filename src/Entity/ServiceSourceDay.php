@@ -85,4 +85,9 @@ class ServiceSourceDay
     {
         return $this->hits;
     }
+
+    public function __toString(): string
+    {
+        return $this->source . ', ' . $this->day->format('d.m.Y');
+    }
 }

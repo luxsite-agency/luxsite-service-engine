@@ -16,8 +16,8 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
 use Symfony\Contracts\Service\Attribute\Required;
 
 /**
- * Вкладка «Зв'язки» у CRUD запису (app.relations паку): з'являється, коли для типу запису є хоч один прямий чи зворотний
- * зв'язок. Підключення в configureFields: `yield from $this->relationsTab('post');`.
+ * Вкладка «Зв'язки» у CRUD запису (app.relations паку): з'являється, коли в запису є хоч один прямий зв'язок чи
+ * зворотний з reverse.editable. Підключення в configureFields: `yield from $this->relationsTab('post');`.
  */
 trait RelationsTabTrait
 {
@@ -38,11 +38,11 @@ trait RelationsTabTrait
         }
         $relations = $this->relationManager->relations();
         $parentSlug = $record instanceof ServicePage ? $record->getParent()?->getSlugUk() : null;
-        if ($relations->forward($type, $parentSlug) === [] && $relations->reverse($type) === []) {
+        if ($relations->forward($type, $parentSlug) === [] && $this->relationManager->editableReverse($record) === []) {
             return;
         }
 
-        yield $tab ? FormField::addTab('Зв\'язки', 'fa fa-link') : FormField::addFieldset('Зв\'язки');
+        yield $tab ? AdminTabs::relations() : FormField::addFieldset('Зв\'язки');
         yield Field::new('relations', 'Зв\'язки')->onlyOnForms()->setFormType(RelationsType::class)
             ->setFormTypeOption('record', $record)
             ->setFormTypeOption('mapped', false)
