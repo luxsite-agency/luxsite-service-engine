@@ -149,6 +149,38 @@
         }
     }
 
+    /* Сервер малює блокові підполя лише його типу (ExtraBlockType). Коли тип міняють, підполя нового беруться з
+     * прототипу колекції — там є всі типи — з індексом цього блока замість заповнювача. */
+    function loadType(item, type) {
+        var selector = '[data-field="f_' + CSS.escape(type) + '"]';
+        var present = Array.prototype.some.call(item.querySelectorAll(selector), function (row) {
+            return row.closest('.field-collection-item') === item;
+        });
+        var typeRow = field(item, 'type');
+        var collection = item.parentElement.closest('[data-prototype]');
+        if (!type || present || !typeRow || !collection) {
+            return;
+        }
+        var placeholder = collection.getAttribute('data-form-type-name-placeholder');
+        var index = /\[(\d+)\]\[type\]\[data\]$/.exec(typeRow.querySelector('select').name);
+        if (!placeholder || !index) {
+            return;
+        }
+        var template = document.createElement('template');
+        template.innerHTML = collection.getAttribute('data-prototype')
+            .split(placeholder + 'label__').join(index[1])
+            .split(placeholder).join(index[1]);
+        var row = template.content.querySelector(selector);
+        if (!row) {
+            return;
+        }
+        var node = row.parentElement;
+        var box = typeRow.parentElement.parentElement;
+        box.insertBefore(node, box.querySelector(':scope > .blk-settings'));
+        document.dispatchEvent(new CustomEvent('ea.collection.item-added', {detail: {newElement: node, collection: collection}}));
+        node.querySelectorAll('select[data-records-picker]').forEach(records);
+    }
+
     /* Поле records: <select multiple>, порядок option = порядок показу. Замість нього — обрані зі стрілками й пошук. */
     function records(select) {
         if (select.getAttribute('data-records-ready')) {
@@ -497,6 +529,9 @@
                 items.push(it);
             }
             obs.disconnect();
+            if (items.length && t.matches('select') && t.closest('[data-field="type"]')) {
+                loadType(items[0], t.value);
+            }
             refresh(items.length ? items[items.length - 1] : t.closest('[data-extra-fields]'));
             items.forEach(decorate);
             obs.observe(document.body, watch);

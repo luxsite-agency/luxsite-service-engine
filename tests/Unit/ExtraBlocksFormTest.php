@@ -53,7 +53,13 @@ final class ExtraBlocksFormTest extends TypeTestCase
         $row = $form->get('layout')->get('data')->get('0');
         self::assertSame('Привіт', $row->get('f_hero')->get('data')->get('title')->get('uk')->getData());
         self::assertSame('a', $row->get('f_hero')->get('data')->get('pic')->get('data')->get('uk')->get('data')->getData());
-        self::assertSame('{"field":"type","equals":["faq"]}', $row->get('f_faq')->getConfig()->getOption('row_attr')['data-show-if']);
+        self::assertSame('{"field":"type","equals":["hero"]}', $row->get('f_hero')->getConfig()->getOption('row_attr')['data-show-if']);
+        // поля інших типів рядок не будує (інакше редагування запису з десятками блоків не вміщається в запит),
+        // усі разом є лише в прототипі, звідки їх бере JS при зміні типу
+        self::assertFalse($row->has('f_faq'));
+        $prototype = $form->createView()['layout']['data']->vars['prototype'];
+        self::assertArrayHasKey('f_faq', $prototype->children);
+        self::assertArrayHasKey('f_hero', $prototype->children);
 
         $form->submit(['layout' => ['data' => [
             ['type' => ['data' => 'faq'], 'disabled' => ['data' => '1'], 'langs' => ['data' => ['uk']], 'name' => ['data' => ''], 'shared' => ['data' => ''],

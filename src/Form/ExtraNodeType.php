@@ -155,6 +155,7 @@ final class ExtraNodeType extends AbstractType
                 $builder->add('data', CollectionType::class, $common + [
                     'entry_type' => ExtraBlockType::class,
                     'entry_options' => $entry,
+                    'prototype_options' => ['all_types' => true],
                     'allow_add' => true,
                     'allow_delete' => true,
                     'prototype_name' => '__blk' . $depth . '__',

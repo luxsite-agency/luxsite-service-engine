@@ -13,12 +13,15 @@ use Symfony\Component\Form\CallbackTransformer;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
  * Рядок поля типу blocks: тип блока, «вимкнений», мови, назва, посилання на глобальний блок і підполя обраного типу.
  * Підполя кожного типу — окремий вузол `f_<тип>`, у формі видно лише той, що відповідає вибраному типу (data-show-if,
- * public/assets/admin-blocks.js); у збережений рядок іде лише `fields` обраного типу. Рядок у extra:
+ * public/assets/admin-blocks.js); у збережений рядок іде лише `fields` обраного типу. Рядок будує вузли тільки свого
+ * (збереженого й надісланого) типу: усі типи в кожному з десятків блоків не вміщаються в час і пам'ять запиту. Усі разом
+ * будують прототип колекції — звідти JS бере підполя, коли тип блока міняють, — і блоки, додані в цьому ж запиті (all_types: prototype_options діє на обох). Рядок у extra:
  * {type, disabled, langs, name, shared, fields} — усе вузли (див. CustomFields::resolveBlocks).
  */
 final class ExtraBlockType extends AbstractType
@@ -69,17 +72,46 @@ final class ExtraBlockType extends AbstractType
             }
             $builder->add($m['key'], ExtraNodeType::class, ['def' => $m, 'locales' => $locales, 'depth' => $depth, 'label' => $m['label']['uk'], 'row_attr' => $attr] + $extra);
         }
-        foreach ($def['fields'] as $t) {
-            $builder->add('f_' . $t['key'], ExtraNodeType::class, [
-                'def' => ['key' => 'f_' . $t['key']] + $t,
+        $types = array_column($def['fields'], 'key');
+        $byType = array_column($def['fields'], null, 'key');
+        /** @param FormBuilderInterface|FormInterface $to */
+        $addType = static function (object $to, string $type) use ($byType, $locales, $depth): void {
+            if (!isset($byType[$type]) || $to->has('f_' . $type)) {
+                return;
+            }
+            $to->add('f_' . $type, ExtraNodeType::class, [
+                'def' => ['key' => 'f_' . $type] + $byType[$type],
                 'locales' => $locales,
                 'depth' => $depth,
-                'label' => $t['label']['uk'],
-                'row_attr' => ['data-field' => 'f_' . $t['key'], 'data-show-if' => json_encode(['field' => 'type', 'equals' => [$t['key']]], JSON_UNESCAPED_UNICODE)],
+                'label' => $byType[$type]['label']['uk'],
+                'row_attr' => ['data-field' => 'f_' . $type, 'data-show-if' => json_encode(['field' => 'type', 'equals' => [$type]], JSON_UNESCAPED_UNICODE)],
             ]);
+        };
+        if ($options['all_types']) {
+            foreach ($types as $type) {
+                $addType($builder, $type);
+            }
+        } else {
+            $builder->addEventListener(FormEvents::PRE_SET_DATA, static function (FormEvent $e) use ($addType): void {
+                $row = $e->getData();
+                if (\is_array($row)) {
+                    $addType($e->getForm(), (string) ($row['type']['data'] ?? ''));
+                }
+            });
+            $builder->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $e) use ($addType, $types): void {
+                $row = $e->getData();
+                if (!\is_array($row)) {
+                    return;
+                }
+                // обраний тип, а також підполя інших, які редактор відкривав перед тим, як передумати
+                $chosen = \is_array($row['type'] ?? null) && \is_string($row['type']['data'] ?? null) ? $row['type']['data'] : '';
+                foreach ($types as $type) {
+                    if ($type === $chosen || isset($row['f_' . $type])) {
+                        $addType($e->getForm(), $type);
+                    }
+                }
+            });
         }
-
-        $types = array_column($def['fields'], 'key');
         // збережене значення, якого вже нема серед варіантів (тип прибрали з паку, глобальний блок перейменували чи
         // видалили), лишається варіантом вибору: інакше звичайне збереження форми стерло б його разом із даними блока
         $builder->addEventListener(FormEvents::PRE_SET_DATA, static function (FormEvent $e) use ($meta, $types, $choices, $options, $locales, $depth): void {
@@ -176,7 +208,7 @@ final class ExtraBlockType extends AbstractType
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setRequired('def');
-        $resolver->setDefaults(['shared_edit_url' => null, 'shared_used_on' => [], 'shared_names' => [], 'shared_usage' => [], 'is_shared_page' => false, 'locales' => ['uk', 'ru'], 'depth' => 1, 'required' => false, 'data_class' => null, 'label' => false]);
+        $resolver->setDefaults(['shared_edit_url' => null, 'shared_used_on' => [], 'shared_names' => [], 'shared_usage' => [], 'is_shared_page' => false, 'all_types' => false, 'locales' => ['uk', 'ru'], 'depth' => 1, 'required' => false, 'data_class' => null, 'label' => false]);
         $resolver->setAllowedTypes('def', 'array');
         $resolver->setAllowedTypes('depth', 'int');
     }
