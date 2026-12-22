@@ -57,6 +57,8 @@ final class StudioArticleController extends AbstractController
     /** Тегів у статті (люди з прямою мовою): більше — 422, а не мовчазне обрізання */
     private const TAGS_MAX = 3;
     private const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+    /** Wikimedia з 12.2026 віддає 403 на запит без User-Agent (політика роботів); свій UA з адресою — їхня вимога */
+    private const IMAGE_USER_AGENT = 'LuxSiteStudio/1.0 (https://luxsite.agency; studio image fetch)';
     /** Атрибут запиту: прийшов через адмін-хост /api/studio/<slug>/… (StudioBrandController) */
     public const ADMIN_HOST_ATTR = '_studio_admin_host';
 
@@ -583,6 +585,7 @@ final class StudioArticleController extends AbstractController
             $bin = $client->request('GET', $url, [
                 'timeout' => 30,
                 'max_redirects' => 3,
+                'headers' => ['User-Agent' => self::IMAGE_USER_AGENT],
                 'on_progress' => static function (int $dlNow, int $dlSize): void {
                     if ($dlNow > self::IMAGE_MAX_BYTES || $dlSize > self::IMAGE_MAX_BYTES) {
                         throw new \RuntimeException('Картинка більша за 10 МБ.');
