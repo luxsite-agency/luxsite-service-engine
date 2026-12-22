@@ -25,6 +25,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *             localized: true                   # true = окремі значення uk/ru в адмінці; false = одне (ru бере його ж)
  *             filter: false                     # true = поле для фільтра/групування списку (тема бере його значення)
  *             categories: [vehicle-type-transportation]   # лише для записів цих розділів (slug_uk); порожньо = усі
+ *             source: team                      # необов'язково: в адмінці - вибір зі списку людей команди (значення - ПІБ uk)
  *
  * Шаблони: custom_fields(entity, locale) → [{key, label, value, filter}] заповнених полів (Twig, ServiceSiteExtension),
  * entity.extraValue(key, locale) — сире значення. Адмінка: ExtraFieldsType (поля з'являються самі).
@@ -55,6 +56,7 @@ final class CustomFields
                     'localized' => (bool) ($f['localized'] ?? false),
                     'filter' => (bool) ($f['filter'] ?? false),
                     'categories' => array_values(array_map('strval', (array) ($f['categories'] ?? []))),
+                    'source' => (string) ($f['source'] ?? ''),
                 ];
             }
         }

@@ -84,6 +84,7 @@ final class ServiceSiteExtension extends AbstractExtension
             new TwigFunction('site_has_calculator', $this->siteHasCalculator(...)),
             new TwigFunction('calculator_available', $this->calculatorAvailable(...)),
             new TwigFunction('city_has_team', $this->cityHasTeam(...)),
+            new TwigFunction('city_team', $this->cityTeam(...)),
             new TwigFunction('service_path', $this->servicePath(...)),
             new TwigFunction('city_switcher', $this->citySwitcher(...)),
             new TwigFunction('city_in', $this->cityIn(...)),
@@ -309,6 +310,16 @@ final class ServiceSiteExtension extends AbstractExtension
      * Сторінка команди міста (/<app.team_prefix>/) є, коли пак увімкнув сторінки команди і в місті хтось працює:
      * інакше пункту меню нема (сторінка без людей віддає 404).
      */
+    /**
+     * Активні люди команди міста (напр. автор/рецензент статті з додаткового поля source: team шукається за ПІБ).
+     *
+     * @return \App\Entity\ServiceTeamMember[]
+     */
+    public function cityTeam(ServiceCity $city): array
+    {
+        return $this->team?->findActiveByCity($city) ?? [];
+    }
+
     public function cityHasTeam(ServiceCity $city): bool
     {
         if ($this->teamPrefix === '' || $this->team === null) {

@@ -10,7 +10,9 @@ namespace App\Form;
 use App\ServiceSite\CustomFields;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\CallbackTransformer;
+use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
+use App\Repository\ServiceTeamMemberRepository;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
@@ -20,8 +22,10 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
  */
 final class ExtraFieldsType extends AbstractType
 {
-    public function __construct(private readonly CustomFields $fields)
-    {
+    public function __construct(
+        private readonly CustomFields $fields,
+        private readonly ?ServiceTeamMemberRepository $team = null,
+    ) {
     }
 
     public function buildForm(FormBuilderInterface $builder, array $options): void
@@ -31,6 +35,22 @@ final class ExtraFieldsType extends AbstractType
             $scope = $def['categories'] !== [] ? ' (розділи: ' . implode(', ', $def['categories']) . ')' : '';
             $suffix = trim($def['suffix']['uk']);
             $help = ($suffix !== '' ? 'Без одиниці: «' . $suffix . '» допишеться сам.' : '') . ($def['filter'] ? ' Поле для фільтра списку.' : '') . $scope;
+            if (($def['source'] ?? '') === 'team' && $this->team !== null) {
+                // вибір людини команди: значення - ПІБ uk (шаблон знаходить профіль через city_team); у списку всі
+                // люди, і неактивні теж, щоб збережене раніше значення лишалось допустимим
+                $names = [];
+                foreach ($this->team->findBy([], ['position' => 'ASC', 'nameUk' => 'ASC']) as $m) {
+                    $names[$m->getNameUk()] = $m->getNameUk();
+                }
+                $builder->add($def['key'] . '__uk', ChoiceType::class, [
+                    'label' => $def['label']['uk'],
+                    'required' => false,
+                    'placeholder' => '- не вказано -',
+                    'choices' => $names,
+                    'help' => trim($help) ?: null,
+                ]);
+                continue;
+            }
             $builder->add($def['key'] . '__uk', TextType::class, [
                 'label' => $def['label']['uk'] . ($def['localized'] ? ' (uk)' : ''),
                 'required' => false,
