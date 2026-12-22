@@ -84,7 +84,8 @@ final class StudioCoverFetchTest extends HttpKernelTestCase
 
     public function testCoverIsFetchedWithUserAgent(): void
     {
-        $url = 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Ci_cover.jpg/1280px-Ci_cover.jpg';
+        // IP-літерал: NoPrivateNetworkHttpClient не ходить у DNS (тест працює й офлайн)
+        $url = 'https://93.184.215.14/commons/Ci_cover.jpg';
         $body = (string) json_encode(['lang' => 'uk', 'group_id' => '00000000-0000-4000-8000-0000000000c1', 'title' => 'Обкладинка',
             'slug' => 'ci-cover', 'body_html' => '<p>Текст.</p>', 'cover_url' => $url, 'cover_alt' => 'Опис']);
         $kernel = static::$kernel ?? self::fail('kernel');
