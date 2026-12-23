@@ -97,6 +97,7 @@ final class AdminCrudTest extends SeoTestCase
         $site = $this->site();
         $city = $this->city($this->branchCityId);
         $item = $em->find(ServiceItem::class, $this->itemId);
+        $page = (new ServicePage())->setSite($site)->setSlugUk('page-' . $this->s)->setTitleUk('Сторінка ' . $this->s);
         $type = (new ServiceCalcType())->setSite($site)->setNameUk('Тип ' . $this->s);
         foreach ([
             (new ServiceApplication())->setCity($city)->setForm('translator')->setName('Анкета ' . $this->s)->setPhone('+380671112233'),
@@ -107,7 +108,8 @@ final class AdminCrudTest extends SeoTestCase
             (new ServiceItemCity())->setItem($item)->setCity($city)->setTitleUk('Послуга міста ' . $this->s),
             (new ServiceLead())->setCity($city)->setPhone('+380501234567')->setName('Заявка ' . $this->s),
             (new ServiceLead())->setCity($city)->setPhone('+380501234568')->setName('Друга ' . $this->s),
-            (new ServicePage())->setSite($site)->setSlugUk('page-' . $this->s)->setTitleUk('Сторінка ' . $this->s),
+            $page,
+            (new ServicePage())->setSite($site)->setParent($page)->setSlugUk('sub-' . $this->s)->setTitleUk('Дочірня ' . $this->s),
             (new ServicePrice())->setItem($item)->setCity($city)->setNameUk('Ціна ' . $this->s),
             (new ServiceRedirect())->setSite($site)->setSource('/stara-' . $this->s . '/')->setTarget('/services/'),
             (new ServiceReview())->setCity($city)->setAuthorUk('Автор ' . $this->s)->setTextUk('Відгук'),
@@ -178,13 +180,12 @@ final class AdminCrudTest extends SeoTestCase
         foreach ($this->sections() as $section) {
             $html = (string) $this->http('GET', $this->admin($section, ['sort' => ['id' => 'DESC']]))->getContent();
             self::assertSame(200, $this->http('GET', $this->admin($section, ['query' => 'немає-такого-' . $this->s]))->getStatusCode(), $section . ': пошук');
-            // саме посилання: адреса форми є ще й у data-toggle-url перемикачів
-            foreach (['new' => '/new', 'detail' => '/\d+', 'edit' => '/\d+/edit'] as $page => $path) {
-                if (1 !== preg_match('~href="(?:https?://[^/"]+)?(/admin/' . $section . $path . '(?:\?[^"]*)?)"~', $html, $m)) {
+            foreach (['new', 'detail', 'edit'] as $page) {
+                $url = $this->actionUrl($html, $page);
+                if (null === $url) {
                     continue; // дію в розділі вимкнено: звіряється з ACTIONS нижче
                 }
                 $actions[$section][] = $page;
-                $url = 'https://' . $this->adminHost . html_entity_decode($m[1]);
                 $response = $this->http('GET', $url);
                 self::assertSame(200, $response->getStatusCode(), $section . ': ' . $page);
                 if ('edit' !== $page) {
@@ -335,6 +336,17 @@ final class AdminCrudTest extends SeoTestCase
         self::assertSame(1, preg_match('~<table\b.*?</table>~s', (string) $response->getContent(), $m), $section . ': таблиця списку');
 
         return html_entity_decode($m[0]);
+    }
+
+    /** Кнопка дії. Просто адреса не підходить: вона є і в перемикачах, і в посиланнях на повʼязаний запис. */
+    private function actionUrl(string $html, string $action): ?string
+    {
+        if (1 !== preg_match('~<a\b[^>]*\bdata-action-name="' . $action . '"[^>]*>~', $html, $tag) || 1 !== preg_match('~\bhref="([^"]+)"~', $tag[0], $m)) {
+            return null;
+        }
+        $url = html_entity_decode($m[1]);
+
+        return str_starts_with($url, 'http') ? $url : 'https://' . $this->adminHost . $url;
     }
 
     /** Перемикачі першого рядка списку: поле → адреса запиту. @return array<string, string> */
