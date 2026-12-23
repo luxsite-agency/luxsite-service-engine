@@ -32,14 +32,14 @@ final class AdminRelationsTest extends SeoTestCase
         self::assertStringContainsString('name="ServicePost[relations][post_items][]"', $post);
         self::assertStringContainsString('name="ServicePost[relations][author]"', $post);
 
+        // зворотних списків у формах нема: зв'язок обирають з одного боку
         $item = (string) $this->http('GET', $this->url('service-item/' . $this->itemId . '/edit'))->getContent();
-        self::assertStringContainsString('Статті послуги', $item, 'у послуги — зворотний бік зв\'язку статті');
-        self::assertMatchesRegularExpression('~name="ServiceItem\[relations\]\[item_posts\]\[\]"[^>]*disabled~', $item, 'зворотний бік лише для читання');
+        self::assertStringNotContainsString('[relations]', $item);
 
         $district = (string) $this->http('GET', $this->url('service-district/' . $this->districtId . '/edit'))->getContent();
         self::assertStringContainsString('Зв\'язки', $district);
         self::assertStringContainsString('name="ServiceDistrict[relations][district_items][]"', $district);
-        self::assertMatchesRegularExpression('~name="ServiceDistrict\[relations\]\[district_cases\]\[\]"[^>]*disabled~', $district);
+        self::assertStringNotContainsString('[district_cases]', $district);
 
         $category = (string) $this->http('GET', $this->url('service-category/' . $this->categoryId . '/edit'))->getContent();
         self::assertStringNotContainsString('[relations]', $category, 'для розділу зв\'язків у конфігу нема');
@@ -66,10 +66,6 @@ final class AdminRelationsTest extends SeoTestCase
             'порядок вибору збережено',
         );
         self::assertSame(1, (int) $this->db()->fetchOne("SELECT is_primary FROM service_relation WHERE from_type = 'post' AND from_id = ? AND to_id = ?", [$this->postId, $other]), 'перший — основний');
-
-        // зворотний бік видно на сторінці послуги
-        $item = (string) $this->http('GET', $this->url('service-item/' . $this->itemId . '/edit'))->getContent();
-        self::assertStringContainsString('Пост', $item);
     }
 
     private function url(string $path): string

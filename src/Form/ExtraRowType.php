@@ -25,6 +25,8 @@ final class ExtraRowType extends AbstractType
                 'locales' => $options['locales'],
                 'depth' => $options['depth'],
                 'label' => $sub['label']['uk'],
+                // data-field/data-show-if читає public/assets/admin-blocks.js
+                'row_attr' => ['data-field' => $sub['key']] + ($sub['show_if'] !== null ? ['data-show-if' => json_encode($sub['show_if'], JSON_UNESCAPED_UNICODE)] : []),
             ]);
         }
     }

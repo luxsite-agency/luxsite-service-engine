@@ -141,6 +141,9 @@ request), тож будь-який контролер ішов би без вх�
 | `PUT\|POST /{site}/{kind}/{id}/image` | фото запису: multipart `file` (лише POST), JSON `{url}` або `{data, filename}`; `alt`, `alt_ru` — див. «Зображення» |
 | `DELETE /{site}/{kind}/{id}/image` | прибрати фото й alt |
 
+SEO-поля запису: `h1_uk/ru/en/es` — `items`, `categories`, `posts`, `works`, `team`, `pages`; `noindex` — `items`,
+`categories`, `posts`, `districts`, `works`, `team`, `pages`.
+
 Статті (`posts`) мають поле `section` — ключ розділу статей паку (`app.post_sections`), `null` — типовий розділ. Невідомий
 ключ або будь-який ключ на сайті без розділів — 422 (у MCP — помилка інструмента з тим самим поясненням). Зміна розділу
 переносить статтю на адресу нового розділу; стара відповідає 301 без правила редиректу. Приймач content-studio

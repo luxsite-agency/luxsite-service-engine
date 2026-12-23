@@ -76,12 +76,12 @@ class ServiceCalcTypeCrudController extends AbstractCrudController
         yield IdField::new('id')->onlyOnIndex();
         yield AssociationField::new('site', 'Сайт')->setColumns(6);
         yield FormField::addFieldset('Назва і підпис');
-        yield TextField::new('nameUk', 'Назва uk')->setColumns(6)
+        yield TextField::new('nameUk', 'Назва uk')
             ->setHtmlAttributes($this->hint('Назва кнопки вибору в калькуляторі: «Генеральне прибирання».'));
-        yield TextField::new('nameRu', 'Назва ru')->hideOnIndex()->setColumns(6);
-        yield TextField::new('descUk', 'Підпис uk')->hideOnIndex()->setColumns(6)
+        yield TextField::new('nameRu', 'Назва ru')->hideOnIndex();
+        yield TextField::new('descUk', 'Підпис uk')->hideOnIndex()
             ->setHelp('Короткий склад робіт під назвою («пил, підлога, санвузол, кухня»)');
-        yield TextField::new('descRu', 'Підпис ru')->hideOnIndex()->setColumns(6);
+        yield TextField::new('descRu', 'Підпис ru')->hideOnIndex();
         yield FormField::addFieldset('Ціна');
         yield NumberField::new('pricePerSqm', 'Базова ціна за м², грн')
             ->setNumDecimals(2)->setColumns(6)

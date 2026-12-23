@@ -50,7 +50,14 @@ class ServiceCalcFactorCrudController extends AbstractCrudController
 
     public function configureCrud(Crud $crud): Crud
     {
+        // не __toString(): у ньому внутрішній код групи. Заголовок виводиться через |raw
+        $title = static fn (?ServiceCalcFactor $factor = null): string => $factor === null
+            ? '%entity_label_singular%'
+            : '%entity_label_singular%: ' . htmlspecialchars((array_flip(self::GROUP_LABELS)[$factor->getGroupCode()] ?? $factor->getGroupCode()) . ', ' . $factor->getNameUk(), \ENT_QUOTES);
+
         return $crud
+            ->setPageTitle(Crud::PAGE_EDIT, $title)
+            ->setPageTitle(Crud::PAGE_DETAIL, $title)
             ->setEntityLabelInSingular('Коефіцієнт')
             ->setEntityLabelInPlural('Калькулятор: коефіцієнти')
             ->setDefaultSort(['site' => 'ASC', 'groupCode' => 'ASC', 'position' => 'ASC'])
@@ -91,9 +98,9 @@ class ServiceCalcFactorCrudController extends AbstractCrudController
                 . 'групи людина обирає рівно один варіант.'
             ));
         yield FormField::addFieldset('Варіант');
-        yield TextField::new('nameUk', 'Назва uk')->setColumns(6)
+        yield TextField::new('nameUk', 'Назва uk')
             ->setHtmlAttributes($this->hint('Текст кнопки в калькуляторі українською.'));
-        yield TextField::new('nameRu', 'Назва ru')->hideOnIndex()->setColumns(6);
+        yield TextField::new('nameRu', 'Назва ru')->hideOnIndex();
         yield NumberField::new('multiplier', 'Множник')
             ->setNumDecimals(2)->setColumns(4)
             ->setHelp('1.00 = без надбавки, 1.25 = +25% до вартості')

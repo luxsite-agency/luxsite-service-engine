@@ -25,6 +25,8 @@ use Vich\UploaderBundle\Form\Type\VichImageType;
 #[IsGranted('ROLE_MODERATOR')]
 class ServicePageImageCrudController extends AbstractCrudController
 {
+    use FieldHintTrait;
+
     /** Мови розгортання (app.locales): які підписи показувати у формі */
     public function __construct(
         #[Autowire('%app.locales%')]
@@ -48,6 +50,11 @@ class ServicePageImageCrudController extends AbstractCrudController
 
     public function configureFields(string $pageName): iterable
     {
+        yield from $this->withHints($this->fieldList());
+    }
+
+    private function fieldList(): iterable
+    {
         yield Field::new('imageFile', 'Зображення')
             ->setFormType(VichImageType::class)
             ->setFormTypeOptions([
@@ -59,17 +66,17 @@ class ServicePageImageCrudController extends AbstractCrudController
             ->setColumns(12)
             ->onlyOnForms();
         yield ImageField::new('imageName', 'Зображення')->setBasePath('/media/service_page')->onlyOnIndex();
-        yield TextField::new('captionUk', 'Підпис uk')->setColumns(5)
+        yield TextField::new('captionUk', 'Підпис uk')
             ->setHelp('Під зображенням і в alt: «Ліцензія МОЗ на медичну практику».');
         if (\in_array('en', $this->locales, true)) {
-            yield TextField::new('captionEn', 'Підпис en')->setColumns(5)->setRequired(false)
+            yield TextField::new('captionEn', 'Підпис en')->setRequired(false)
                 ->setHelp('Порожньо = український підпис.');
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextField::new('captionEs', 'Підпис es')->setColumns(5)->setRequired(false)
+            yield TextField::new('captionEs', 'Підпис es')->setRequired(false)
                 ->setHelp('Порожньо = український підпис.');
         }
-        yield TextField::new('captionRu', 'Підпис ru')->setColumns(5)
+        yield TextField::new('captionRu', 'Підпис ru')
             ->setHelp('Порожньо = український підпис.');
         yield IntegerField::new('position', 'Порядок')->setColumns(2)
             ->setHelp('Менше = раніше.');

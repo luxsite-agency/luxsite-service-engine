@@ -34,7 +34,7 @@
     <div class="hero">
         <div class="hero-content">
             {# у теці міста (/kharkiv/…) H1 з містом, як у title; на апексі й піддоменах — як було -#}
-            {% set _h1 = ov(override|default(null), category, 'title', locale) %}{% set _h1loc = city.loc('nameLoc', locale) ?: city.name(locale) %}
+            {% set _t = ov(override|default(null), category, 'title', locale) %}{% set _h1 = _t == category.loc('title', locale) ? category.h1(locale) : _t %}{% set _h1loc = city.loc('nameLoc', locale) ?: city.name(locale) %}
             <h1>{{ _h1 }}{% if path_city() and _h1loc not in _h1 and not (_h1 matches '/\\s(у|в|во)\\s\\p{Lu}/u') %} {{ city_in(city, locale) }} {{ _h1loc }}{% endif %}</h1>
             {% if _clead %}<p class="hero-sub">{{ _clead|striptags }}</p>{% elseif _cdesc %}<p class="hero-sub">{{ _cdesc|striptags }}</p>{% endif %}
             <p class="hero-actions">
@@ -59,7 +59,7 @@
             {# h2: на сторінці категорії після h1 одразу картки — h3 ламав порядок заголовків (Lighthouse heading-order) -#}
             {# коротка назва (name), якщо задана; інакше повна — як було -#}
             <h2 class="card-name"><a href="{{ service_path(item, locale) }}">{{ item.shortName(locale) }}</a></h2>
-            {% set _ispecs = custom_fields(item, locale)|filter(f => not f.filter) %}
+            {% set _ispecs = custom_fields(item, locale)|filter(f => not f.filter and f['parts'] is not defined) %}
             {% if _ispecs is not empty %}
             <dl class="card-specs">{% for spec in _ispecs %}<dt>{{ spec.label }}</dt><dd>{{ spec.value }}</dd>{% endfor %}</dl>
             {% else %}

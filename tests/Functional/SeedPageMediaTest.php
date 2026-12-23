@@ -132,6 +132,53 @@ final class SeedPageMediaTest extends HttpKernelTestCase
         self::assertNull($page->extraData('kind', 'en'));
     }
 
+    /** blocks у pages[].extra: глобальний блок на службовій сторінці, посилання shared, приховане show_if, вимкнений блок */
+    public function testSeedWritesBlocksAndSharedBlock(): void
+    {
+        self::assertSame(0, $this->seed(<<<YAML
+            pages:
+              - slug: shared-blocks
+                title_en: Shared
+                in_sitemap: false
+                extra:
+                  layout:
+                    - {type: hero, name: Top, data: {title: Global hero, mode: text, note: Shown}}
+              - slug: home-{$this->s}
+                title_en: Home
+                extra:
+                  layout:
+                    - {shared: Top}
+                    - {type: hero, data: {title: Own, mode: image, note: Hidden}}
+                    - {type: hero, enabled: false, data: {title: Off}}
+            YAML, $out), $out);
+        $blocks = static::getContainer()->get(CustomFields::class)->valueOf($this->page("home-{$this->s}"), 'layout', 'en');
+        self::assertSame(['Top', null], array_column($blocks, 'shared'));
+        self::assertSame(['title' => 'Global hero', 'mode' => 'text', 'note' => 'Shown'], $blocks[0]['data']);
+        self::assertSame(['title' => 'Own', 'mode' => 'image'], $blocks[1]['data'], 'note прихована show_if, вимкнений блок не віддається');
+
+        self::assertNotSame(0, $this->seed(<<<YAML
+            pages:
+              - {slug: bad-{$this->s}, title_en: Bad, extra: {layout: [{type: nope}]}}
+            YAML, $out));
+        self::assertStringContainsString('невідомий', $out);
+    }
+
+    /** extra у categories[] і items[] (app.custom_fields.category|item) */
+    public function testSeedWritesExtraForCategoriesAndItems(): void
+    {
+        self::assertSame(0, $this->seed(<<<YAML
+            categories:
+              - {slug: cat-{$this->s}, title_en: Cat, extra: {badge: Top}}
+            items:
+              - {slug: it-{$this->s}, category: cat-{$this->s}, title_en: Item, extra: {tonnage: 5}}
+            YAML, $out), $out);
+        $site = $this->em()->getRepository(ServiceSite::class)->findOneBy(['slug' => "seed-pg-{$this->s}"]);
+        $cat = $this->em()->getRepository(\App\Entity\ServiceCategory::class)->findOneBy(['site' => $site, 'slugUk' => "cat-{$this->s}"]);
+        $item = $this->em()->getRepository(\App\Entity\ServiceItem::class)->findOneBy(['site' => $site, 'slugUk' => "it-{$this->s}"]);
+        self::assertSame('Top', $cat?->extraValue('badge', 'en'));
+        self::assertSame('5', $item?->extraValue('tonnage', 'en'));
+    }
+
     /** A2: cover і gallery → image_name, рядки галереї й файли в media; повторний seed нічого не дублює */
     public function testSeedCopiesCoverAndGalleryOnce(): void
     {

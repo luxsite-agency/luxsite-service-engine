@@ -77,8 +77,8 @@ class ServiceCalcOptionCrudController extends AbstractCrudController
                 . 'таблиця лишається запасним варіантом.'
             );
         yield FormField::addFieldset('Назва');
-        yield TextField::new('nameUk', 'Назва uk')->setColumns(6);
-        yield TextField::new('nameRu', 'Назва ru')->hideOnIndex()->setColumns(6);
+        yield TextField::new('nameUk', 'Назва uk');
+        yield TextField::new('nameRu', 'Назва ru')->hideOnIndex();
         yield FormField::addFieldset('Ціна');
         yield NumberField::new('price', 'Ціна, грн')->setNumDecimals(2)->setColumns(4)
             ->setHelp('Ціна позиції в грн.');
@@ -86,10 +86,9 @@ class ServiceCalcOptionCrudController extends AbstractCrudController
             ->setHelp('Увімкнено = степер кількості (вікна, посадкові місця); вимкнено = чекбокс із фіксованою ціною');
         yield IntegerField::new('maxQty', 'Макс. кількість')->hideOnIndex()->setColumns(4)
             ->setHelp('Верхня межа степера, діє лише для ціни за одиницю');
-        yield FormField::addRow();
-        yield TextField::new('unitUk', 'Одиниця uk')->hideOnIndex()->setColumns(6)
+        yield TextField::new('unitUk', 'Одиниця uk')->hideOnIndex()
             ->setHelp('«стулка», «посадкове місце», «м²» - показується біля степера');
-        yield TextField::new('unitRu', 'Одиниця ru')->hideOnIndex()->setColumns(6);
+        yield TextField::new('unitRu', 'Одиниця ru')->hideOnIndex();
         yield FormField::addFieldset('Налаштування');
         yield IntegerField::new('position', 'Порядок')->setColumns(6)
             ->setHelp('Порядок у списку додаткових послуг.');

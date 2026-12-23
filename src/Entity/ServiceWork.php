@@ -12,6 +12,7 @@ use App\Doctrine\TimestampsTrait;
 use App\Repository\ServiceWorkRepository;
 use App\ServiceSite\ExtraFieldsTrait;
 use App\ServiceSite\LocalizedFieldsTrait;
+use App\Validator\UniquePageSlug;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\HttpFoundation\File\File;
@@ -29,6 +30,7 @@ use Vich\UploaderBundle\Mapping\Attribute as Vich;
  * чистих приміщеннях. Поле лишили на випадок справжньої пари, а не щоб
  * імітувати її кадруванням.
  */
+#[UniquePageSlug]
 #[ORM\Entity(repositoryClass: ServiceWorkRepository::class)]
 #[ORM\Table(name: 'service_work')]
 #[ORM\Index(columns: ['city_id', 'active', 'position'], name: 'idx_work_city')]
@@ -38,6 +40,7 @@ class ServiceWork implements TimestampableInterface
 {
     use ExtraFieldsTrait;
     use LocalizedFieldsTrait;
+    use \App\ServiceSite\PublicPageFieldsTrait;
     use TimestampsTrait;
 
     #[ORM\Id]
@@ -290,9 +293,14 @@ class ServiceWork implements TimestampableInterface
         return $this->imageName !== null && $this->beforeName !== null;
     }
 
+    public function pageTitle(string $locale): string
+    {
+        return (string) ($this->loc('title', $locale) ?: $this->titleUk);
+    }
+
     public function __toString(): string
     {
-        return $this->titleUk !== '' ? $this->titleUk : 'Робота';
+        return $this->titleUk !== '' ? $this->titleUk : '#' . $this->id;
     }
 
     public function getTitleEn(): ?string

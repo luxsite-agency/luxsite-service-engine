@@ -24,6 +24,40 @@ class ServiceWorkRepository extends ServiceEntityRepository
     }
 
     /**
+     * Активний кейс за слагом у мові: порожній slugRu/En/Es = uk-слаг. Робота без міста показується в усіх містах.
+     */
+    public function findOneLiveBySlug(ServiceCity $city, string $slug, string $locale): ?ServiceWork
+    {
+        $condition = match ($locale) {
+            'en' => '(w.slugEn = :slug OR (w.slugEn IS NULL AND w.slugUk = :slug))',
+            'es' => '(w.slugEs = :slug OR (w.slugEs IS NULL AND w.slugUk = :slug))',
+            'ru' => '(w.slugRu = :slug OR (w.slugRu IS NULL AND w.slugUk = :slug))',
+            default => 'w.slugUk = :slug',
+        };
+
+        return $this->createQueryBuilder('w')
+            ->where('w.active = true')
+            ->andWhere($condition)->setParameter('slug', $slug)
+            ->andWhere('w.city = :city OR w.city IS NULL')->setParameter('city', $city)
+            ->orderBy('w.id', 'ASC')->setMaxResults(1)
+            ->getQuery()->getOneOrNullResult();
+    }
+
+    /**
+     * Кейси зі сторінкою (є slug) для sitemap міста.
+     *
+     * @return list<ServiceWork>
+     */
+    public function findLivePages(ServiceCity $city): array
+    {
+        return $this->createQueryBuilder('w')
+            ->where('w.active = true')->andWhere('w.slugUk IS NOT NULL')
+            ->andWhere('w.city = :city OR w.city IS NULL')->setParameter('city', $city)
+            ->orderBy('w.position', 'ASC')->addOrderBy('w.id', 'ASC')
+            ->getQuery()->getResult();
+    }
+
+    /**
      * Роботи для сторінки послуги: спершу прив'язані саме до неї, далі -
      * загальні кадри. Фото без прив'язки до міста показуємо всюди: зйомок
      * мало, і краще показати справжню роботу з іншого міста, ніж порожній

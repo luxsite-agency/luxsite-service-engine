@@ -96,4 +96,9 @@ class ServiceNotFound
     {
         return $this->referer;
     }
+
+    public function __toString(): string
+    {
+        return $this->path;
+    }
 }

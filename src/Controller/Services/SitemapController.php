@@ -57,6 +57,7 @@ final class SitemapController extends AbstractController
         private readonly SiteSettings $settings,
         private readonly DistrictLive $districtLive,
         private readonly ?\App\ServiceSite\PostSections $sections = null,
+        private readonly ?\App\ServiceSite\EntityPages $entityPages = null,
     ) {
     }
 
@@ -189,6 +190,9 @@ final class SitemapController extends AbstractController
             $add('sv_districts', [], $newestOf($districts));
         }
         foreach ($districts as $district) {
+            if ($district->isNoindex()) {
+                continue;
+            }
             $add('sv_district', static fn (string $l): array => ['slug' => $district->slug($l)], $district->getUpdatedAt(), $district);
         }
         // Блогу може не бути зовсім - порожнього розділу в карті сайту не показуємо.
@@ -215,6 +219,9 @@ final class SitemapController extends AbstractController
                 $published = array_reduce($posts, static fn ($date, $post) => $newest($date, $post->getPublishedAt()), null);
                 $add('sv_blog', static fn (string $l): ?array => isset($blogLocales[$l]) ? ['blog_section' => $prefix] : null, $published);
                 foreach ($posts as $post) {
+                    if ($post->isNoindex()) {
+                        continue;
+                    }
                     $add('sv_blog_post', static fn (string $l): ?array => $post->existsIn($l) ? ['slug' => $post->slug($l), 'blog_section' => $prefix] : null, $post->getPublishedAt());
                 }
             }
@@ -234,6 +241,16 @@ final class SitemapController extends AbstractController
                     continue;
                 }
                 $add('sv_page', static fn (string $l): array => ['path' => $page->path($l)], $page->getUpdatedAt(), $page);
+            }
+        }
+        // сторінки записів app.entity_pages (кейси, команда): активні, зі slug, без noindex
+        if ($this->entityPages !== null && $this->entityPages->enabled()) {
+            foreach ($this->entityPages->liveRecords($city) as [, $prefix, $record]) {
+                // кейс без міста — лише в карті апекса (туди веде його canonical)
+                if ($record->isNoindex() || (!$blogBelongsHere && $record instanceof \App\Entity\ServiceWork && $record->getCity() === null)) {
+                    continue;
+                }
+                $add('sv_entity', static fn (string $l): array => ['prefix' => $prefix, 'slug' => $record->slug($l)], $record->getUpdatedAt() ?? $record->getCreatedAt(), $record);
             }
         }
         // калькулятор є, де він наповнений (типи прибирання або позиції прайсу з in_calculator); адреса — дійсна для режиму

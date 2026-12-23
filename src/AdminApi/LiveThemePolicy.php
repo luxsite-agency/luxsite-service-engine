@@ -49,7 +49,7 @@ final class LiveThemePolicy
         'application_form',
         // мови розгортання (app.locales): перемикач, hreflang, lang
         'sv_default_locale', 'sv_district_groups', 'district_live', 'sv_has', 'sv_legal_path', 'sv_page_path', 'sv_locale', 'sv_locale_code', 'sv_locales', 'sv_path_locale',
-        'calculator_available', 'city_in', 'city_switcher', 'city_url', 'path_city', 'custom_fields', 'custom_field', 'related', 'related_primary', 'footer_catalog', 'item_text', 'ov', 'page_meta', 'page_schema_enabled', 'page_schema', 'page_crumb_parent', 'reviews_title_city',
+        'calculator_available', 'city_in', 'city_switcher', 'city_url', 'path_city', 'custom_fields', 'custom_field', 'related', 'related_primary', 'records', 'record_list', 'entity_url', 'footer_catalog', 'item_text', 'ov', 'page_meta', 'page_schema_enabled', 'page_schema', 'page_crumb_parent', 'reviews_title_city',
         'service_path', 'site_brand', 'site_has_blog', 'site_has_calculator', 'site_lead_js', 'site_tags',
         'footer_pages', 'fixed_page_path',
         'lead_consent', 'lead_fields',
@@ -117,6 +117,8 @@ final class LiveThemePolicy
         'lead_fields', 'quantity', 'quote',
         // розділ статей у шаблонах блогу (section.key, section.prefix, section.has_posts, section.default)
         'prefix', 'has_posts', 'default',
+        // record_list(): items, pages (вище), total, page
+        'total', 'page',
     ];
 
     /** Короткий опис правил для list().rules, 422 і описів MCP. */

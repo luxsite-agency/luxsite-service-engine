@@ -12,6 +12,7 @@ use App\Doctrine\TimestampsTrait;
 use App\Repository\ServiceTeamMemberRepository;
 use App\ServiceSite\ExtraFieldsTrait;
 use App\ServiceSite\LocalizedFieldsTrait;
+use App\Validator\UniquePageSlug;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\HttpFoundation\File\File;
@@ -22,6 +23,7 @@ use Vich\UploaderBundle\Mapping\Attribute as Vich;
  * Майстер команди (блок «Наша команда»). Скоупиться по місту.
  * Окрема сутність (не JSON у ServiceCity), бо фото — через Vich.
  */
+#[UniquePageSlug]
 #[ORM\Entity(repositoryClass: ServiceTeamMemberRepository::class)]
 #[ORM\Table(name: 'service_team_member')]
 #[ORM\Index(columns: ['city_id', 'active', 'position'], name: 'idx_svc_team_city_active')]
@@ -30,6 +32,7 @@ class ServiceTeamMember implements TimestampableInterface
 {
     use ExtraFieldsTrait;
     use LocalizedFieldsTrait;
+    use \App\ServiceSite\PublicPageFieldsTrait;
     use TimestampsTrait;
 
     #[ORM\Id]
@@ -245,6 +248,11 @@ class ServiceTeamMember implements TimestampableInterface
         $this->active = $active;
 
         return $this;
+    }
+
+    public function pageTitle(string $locale): string
+    {
+        return (string) ($this->loc('name', $locale) ?: $this->nameUk);
     }
 
     public function __toString(): string

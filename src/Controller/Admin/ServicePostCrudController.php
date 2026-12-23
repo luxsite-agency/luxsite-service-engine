@@ -8,7 +8,6 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Entity\ServicePost;
-use App\Form\ExtraFieldsType;
 use App\ServiceSite\CustomFields;
 use App\ServiceSite\PostSections;
 use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
@@ -33,7 +32,10 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted('ROLE_MODERATOR')]
 class ServicePostCrudController extends AbstractCrudController
 {
+    use ExtraTabsTrait;
+
     use CancelActionTrait;
+    use SeoTabTrait;
     use RelationsTabTrait;
     use FieldHintTrait;
     use ImageFieldsTrait;
@@ -115,38 +117,39 @@ class ServicePostCrudController extends AbstractCrudController
     {
         yield IdField::new('id')->onlyOnIndex();
 
-        yield FormField::addTab('Основне', 'fa fa-gear');
+        yield AdminTabs::main();
         yield AssociationField::new('site', 'Сайт')->setColumns(6)
             ->setHelp('Бренд, у блозі якого вийде стаття.');
         yield FormField::addFieldset('Заголовок і слаг');
         if ($this->has('uk')) {
             // колонки стали nullable (англомовні статті), тож обов'язковість — явно, як була
-            yield TextField::new('titleUk', 'Заголовок uk')->setColumns(6)->setRequired($this->locales[0] === 'uk')
+            yield TextField::new('titleUk', 'Заголовок uk')->setRequired($this->locales[0] === 'uk')
                 ->setHelp('Заголовок статті.');
         }
         if ($this->has('ru')) {
-            yield TextField::new('titleRu', 'Заголовок ru')->hideOnIndex()->setColumns(6);
+            yield TextField::new('titleRu', 'Заголовок ru')->hideOnIndex();
         }
         if ($this->has('uk')) {
-            yield TextField::new('slugUk', 'Слаг uk')->setColumns(6)->setRequired($this->locales[0] === 'uk')
+            yield TextField::new('slugUk', 'Слаг uk')->setRequired($this->locales[0] === 'uk')
                 ->setHelp('Частина адреси латиницею. ⚠️ Після публікації краще не міняти.');
         }
         if ($this->has('ru')) {
-            yield TextField::new('slugRu', 'Слаг ru')->hideOnIndex()->setColumns(6)
+            yield TextField::new('slugRu', 'Слаг ru')->hideOnIndex()
                 ->setHelp('Порожньо = використовується український слаг');
         }
         if ($this->has('en')) {
-            yield TextField::new('titleEn', 'Заголовок en')->setColumns(6)->setRequired($this->locales[0] === 'en')
+            yield TextField::new('titleEn', 'Заголовок en')->setRequired($this->locales[0] === 'en')
                 ->setHelp('Стаття існує англійською, лише коли є і заголовок, і слаг en.');
-            yield TextField::new('slugEn', 'Слаг en')->setColumns(6)->setRequired($this->locales[0] === 'en')
+            yield TextField::new('slugEn', 'Слаг en')->setRequired($this->locales[0] === 'en')
                 ->setHelp('Частина адреси латиницею. ⚠️ Після публікації краще не міняти.');
         }
         if ($this->has('es')) {
-            yield TextField::new('titleEs', 'Заголовок es')->setColumns(6)->setRequired($this->locales[0] === 'es')
+            yield TextField::new('titleEs', 'Заголовок es')->setRequired($this->locales[0] === 'es')
                 ->setHelp('Стаття існує іспанською, лише коли є і заголовок, і слаг en.');
-            yield TextField::new('slugEs', 'Слаг es')->setColumns(6)->setRequired($this->locales[0] === 'es')
+            yield TextField::new('slugEs', 'Слаг es')->setRequired($this->locales[0] === 'es')
                 ->setHelp('Частина адреси латиницею. ⚠️ Після публікації краще не міняти.');
         }
+        yield from $this->h1Fields(array_filter($this->formLangs(), fn (string $l): bool => $l !== 'ru' || $this->has('ru'), \ARRAY_FILTER_USE_KEY));
         if (($choices = $this->sectionChoices()) !== null) {
             yield ChoiceField::new('section', 'Розділ')->setChoices($choices)->setColumns(6)
                 ->setFormTypeOption('placeholder', sprintf('типовий (%s)', $this->sections?->defaultKey()))
@@ -158,73 +161,49 @@ class ServicePostCrudController extends AbstractCrudController
             ->setHelp('Порожньо = чернетка, на сайті не видно');
         yield BooleanField::new('active', 'Активний')->setColumns(6)
             ->setHelp('Вимкнена стаття зникає з блогу і з карти сайту.');
+        yield BooleanField::new('noindex', 'Не індексувати')->hideOnIndex()->setColumns(6)
+            ->setHelp('noindex, follow (meta і X-Robots-Tag), поза sitemap.xml і HTML-картою. Стаття лишається в блозі.');
         yield FormField::addFieldset('Зображення');
         yield from $this->imageFields('/media/service_post');
+        if ($this->has('en')) {
+            yield TextField::new('imageAltEn', 'Alt обкладинки en')->hideOnIndex();
+        }
+        if ($this->has('es')) {
+            yield TextField::new('imageAltEs', 'Alt обкладинки es')->hideOnIndex();
+        }
 
-        yield FormField::addTab('Текст', 'fa fa-align-left');
-        yield FormField::addFieldset('Лід');
-        yield TextareaField::new('leadUk', 'Лід uk')->hideOnIndex()->setColumns(6)
+        yield AdminTabs::texts();
+        yield TextareaField::new('leadUk', 'Лід uk')->hideOnIndex()
             ->setHelp('Короткий вступ: видно в списку статей і в анонсі для Google.');
         if ($this->has('ru')) {
-            yield TextareaField::new('leadRu', 'Лід ru')->hideOnIndex()->setColumns(6);
+            yield TextareaField::new('leadRu', 'Лід ru')->hideOnIndex();
         }
         if ($this->has('en')) {
-            yield TextareaField::new('leadEn', 'Лід en')->hideOnIndex()->setColumns(6);
+            yield TextareaField::new('leadEn', 'Лід en')->hideOnIndex();
         }
         if ($this->has('es')) {
-            yield TextareaField::new('leadEs', 'Лід es')->hideOnIndex()->setColumns(6);
+            yield TextareaField::new('leadEs', 'Лід es')->hideOnIndex();
         }
-        // статті довгі - редактору потрібна повна ширина; ru одразу під uk
-        yield FormField::addFieldset('Текст статті');
-        yield HtmlField::new('descUk', 'Текст uk')->hideOnIndex()->setColumns(12)
+        yield HtmlField::new('descUk', 'Текст uk')->hideOnIndex()
             ->setHelp('Текст статті.');
         if ($this->has('ru')) {
-            yield HtmlField::new('descRu', 'Текст ru')->hideOnIndex()->setColumns(12);
+            yield HtmlField::new('descRu', 'Текст ru')->hideOnIndex();
         }
         if ($this->has('en')) {
-            yield HtmlField::new('descEn', 'Текст en')->hideOnIndex()->setColumns(12);
+            yield HtmlField::new('descEn', 'Текст en')->hideOnIndex();
         }
         if ($this->has('es')) {
-            yield HtmlField::new('descEs', 'Текст es')->hideOnIndex()->setColumns(12);
+            yield HtmlField::new('descEs', 'Текст es')->hideOnIndex();
         }
 
-        if ($this->customFields->has('post')) {
-            yield FormField::addTab('Додаткові поля', 'fa fa-list');
-            yield Field::new('extra', 'Додаткові поля')->hideOnIndex()->setFormType(ExtraFieldsType::class)
-                ->setFormTypeOption('record_type', 'post')
-                ->setHelp('Набір полів задає пак сайту (app.custom_fields).');
-        }
+        yield from $this->extraTabs('post', 'Набір полів задає пак сайту (app.custom_fields).');
 
         yield from $this->relationsTab('post');
 
-        yield FormField::addTab('SEO', 'fa fa-magnifying-glass');
-        yield TextField::new('metaTitleUk', 'Meta title uk')->hideOnIndex()->setColumns(6)
-            ->setHelp('До ~60 символів');
-        if ($this->has('ru')) {
-            yield TextField::new('metaTitleRu', 'Meta title ru')->hideOnIndex()->setColumns(6);
-        }
-        if ($this->has('en')) {
-            yield TextField::new('metaTitleEn', 'Meta title en')->hideOnIndex()->setColumns(6);
-        }
-        if ($this->has('es')) {
-            yield TextField::new('metaTitleEs', 'Meta title es')->hideOnIndex()->setColumns(6);
-        }
-        yield TextareaField::new('metaDescUk', 'Meta description uk')->hideOnIndex()->setColumns(6)
-            ->setHelp('~150-160 символів');
-        if ($this->has('ru')) {
-            yield TextareaField::new('metaDescRu', 'Meta description ru')->hideOnIndex()->setColumns(6);
-        }
-        if ($this->has('en')) {
-            yield TextareaField::new('metaDescEn', 'Meta description en')->hideOnIndex()->setColumns(6);
-            yield TextField::new('imageAltEn', 'Alt обкладинки en')->hideOnIndex()->setColumns(6);
-        }
-        if ($this->has('es')) {
-            yield TextareaField::new('metaDescEs', 'Meta description es')->hideOnIndex()->setColumns(6);
-            yield TextField::new('imageAltEs', 'Alt обкладинки es')->hideOnIndex()->setColumns(6);
-        }
+        yield from $this->seoTab(langs: array_filter($this->formLangs(), fn (string $l): bool => $l !== 'ru' || $this->has('ru'), \ARRAY_FILTER_USE_KEY));
 
         if ($this->has('ru')) {
-            yield TextField::new('titleRu', 'ru')->onlyOnIndex()
+            yield TextField::new('titleRu', 'Заголовок ru')->onlyOnIndex()
                 ->formatValue(static fn ($v) => $v !== null && $v !== '' ? '✓' : '—');
         }
     }

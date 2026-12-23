@@ -34,6 +34,8 @@ use Vich\UploaderBundle\Mapping\Attribute as Vich;
 class ServicePost implements TimestampableInterface
 {
     use ExtraFieldsTrait;
+    use \App\ServiceSite\H1FieldsTrait;
+    use \App\ServiceSite\NoindexTrait;
     use LocalizedFieldsTrait;
     use TimestampsTrait;
 
@@ -664,5 +666,11 @@ class ServicePost implements TimestampableInterface
     public function __toString(): string
     {
         return $this->titleUk ?? $this->titleEn ?? '';
+    }
+
+    /** H1 без свого значення */
+    public function pageTitle(string $locale): string
+    {
+        return (string) $this->loc('title', $locale);
     }
 }

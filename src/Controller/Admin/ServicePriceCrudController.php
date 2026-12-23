@@ -93,25 +93,25 @@ class ServicePriceCrudController extends AbstractCrudController
                 . 'бачать лише відвідувачі цього міського сайту.'
             ));
         yield FormField::addFieldset('Назва і опис');
-        yield TextField::new('nameUk', 'Назва uk')->setRequired(!array_intersect(['en', 'es'], $this->locales) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')->setColumns(6)
+        yield TextField::new('nameUk', 'Назва uk')->setRequired(!array_intersect(['en', 'es'], $this->locales) || \in_array('uk', $this->locales, true))->setFormTypeOption('empty_data', '')
             ->setHtmlAttributes($this->hint('Перша колонка таблиці на сторінці: «Диван на 3 місця», «51-75 м²».'));
         if (\in_array('en', $this->locales, true)) {
-            yield TextField::new('nameEn', 'Назва en')->setColumns(6)
+            yield TextField::new('nameEn', 'Назва en')
                 ->setHtmlAttributes($this->hint('Перша колонка таблиці на сторінці: «Диван на 3 місця», «51-75 м²».'))->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextField::new('nameEs', 'Назва es')->setColumns(6)
+            yield TextField::new('nameEs', 'Назва es')
                 ->setHtmlAttributes($this->hint('Перша колонка таблиці на сторінці: «Диван на 3 місця», «51-75 м²».'))->hideOnIndex()->setRequired(false);
         }
-        yield TextField::new('nameRu', 'Назва ru')->hideOnIndex()->setColumns(6);
-        yield TextareaField::new('descUk', 'Опис uk')->hideOnIndex()->setColumns(6);
+        yield TextField::new('nameRu', 'Назва ru')->hideOnIndex();
+        yield TextareaField::new('descUk', 'Опис uk')->hideOnIndex();
         if (\in_array('en', $this->locales, true)) {
-            yield TextareaField::new('descEn', 'Опис en')->hideOnIndex()->setColumns(6)->setRequired(false);
+            yield TextareaField::new('descEn', 'Опис en')->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextareaField::new('descEs', 'Опис es')->hideOnIndex()->setColumns(6)->setRequired(false);
+            yield TextareaField::new('descEs', 'Опис es')->hideOnIndex()->setRequired(false);
         }
-        yield TextareaField::new('descRu', 'Опис ru')->hideOnIndex()->setColumns(6);
+        yield TextareaField::new('descRu', 'Опис ru')->hideOnIndex();
         yield FormField::addFieldset('Ціна');
         yield NumberField::new('price', 'Ціна, грн')
             ->setNumDecimals(2)->setColumns(4)
@@ -122,16 +122,15 @@ class ServicePriceCrudController extends AbstractCrudController
             ));
         yield TextField::new('pricePrefix', 'Префікс «від»')->hideOnIndex()->setColumns(4)
             ->setHelp('Будь-яке непорожнє значення = показ «від/от» перед ціною; порожньо = точна ціна');
-        yield FormField::addRow();
-        yield TextField::new('priceTextUk', 'Текст замість ціни uk')->hideOnIndex()->setColumns(6)
+        yield TextField::new('priceTextUk', 'Текст замість ціни uk')->hideOnIndex()
             ->setHelp('«За домовленістю» тощо; використовується, коли числова ціна порожня');
         if (\in_array('en', $this->locales, true)) {
-            yield TextField::new('priceTextEn', 'Текст замість ціни en')->hideOnIndex()->setColumns(6)->setRequired(false);
+            yield TextField::new('priceTextEn', 'Текст замість ціни en')->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextField::new('priceTextEs', 'Текст замість ціни es')->hideOnIndex()->setColumns(6)->setRequired(false);
+            yield TextField::new('priceTextEs', 'Текст замість ціни es')->hideOnIndex()->setRequired(false);
         }
-        yield TextField::new('priceTextRu', 'Текст замість ціни ru')->hideOnIndex()->setColumns(6);
+        yield TextField::new('priceTextRu', 'Текст замість ціни ru')->hideOnIndex();
         yield FormField::addFieldset('Калькулятор');
         yield BooleanField::new('inCalculator', 'У калькуляторі')->setColumns(4)
             ->setHelp('Показувати серед додаткових послуг у розрахунку')
@@ -142,15 +141,15 @@ class ServicePriceCrudController extends AbstractCrudController
         yield BooleanField::new('perUnit', 'За кількість')->hideOnIndex()->setColumns(4)
             ->setHelp('Увімкнено - поле «скільки» (м², шт); вимкнено - галочка з разовою сумою');
         yield IntegerField::new('maxQty', 'Максимум кількості')->hideOnIndex()->setColumns(4);
-        yield TextField::new('unitUk', 'Одиниця uk')->hideOnIndex()->setColumns(6)
+        yield TextField::new('unitUk', 'Одиниця uk')->hideOnIndex()
             ->setHelp('«м²», «шт», «посадкове місце»');
         if (\in_array('en', $this->locales, true)) {
-            yield TextField::new('unitEn', 'Одиниця en')->hideOnIndex()->setColumns(6)->setRequired(false);
+            yield TextField::new('unitEn', 'Одиниця en')->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextField::new('unitEs', 'Одиниця es')->hideOnIndex()->setColumns(6)->setRequired(false);
+            yield TextField::new('unitEs', 'Одиниця es')->hideOnIndex()->setRequired(false);
         }
-        yield TextField::new('unitRu', 'Одиниця ru')->hideOnIndex()->setColumns(6);
+        yield TextField::new('unitRu', 'Одиниця ru')->hideOnIndex();
         yield FormField::addFieldset('Налаштування');
         yield IntegerField::new('position', 'Порядок')->setColumns(6)
             ->setHtmlAttributes($this->hint(

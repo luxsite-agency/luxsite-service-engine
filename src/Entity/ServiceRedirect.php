@@ -224,4 +224,9 @@ class ServiceRedirect
     {
         $this->target = $this->targetPath = null;
     }
+
+    public function __toString(): string
+    {
+        return $this->source;
+    }
 }

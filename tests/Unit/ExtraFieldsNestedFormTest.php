@@ -78,7 +78,7 @@ final class ExtraFieldsNestedFormTest extends TypeTestCase
             ['question' => ['uk' => 'Q1', 'ru' => 'В1'], 'items' => ['data' => [['name' => ['uk' => 'a'], 'sub' => ['data' => ['deep' => ['data' => [['v' => ['uk' => 'д1', 'ru' => 'г1']]]]]]]]]],
         ]]];
         $form = $this->factory->create(ExtraFieldsType::class, $stored, ['record_type' => 'page']);
-        self::assertSame(['kind', 'on', 'cover', 'doc', 'shots', 'cta', 'lead__uk', 'lead__ru', 'faq'], array_keys($form->all()));
+        self::assertSame(['kind', 'on', 'cover', 'doc', 'shots', 'cta', 'lead', 'faq'], array_keys($form->all()));
         // вкладена форма читає збережене на найглибшому рівні
         $leaf = $form->get('faq')->get('data')->get('0')->get('items')->get('data')->get('0')->get('sub')->get('data')->get('deep')->get('data')->get('0')->get('v');
         self::assertSame('г1', $leaf->get('ru')->getData());
@@ -105,7 +105,7 @@ final class ExtraFieldsNestedFormTest extends TypeTestCase
             'kind' => ['data' => 'smm'],
             'on' => ['data' => '1'],
             'cta' => ['data' => ['url' => ['data' => '/kontakty/'], 'title' => ['uk' => 'Зв\'язатись', 'ru' => ''], 'target' => ['data' => '_blank']]],
-            'lead__uk' => '<p>Привіт</p>',
+            'lead' => ['uk' => '<p>Привіт</p>'],
         ]);
         self::assertTrue($form->isSynchronized());
         $data = $form->getData();

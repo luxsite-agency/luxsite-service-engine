@@ -216,4 +216,9 @@ class AdminApiToken
         $this->lastUsedAt = $at;
         $this->lastUsedIp = $anonymizedIp;
     }
+
+    public function __toString(): string
+    {
+        return $this->name;
+    }
 }
