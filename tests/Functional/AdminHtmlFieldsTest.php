@@ -80,6 +80,32 @@ final class AdminHtmlFieldsTest extends SeoTestCase
         }
     }
 
+    /** Візуальний режим - надбудова над тією ж textarea: поле позначене, скрипт на сторінці, файли редактора роздаються. */
+    public function testHtmlFieldsOfferVisualEditor(): void
+    {
+        $this->login($this->adminHost, $this->adminEmail, $this->password);
+        $version = \Composer\InstalledVersions::getPrettyVersion('tinymce/tinymce');
+        foreach ($this->records() as [$route, $form, , $id, , , $html]) {
+            $page = (string) $this->http('GET', 'https://' . $this->adminHost . '/admin/' . $route . '/' . $id . '/edit')->getContent();
+            self::assertStringContainsString('/assets/html-editor.js?v=', $page, $route);
+            foreach (array_keys($html) as $field) {
+                self::assertMatchesRegularExpression('~<textarea(?=[^>]*name="' . $form . '\[' . $field . '\]")[^>]*data-html-editor="' . preg_quote((string) $version, '~') . '"~', $page, $route . ' ' . $field);
+            }
+        }
+    }
+
+    public function testEditorAssetsAreCopiedByComposerScript(): void
+    {
+        $root = \dirname(__DIR__, 2);
+        exec(escapeshellarg(\PHP_BINARY) . ' ' . escapeshellarg($root . '/bin/admin-editor-assets.php'), $out, $code);
+        self::assertSame(0, $code, implode("\n", $out));
+        foreach (['tinymce.min.js', 'license.md', 'themes/silver/theme.min.js', 'models/dom/model.min.js', 'skins/ui/oxide/skin.min.css'] as $file) {
+            self::assertFileEquals($root . '/vendor/tinymce/tinymce/' . $file, $root . '/public/assets/tinymce/' . $file);
+        }
+        $composer = json_decode((string) file_get_contents($root . '/composer.json'), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertSame('php-script', $composer['scripts']['auto-scripts']['bin/admin-editor-assets.php'] ?? null, 'деплой кладе файли сам, через composer install');
+    }
+
     public function testSavingOtherFieldKeepsHtmlByteForByte(): void
     {
         $this->login($this->adminHost, $this->adminEmail, $this->password);

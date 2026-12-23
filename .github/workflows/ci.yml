@@ -90,6 +90,14 @@ jobs:
       - name: PHPUnit — функціональні
         run: php bin/phpunit --colors=never --testsuite functional
 
+      # Візуальний режим HTML-полів адмінки в справжньому браузері: нечіпані поля - байт-у-байт, складна розмітка - кодом.
+      # Файли редактора в public/assets/tinymce кладе composer install вище
+      - name: Редактор HTML-полів (Playwright)
+        run: |
+          python3 -m venv /tmp/pw && /tmp/pw/bin/pip install --quiet playwright==1.65.3
+          /tmp/pw/bin/playwright install --with-deps chromium
+          /tmp/pw/bin/python -m unittest discover -s tests/browser
+
       # Місто в title/H1/og:title відгуків (app.reviews.title_city: auto) — на хостах міст заголовки різні
       - name: Відгуки — місто в заголовку
         run: php tests/reviews-title-city.php

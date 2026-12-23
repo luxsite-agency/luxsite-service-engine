@@ -4,6 +4,7 @@
     "unit": "vendor/bin/phpunit --testsuite unit",
     "functional": "vendor/bin/phpunit --testsuite functional",
     "all": "vendor/bin/phpunit",
+    "browser": {"cmd": "{python} -m unittest discover -s tests/browser", "exec": false},
     "gate": {"cmd": "{python} -m unittest discover -s tests/tools", "exec": false}
   },
   "exec": {
