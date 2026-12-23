@@ -90,6 +90,14 @@ jobs:
       - name: PHPUnit — функціональні
         run: php bin/phpunit --colors=never --testsuite functional
 
+      # Візуальний режим HTML-полів адмінки в справжньому браузері: нечіпані поля - байт-у-байт, складна розмітка - кодом.
+      # Файли редактора в public/assets/tinymce кладе composer install вище
+      - name: Редактор HTML-полів (Playwright)
+        run: |
+          python3 -m venv /tmp/pw && /tmp/pw/bin/pip install --quiet playwright==1.65.3
+          /tmp/pw/bin/playwright install --with-deps chromium
+          /tmp/pw/bin/python -m unittest discover -s tests/browser
+
       # Місто в title/H1/og:title відгуків (app.reviews.title_city: auto) — на хостах міст заголовки різні
       - name: Відгуки — місто в заголовку
         run: php tests/reviews-title-city.php
@@ -123,6 +131,11 @@ jobs:
           php tests/extension-fixture.php remove
           rm -rf var/cache/test
 
+      # Відомі вразливості в composer.lock (23.12.2026: набігло 125 попереджень, бо цього кроку не було). Останнім і завжди:
+      # нове попередження робить CI червоним навіть без змін у коді, але тести перед ним уже показали свій результат.
+      - name: Security audit
+        if: ${{ !cancelled() }}
+        run: composer audit --locked
 
   # bin/site: shellcheck, валідатор реєстру й паків, compose стенда, сухі прогони команд і запобіжники (tests/site/run.sh)
   site-ops:

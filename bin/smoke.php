@@ -49,7 +49,9 @@ $blog = '(?:'.implode('|', array_map(static fn (string $p) => preg_quote($p, '~'
 ))->prefixes())).')';
 /** @var array<string, mixed> $fixedPages */
 $fixedPages = (array) $kernel->getContainer()->getParameter('app.fixed_pages');
-$reserved = implode('|', array_map(static fn (string $x) => preg_quote($x, '~'), \App\ServiceSite\CatalogUrls::RESERVED_SEGMENTS));
+$districtsPrefix = (string) $kernel->getContainer()->getParameter('app.districts_prefix');
+$districts = preg_quote($districtsPrefix, '~');
+$reserved = implode('|', array_map(static fn (string $x) => preg_quote($x, '~'), [...\App\ServiceSite\CatalogUrls::RESERVED_SEGMENTS, $districtsPrefix]));
 // перший сегмент, що не є фіксованим розділом: категорія (root, slug), послуга (slug), сторінка (app.pages)
 $seg = '(?!(?:'.$reserved.'|'.$blog.')/)[^/]+';
 $patterns = [
@@ -64,7 +66,7 @@ $patterns = [
         'root' => '~^https?://[^/]+/'.$seg.'/$~',
         default => null,
     },
-    'district' => '~^https?://[^/]+/districts/[^/]+/$~',
+    'district' => '~^https?://[^/]+/'.$districts.'/[^/]+/$~',
     'post' => '~^https?://[^/]+/'.$blog.'/(?!page/)[^/]+/$~',
     // дочірня сторінка app.pages /<батько>/<слаг>/ (у root два сегменти — це послуга)
     'page' => $pages && $scheme !== 'root' ? '~^https?://[^/]+/'.$seg.'/[^/]+/$~' : null,
@@ -116,7 +118,7 @@ while (($url = array_shift($queue)) !== null) {
         }
     }
     // розділ, який пак вимкнув (app.fixed_pages.services|districts: false): 404 і має бути
-    if (!$ok && $code === 404 && \App\ServiceSite\FixedPages::isOffSection((string) parse_url($url, \PHP_URL_PATH), $fixedPages)) {
+    if (!$ok && $code === 404 && \App\ServiceSite\FixedPages::isOffSection((string) parse_url($url, \PHP_URL_PATH), $fixedPages, $districtsPrefix)) {
         $ok = true;
         $url .= ' (вимкнено: app.fixed_pages)';
     }

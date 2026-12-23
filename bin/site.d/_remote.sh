@@ -5,7 +5,7 @@
 # Серверна частина bin/site: виконується НА СЕРВЕРІ сайту. bin/site передає цей файл через ssh (або запускає локально
 # для server.host: local) і викликає:
 #   _remote.sh <дія> <key> <root> [аргументи]
-#   дії: deploy | rollback | cutover | uncutover | backup | restore | archive | doctor | prune
+#   дії: deploy | rollback | cutover | uncutover | backup | restore | archive | cron | doctor | prune
 # Деплой кладе копію в <root>/site-remote.sh — для cron бекапу без операторської машини.
 #
 # Два рантайми (env SITE_RUNTIME):
@@ -473,18 +473,68 @@ do_rollback() {
 }
 
 CRON_MARK="# bin/site backup $P"
+CRON_RE="$CRON_MARK( |\$)" # точний ключ: site-client не чіпає рядок site-client2
+cron_line() { crontab -l 2>/dev/null | grep -E "$CRON_RE" | head -n1 || true; }
+# cron_user — від кого йде нічний бекап. fastpanel: тека сайту належить SITE_USER, тож файл із неї, який
+# запускає root, — це root для кожного, хто зламає сайт чи має його ssh. docker — порожньо: бекапу потрібен доступ до docker,
+# тож під root скрипт і лог лежать поза текою сайту (її власник www-data — це ще й nginx та php самого сервера).
+cron_user() {
+    if [ "$RUNTIME" = fastpanel ] && [ -n "${SITE_USER:-}" ] && [ "$(id -un)" != "$SITE_USER" ]; then printf '%s' "$SITE_USER"; fi
+}
+CRON_SCRIPT="$ROOT/site-remote.sh" CRON_LOG="$ROOT/backups/backup.log"
+if [ "$RUNTIME" = docker ] && [ "$(id -u)" = 0 ]; then
+    CRON_SCRIPT="${SITE_CRON_DIR:-/usr/local/lib/site-backup}/$P.sh" CRON_LOG="${SITE_CRON_LOG_DIR:-/var/log}/site-backup-$KEY.log"
+fi
+cron_state() { # yes | no | root (рядок є, але root запускає скрипт із теки сайту)
+    local cur user; cur="$(cron_line)"; user="$(cron_user)"
+    if [ -z "$cur" ]; then echo no
+    elif [[ "$cur" == '#'* ]]; then echo yes
+    elif [ -n "$user" ] && [[ "$cur" != *" sudo -u $user "* ]]; then echo root
+    elif [ -z "$user" ] && [ "$CRON_SCRIPT" != "$ROOT/site-remote.sh" ] && [[ "$cur" == *"$ROOT/site-remote.sh "* ]]; then echo root
+    else echo yes; fi
+}
 cron_on() {
     [ "${SITE_CRON:-1}" = 1 ] || { log "cron бекапу не ставлю (SITE_CRON=0)"; return 0; }
     command -v crontab >/dev/null || { warn "нема crontab — щоденний бекап налаштувати вручну"; return 0; }
-    crontab -l 2>/dev/null | grep -qF "$CRON_MARK" && return 0
-    local m=$(( $(printf '%s' "$KEY" | cksum | cut -d' ' -f1) % 50 ))
-    run sh -c "(crontab -l 2>/dev/null; echo '$m 3 * * * SITE_RUNTIME=$RUNTIME SITE_PROXY=$PROXY ${SITE_COMPOSE_FILE:+SITE_COMPOSE_FILE=$SITE_COMPOSE_FILE }SITE_USER=${SITE_USER:-} SITE_PHP=${SITE_PHP:-php} $ROOT/site-remote.sh backup $KEY $ROOT >> $ROOT/backups/backup.log 2>&1 $CRON_MARK') | crontab -"
-    log "cron бекапу: щодня 03:$(printf %02d "$m")"
+    local cur user when cmd line
+    cur="$(cron_line)"; user="$(cron_user)"
+    if [ "$CRON_SCRIPT" != "$ROOT/site-remote.sh" ]; then
+        # копія — з цього файла (його передав оператор), не з теки сайту; оновлюється кожним deploy
+        run install -d -m 755 "$(dirname "$CRON_SCRIPT")"
+        run install -m 755 "${BASH_SOURCE[0]}" "$CRON_SCRIPT"
+    fi
+    [ "$(cron_state)" = yes ] && return 0
+    when="$(( $(printf '%s' "$KEY" | cksum | cut -d' ' -f1) % 50 )) 3 * * *"
+    cmd="SITE_RUNTIME=$RUNTIME SITE_PROXY=$PROXY ${SITE_COMPOSE_FILE:+SITE_COMPOSE_FILE=$SITE_COMPOSE_FILE }SITE_USER=${SITE_USER:-} SITE_PHP=${SITE_PHP:-php} $CRON_SCRIPT backup $KEY $ROOT >> $CRON_LOG 2>&1"
+    # старий рядок від root: час і свої змінні (SITE_BACKUP_KEEP_DAYS…) лишаються, міняється користувач (docker — шлях скрипта й логу)
+    if [[ "$cur" =~ ^(([0-9*/,-]+[[:blank:]]+){5})(.*[^[:blank:]])[[:blank:]]+"$CRON_MARK" ]]; then
+        when="$(tr -s '[:blank:]' ' ' <<<"${BASH_REMATCH[1]}")"; when="${when% }"; cmd="${BASH_REMATCH[3]}"
+        cmd="${cmd//"$ROOT/site-remote.sh"/$CRON_SCRIPT}"; cmd="${cmd//"$ROOT/backups/backup.log"/$CRON_LOG}"
+    fi
+    if [ -n "$user" ]; then
+        # cd / — cron root стартує з /root, куди користувачу сайту не можна (find у ротації падав); запис у лог — теж усередині
+        # sudo: інакше root писав би за посиланням, яке користувач може підкласти замість backup.log
+        local q="'"
+        line="$when sudo -u $user -H sh -c 'cd / && ${cmd//$q/$q\\$q$q}' $CRON_MARK"
+    else
+        line="$when $cmd $CRON_MARK"
+    fi
+    if [ "$DRY_RUN" = 1 ]; then log "[dry-run] cron: $line"; return 0; fi
+    if [ -n "$user" ]; then
+        # лог, створений root, користувач не допише: тека його, тож відкласти файл убік (chown від root пішов би за посиланням)
+        # shellcheck disable=SC2016  # $1 — аргумент внутрішнього sh
+        as_user sh -c 'f="$1/backups/backup.log"; if [ -e "$f" ] && [ ! -w "$f" ]; then mv -f "$f" "$f.root"; fi' _ "$ROOT" \
+            || warn "backup.log недоступний користувачу $user — перевірте права $ROOT/backups"
+    fi
+    { crontab -l 2>/dev/null | grep -vE "$CRON_RE" || true; printf '%s\n' "$line"; } | crontab -
+    if [ -n "$cur" ]; then log "cron бекапу переведено: ${user:-root, скрипт $CRON_SCRIPT}"; else log "cron бекапу: щодня о $when"; fi
 }
 cron_off() {
     command -v crontab >/dev/null || return 0
-    crontab -l 2>/dev/null | grep -qF "$CRON_MARK" || return 0
-    run sh -c "crontab -l 2>/dev/null | grep -vF '$CRON_MARK' | crontab -"
+    [ -n "$(cron_line)" ] || return 0
+    if [ "$DRY_RUN" = 1 ]; then log "[dry-run] cron: прибрати рядок $CRON_MARK"; return 0; fi
+    { crontab -l 2>/dev/null | grep -vE "$CRON_RE" || true; } | crontab -
+    if [ "$CRON_SCRIPT" != "$ROOT/site-remote.sh" ]; then rm -f "$CRON_SCRIPT"; fi
     log "cron бекапу вимкнено"
 }
 
@@ -692,7 +742,7 @@ do_doctor() {
         echo "backup.size=$(du -h --apparent-size "$last" | cut -f1)"
         echo "backup.bytes=$(stat -c %s "$last")"
     fi
-    echo "cron=$(crontab -l 2>/dev/null | grep -qF "$CRON_MARK" && echo yes || echo no)"
+    echo "cron=$(cron_state)"
     echo "disk.root=$(df -P "$ROOT" | awk 'NR==2 {print $5" used, "int($4/1024)"M free"}')"
     echo "secret_key=$(settings_key_state)"
 }
@@ -707,6 +757,7 @@ case "$ACTION" in
     backup) do_backup "${1-}" ;;
     restore) do_restore "${1:?файл}" ;;
     archive) do_archive "${1:?файл бекапу}" ;;
+    cron) cron_on ;; # лише cron бекапу, без деплою (перевести старий рядок root на користувача сайту)
     doctor) do_doctor ;;
     prune) do_prune ;;
     *) die "невідома дія $ACTION" ;;

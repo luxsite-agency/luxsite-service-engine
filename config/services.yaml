@@ -78,6 +78,8 @@ parameters:
     app.currency: UAH
     # Префікс розділу статей: /blog/ (типово) або інший сегмент (/news/ — сайт з Joomla). Лише [a-z0-9-].
     app.blog_prefix: blog
+    # Префікс розділу районів: /districts/ (типово) або інший сегмент (/service-areas/). Лише [a-z0-9-].
+    app.districts_prefix: districts
     # Розділи статей: кілька списків зі своїми адресами (новини й блог…). Порожньо (типово) — один розділ з app.blog_prefix, як було.
     #   app.post_sections: { news: { prefix: news }, blog: { prefix: blog } }   # ключ [a-z][a-z0-9-]* до 32 => префікс адреси
     #   app.post_section_default: news                                         # розділ статті без розділу; типово — перший ключ

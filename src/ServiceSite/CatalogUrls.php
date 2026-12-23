@@ -50,12 +50,19 @@ final class CatalogUrls
         /** @var array<array-key, mixed> app.post_sections: префікси розділів статей теж зайняті (поруч із app.blog_prefix) */
         #[Autowire('%app.post_sections%')]
         private readonly array $postSections = [],
+        #[Autowire('%app.districts_prefix%')]
+        private readonly string $districtsPrefix = 'districts',
     ) {
     }
 
     public function blogPrefix(): string
     {
         return $this->blogPrefix;
+    }
+
+    public function districtsPrefix(): string
+    {
+        return $this->districtsPrefix;
     }
 
     /** @return list<string> префікси статей: розділів app.post_sections або один app.blog_prefix */
@@ -66,7 +73,7 @@ final class CatalogUrls
 
     /**
      * Перші сегменти, зайняті фіксованими розділами сайту: RESERVED_SEGMENTS разом із префіксом блогу паку (і префіксами
-     * розділів статей app.post_sections) і першим
+     * розділів статей app.post_sections), префіксом районів і першим
      * сегментом адреси калькулятора з паку (app.calculator.path). Їх не може мати ніщо, що живе в корені: категорія
      * (root, slug), послуга (slug), сторінка (app.pages).
      *
@@ -77,7 +84,12 @@ final class CatalogUrls
         // вимкнений фіксований розділ (app.fixed_pages: false) адресу не тримає — там може жити сторінка app.pages
         $reserved = array_diff(self::RESERVED_SEGMENTS, FixedPages::freedSegments($this->fixedPages));
 
-        return array_values(array_unique(array_filter([...$reserved, ...$this->locales, $this->blogPrefix, ...$this->postPrefixes(), CalculatorRoutes::firstSegment($this->calculatorPath)])));
+        $calculatorSegment = CalculatorRoutes::firstSegment($this->calculatorPath);
+
+        return array_values(array_unique([
+            ...$reserved, ...$this->locales, $this->blogPrefix, ...$this->postPrefixes(),
+            ...array_filter([$calculatorSegment]), $this->districtsPrefix,
+        ]));
     }
 
     /**

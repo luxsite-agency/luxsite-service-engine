@@ -35,7 +35,7 @@ final class LegacyUrls
         'trailing_slash' => true,
         'skip_prefixes' => ['/api/', '/admin', '/account', '/_', '/connect/'],
         'strip_query' => true,
-        // strip_query_paths типово будується під схему URL і префікс блогу — див. defaultStripQueryPaths()
+        // strip_query_paths враховує префікси розділів і мови розгортання.
         'keep_query' => ['utm_*', 'gclid', 'fbclid', 'yclid', 'msclkid', 'dclid', 'wbraid', 'gbraid', 'ttclid', 'x', 'src'],
         'prefix_redirects' => [],
     ];
@@ -82,7 +82,7 @@ final class LegacyUrls
     }
 
     /**
-     * Типовий регекс сторінок, де зайвий query зрізається: flat/nested — /services/, /districts/, блог;
+     * Типовий регекс сторінок, де зайвий query зрізається: flat/nested — послуги, райони, блог;
      * root і slug — також будь-який /<категорія>/[<послуга>/] чи /<послуга>/, крім фіксованих сторінок
      * (CatalogUrls::RESERVED_SEGMENTS), бо каталог там живе від кореня, а ?Itemid= Joomla стоїть саме на цих адресах.
      * Пак може задати свій.
@@ -92,30 +92,36 @@ final class LegacyUrls
 
     /**
      * Дефолт рушія з префіксами мов розгортання замість зашитого (ru/)?: [uk, ru] — той самий літерал; [uk, ru, en] —
-     * ((?:ru|en)/)?; [en] — без префікса. Група лишається першою, решта регекса — без змін.
+     * ((?:ru|en)/)?; [en] — без префікса. Підставляємо також префікс районів.
      */
     private function localizedEngineStripQueryPaths(): string
     {
         $prefixes = \array_slice($this->siteLocales?->deployment() ?? LocalizedRoutes::DECLARED, 1);
-        if ($prefixes === ['ru']) {
-            return self::ENGINE_STRIP_QUERY_PATHS;
-        }
-        $group = $prefixes === [] ? '()' : '((?:' . implode('|', array_map(static fn (string $l): string => preg_quote($l, '#'), $prefixes)) . ')/)?';
+        $group = match ($prefixes) {
+            ['ru'] => '(ru/)?',
+            [] => '()',
+            default => '((?:' . implode('|', array_map(static fn (string $l): string => preg_quote($l, '#'), $prefixes)) . ')/)?',
+        };
 
-        return str_replace('(ru/)?', $group, self::ENGINE_STRIP_QUERY_PATHS);
+        return strtr(self::ENGINE_STRIP_QUERY_PATHS, [
+            '(ru/)?' => $group,
+            'districts' => $this->catalogUrls->districtsPrefix(),
+        ]);
     }
 
     public function defaultStripQueryPaths(): string
     {
         $blog = implode('|', array_map(static fn (string $p): string => preg_quote($p, '#'), $this->catalogUrls->postPrefixes()));
-        $prefixes = implode('|', array_map(static fn (string $l): string => preg_quote($l, '#'), \array_slice($this->siteLocales?->deployment() ?? LocalizedRoutes::DECLARED, 1)));
-        $prefix = $prefixes === '' ? '' : '(?:(?:' . $prefixes . ')/)?';
+        $districts = $this->catalogUrls->districtsPrefix();
+        $prefixes = \array_slice($this->siteLocales?->deployment() ?? LocalizedRoutes::DECLARED, 1);
+        $prefix = $prefixes === [] ? '' : '(?:(?:' . implode('|', array_map(static fn (string $l): string => preg_quote($l, '#'), $prefixes)) . ')/)?';
+        $sections = 'services|' . $districts . '|' . $blog;
         if (!$this->catalogUrls->categoriesAtRoot()) {
-            return '#^/' . $prefix . '(services|districts|' . $blog . ')(/|$)#';
+            return '#^/' . ($prefixes === ['ru'] ? '(ru/)?' : $prefix) . '(' . $sections . ')(/|$)#';
         }
-        $reserved = implode('|', array_map(static fn (string $s) => preg_quote($s, '#'), array_diff($this->catalogUrls->reservedSegments(), ['services', 'districts', ...$this->catalogUrls->postPrefixes()])));
+        $reserved = implode('|', array_map(static fn (string $s) => preg_quote($s, '#'), array_diff($this->catalogUrls->reservedSegments(), ['services', $districts, ...$this->catalogUrls->postPrefixes()])));
 
-        return '#^/' . $prefix . '(services|districts|' . $blog . '|(?!(' . $reserved . ')(/|$))[a-z0-9-]+)(/|$)#';
+        return '#^/' . $prefix . '(' . $sections . '|(?!(' . $reserved . ')(/|$))[a-z0-9-]+)(/|$)#';
     }
 
     /**
@@ -208,10 +214,32 @@ final class LegacyUrls
                 return $this->ruleTarget($request, $mapped);
             }
 
-            return $request->getSchemeAndHttpHost() . $request->getBaseUrl() . ($this->trailingSlashTarget($newPath) ?? $newPath);
+            return $request->getSchemeAndHttpHost() . $request->getBaseUrl()
+                . ($this->renamedDistrictsPath($newPath) ?? $this->trailingSlashTarget($newPath) ?? $newPath);
         }
 
-        return null;
+        $newPath = $this->renamedDistrictsPath($path);
+
+        return $newPath === null ? null : $request->getSchemeAndHttpHost() . $request->getBaseUrl() . $newPath;
+    }
+
+    private function renamedDistrictsPath(string $path): ?string
+    {
+        $prefix = $this->catalogUrls->districtsPrefix();
+        if ($prefix === 'districts') {
+            return null;
+        }
+        $locales = $this->siteLocales?->deployment() ?? LocalizedRoutes::DECLARED;
+        $language = implode('|', array_map(static fn (string $locale): string => preg_quote($locale, '~'), $locales));
+        if (!preg_match('~\A/(?:(?<locale>' . $language . ')/)?districts(?:/(?<slug>[^/]+))?/?\z~', $path, $match)) {
+            return null;
+        }
+
+        $locale = $match['locale'] ?? '';
+        $localePath = $locale === '' || $locale === $locales[0] ? '' : $locale . '/';
+        $slug = $match['slug'] ?? '';
+
+        return '/' . $localePath . $prefix . '/' . ($slug === '' ? '' : $slug . '/');
     }
 
     /**

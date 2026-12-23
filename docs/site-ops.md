@@ -83,6 +83,14 @@ bin/site deploy example --pack ~/site-example
 міграції → `cache:warmup` → `app:html:strip-static public/themes` (коментарі зі статики теми в релізі; оригінали паку не
 змінюються, збій — лише WARN) → `lint:twig` шаблонів паку (якщо в паку є `templates/`) → smoke кандидата → перемикання →
 `fpm_reload` → перевірка через nginx → cron бекапу → прибирання.
+
+Нічний бекап (fastpanel) стоїть у crontab root, але вся команда разом із записом у `backup.log` іде від користувача сайту:
+`sudo -u <SITE_USER> -H sh -c 'cd / && … site-remote.sh backup …'`. Тека сайту належить йому, тож скрипт звідти під root дав би
+root кожному, хто має доступ до сайту. Старий рядок без `sudo -u` deploy переводить сам (час і свої змінні
+лишаються), `doctor` про нього попереджає. Без деплою — `_remote.sh cron <key> <root>` з тими ж `SITE_*`. docker — без
+sudo, бо бекапу потрібен доступ до docker: під root скрипт лежить у `/usr/local/lib/site-backup/site-<key>.sh` (deploy оновлює), лог —
+`/var/log/site-backup-<key>.log`.
+
 Провал до перемикання не чіпає робочий реліз (але міграції вже застосовані — для схеми є `pre-deploy`); провал після —
 відкат на попередній тег. Міграції мають бути зворотно сумісні з попереднім релізом.
 

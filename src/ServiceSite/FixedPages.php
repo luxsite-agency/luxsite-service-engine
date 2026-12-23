@@ -15,7 +15,7 @@ use Twig\TwigFunction;
 
 final class FixedPages extends AbstractExtension
 {
-    // services, districts — індекси розділів /services/ і /districts/ (сайт без каталогу чи районів: перенесений довідник тощо)
+    // services, districts — індекси послуг і районів.
     public const KEYS = ['faq', 'contacts', 'reviews', 'privacy', 'terms', 'about', 'services', 'districts'];
 
     /** Перший сегмент адреси розділу (маршрут sv_<ключ>): false звільняє його для сторінок app.pages (CatalogUrls::reservedSegments).
@@ -34,14 +34,15 @@ final class FixedPages extends AbstractExtension
     }
 
     /**
-     * Адреса — індекс розділу (/services/, /districts/, з мовним префіксом чи без), який пак вимкнув (app.fixed_pages: false):
+     * Адреса — індекс послуг або районів, який пак вимкнув (app.fixed_pages: false):
      * 404 на ній — так і задумано (bin/smoke.php не вважає це провалом релізу).
      *
      * @param array<string, mixed> $pages app.fixed_pages
      */
-    public static function isOffSection(string $path, array $pages): bool
+    public static function isOffSection(string $path, array $pages, string $districtsPrefix = 'districts'): bool
     {
-        return preg_match('~^(?:/[a-z]{2})?/(services|districts)/$~', $path, $m) === 1 && ($pages[$m[1]] ?? true) === false;
+        return preg_match('~^(?:/[a-z]{2})?/(services|' . preg_quote($districtsPrefix, '~') . ')/$~', $path, $m) === 1
+            && ($pages[$m[1] === 'services' ? 'services' : 'districts'] ?? true) === false;
     }
 
     public function __construct(
