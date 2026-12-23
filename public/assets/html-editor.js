@@ -97,20 +97,20 @@
             return name + '=' + value;
         }
 
-        function walk(parent) {
+        function walk(parent, pre) {
             for (var node = parent.firstChild; node; node = node.nextSibling) {
                 if (node.nodeType === 3) {
                     var last = tokens[tokens.length - 1];
                     if (last && last.text !== undefined) {
                         last.text += node.data;
                     } else {
-                        tokens.push({text: node.data});
+                        tokens.push({text: node.data, pre: pre});
                     }
                 } else if (node.nodeType === 1) {
                     var name = node.localName;
                     var edge = BLOCKS.test(name);
                     tokens.push({tag: '<' + [name].concat(node.getAttributeNames().sort().map(attribute.bind(null, node))).join('|') + '>', edge: edge});
-                    walk(node.localName === 'template' ? node.content : node);
+                    walk(name === 'template' ? node.content : node, pre || name === 'pre' || name === 'textarea');
                     tokens.push({tag: '</' + name + '>', edge: edge});
                 } else {
                     tokens.push({tag: '<!' + node.nodeType + node.data + '>', edge: false});
@@ -118,11 +118,14 @@
             }
         }
 
-        walk(new DOMParser().parseFromString('<!doctype html><body>' + html, 'text/html').body);
+        walk(new DOMParser().parseFromString('<!doctype html><body>' + html, 'text/html').body, false);
 
         return tokens.map(function (token, i) {
             if (token.text === undefined) {
                 return token.tag;
+            }
+            if (token.pre) {
+                return token.text; // у <pre> пробіли й переноси - це вміст
             }
             var text = token.text.replace(/[ \t\r\n\f]+/g, ' ');
             if (i === 0 || tokens[i - 1].edge) {
@@ -360,7 +363,11 @@
                 if (!editor) {
                     throw new Error('init');
                 }
-                area.value = source;
+                if (area.value !== source) { // людина встигла щось набрати, поки редактор вантажився
+                    source = area.value;
+                    editor.setContent(source);
+                    editor.undoManager.clear();
+                }
                 baseline = canon(editor.getContent());
                 if (wanted !== 'visual') {
                     close();

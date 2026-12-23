@@ -158,6 +158,25 @@ class HtmlEditorTest(unittest.TestCase):
             self.page.keyboard.press('Control+z')
         self.assertEqual(PLAIN, self.send()['plain'])
 
+    def test_whitespace_edit_inside_pre_is_kept(self):
+        self.open({'pre': '<p>a</p><pre>one two</pre>'}, visual=['pre'])
+        self.body('pre').locator('pre').click()
+        self.page.keyboard.press('Home')
+        self.page.keyboard.press('Space')
+        self.page.keyboard.press('Space')
+        self.assertIn('<pre>  one two</pre>', self.send()['pre'])
+
+    def test_text_typed_while_editor_starts_is_kept(self):
+        Handler.html = page({'plain': PLAIN})
+        # значення textarea міняється одразу після виклику init(), як від набору на повільному з'єднанні
+        self.page.add_init_script('''let lib; Object.defineProperty(window, "tinymce", {get: () => lib, set: v => { lib = v; const init = v.init.bind(v);
+            v.init = o => { const r = init(o); o.target.value = "<p>набрано під час старту</p>"; return r; }; }});''')
+        self.page.goto(f'http://127.0.0.1:{self.server.server_port}/')
+        self.page.wait_for_function('() => window.tinymce && tinymce.get("plain") && tinymce.get("plain").initialized')
+        self.page.wait_for_timeout(300)
+        self.assertEqual('набрано під час старту', self.body('plain').inner_text().strip())
+        self.assertEqual({'plain': '<p>набрано під час старту</p>'}, self.send())
+
     def test_heading_and_new_paragraph_from_toolbar(self):
         self.open({'empty': ''}, visual=['empty'])
         self.body('empty').click()
