@@ -45,6 +45,7 @@
         "symfony/twig-bundle": "8.1.*",
         "symfony/validator": "8.1.*",
         "symfony/yaml": "8.1.*",
+        "tinymce/tinymce": "^8.12",
         "vich/uploader-bundle": "^2.9"
     },
     "config": {
@@ -81,7 +82,8 @@
     "scripts": {
         "auto-scripts": {
             "cache:clear": "symfony-cmd",
-            "assets:install %PUBLIC_DIR%": "symfony-cmd"
+            "assets:install %PUBLIC_DIR%": "symfony-cmd",
+            "bin/admin-editor-assets.php": "php-script"
         },
         "post-install-cmd": [
             "@auto-scripts"

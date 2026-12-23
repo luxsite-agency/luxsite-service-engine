@@ -70,7 +70,9 @@ class DashboardController extends AbstractDashboardController
         return Assets::new()
             ->addJsFile('assets/admin-tabs.js')
             // кругла підказка біля назв колонок у списках
-            ->addJsFile('assets/admin-hints.js');
+            ->addJsFile('assets/admin-hints.js')
+            // візуальний режим HTML-полів (HtmlField); правиш скрипт - підніми v, інакше браузер візьме старий з кешу
+            ->addJsFile('assets/html-editor.js?v=1');
     }
 
     public function configureMenuItems(): iterable
