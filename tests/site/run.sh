@@ -20,7 +20,7 @@ t() { # t <опис> <очікуваний код: 0|!0> <команда…>
 has() { if grep -qF -- "$1" <<<"$LAST"; then pass=$((pass + 1)); echo "ok     ↳ є «$1»"; else fail=$((fail + 1)); echo "FAIL   ↳ нема «$1»"; fi; }
 hasnt() { if grep -qF -- "$1" <<<"$LAST"; then fail=$((fail + 1)); echo "FAIL   ↳ є «$1»"; else pass=$((pass + 1)); echo "ok     ↳ нема «$1»"; fi; }
 
-sc_files=(bin/site bin/site.d/*.sh tests/site/run.sh tests/site/nginx-gzip.sh tests/site/nginx-static.sh)
+sc_files=(bin/site bin/site.d/*.sh tests/site/run.sh tests/site/cron.sh tests/site/nginx-gzip.sh tests/site/nginx-static.sh)
 if command -v shellcheck >/dev/null; then t "shellcheck" 0 shellcheck -x "${sc_files[@]}"
 elif command -v docker >/dev/null; then t "shellcheck (docker)" 0 docker run --rm -e LANG=C.UTF-8 -e LC_ALL=C.UTF-8 -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable -x "${sc_files[@]}"
 else echo "skip shellcheck: нема ні shellcheck, ні docker"; fi
@@ -353,6 +353,7 @@ t "cutover --undo client" 0 bin/site cutover client --undo
 t "cutover на docker — відмова" '!0' bin/site cutover demo
 t "backup client" 0 bin/site backup client
 t "backup --all" 0 bin/site backup --all
+t "cron бекапу: від користувача сайту, не root (tests/site/cron.sh)" 0 bash tests/site/cron.sh
 t "restore client (файл)" 0 bin/site restore client tests/site/sites.yaml --yes
 has "[dry-run] ssh client.example.com restore"
 t "restore без архіву" '!0' bin/site restore client

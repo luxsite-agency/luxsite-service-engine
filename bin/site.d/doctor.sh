@@ -108,7 +108,11 @@ doctor_one() {
         if [ -n "$bytes" ] && [ "$bytes" -lt 51200 ]; then wrn "останній бекап $(val backup.last): $(val backup.size) (< 50K — порожній?)"; bok=0; fi
         if [ "$bok" = 1 ]; then ok "бекап: $(val backup.last), $age год тому, $(val backup.size)"; fi
     fi
-    if [ "$(val cron)" = yes ]; then ok "cron бекапу є"; else wrn "cron бекапу на сервері нема"; fi
+    case "$(val cron)" in
+        yes) ok "cron бекапу є" ;;
+        root) wrn "cron бекапу запускає root із теки сайту — наступний deploy переведе на користувача сайту" ;;
+        *) wrn "cron бекапу на сервері нема" ;;
+    esac
     [ -n "$S_BACKUP_TARGET" ] || wrn "backup_target не задано — копій поза сервером нема"
     # ключ шифрування секретів «Налаштування сайту» (Client Secret Google); рушій без налаштувань рядка не дає
     case "$(val secret_key)" in
