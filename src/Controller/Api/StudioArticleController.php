@@ -309,7 +309,7 @@ final class StudioArticleController extends AbstractController
         $dir = $this->projectDir . '/public/media/service_post';
         @mkdir($dir, 0775, true);
         try {
-            $bin = $this->http->request('GET', $url, ['timeout' => 30])->getContent();
+            $bin = $this->http->request('GET', $url, ['timeout' => 30, 'headers' => ['User-Agent' => \App\AdminApi\ImageFetcher::USER_AGENT]])->getContent();
         } catch (\Throwable) {
             return null;
         }

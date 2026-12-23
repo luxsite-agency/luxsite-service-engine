@@ -22,6 +22,8 @@ final class ImageFetcher
 {
     public const int MAX_REDIRECTS = 3;
     public const int TIMEOUT = 10;
+    /** Wikimedia з 12.2026 віддає 403 на запит без User-Agent (політика роботів, B-023); свій UA з адресою — їхня вимога */
+    public const string USER_AGENT = 'LuxSiteStudio/1.0 (https://luxsite.agency; image fetch)';
 
     private const array BLOCKED = [
         '0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.168.0.0/16',
@@ -51,7 +53,7 @@ final class ImageFetcher
             $response = $this->http->request('GET', $url, [
                 'timeout' => $timeout, 'max_duration' => $timeout, 'max_redirects' => 0,
                 'resolve' => [$host => $ip],
-                'headers' => ['Accept' => 'image/jpeg, image/png, image/webp, image/*;q=0.8, */*;q=0.1'],
+                'headers' => ['Accept' => 'image/jpeg, image/png, image/webp, image/*;q=0.8, */*;q=0.1', 'User-Agent' => self::USER_AGENT],
             ]);
             try {
                 $status = $response->getStatusCode();
