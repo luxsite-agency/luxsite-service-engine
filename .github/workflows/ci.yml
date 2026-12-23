@@ -123,6 +123,11 @@ jobs:
           php tests/extension-fixture.php remove
           rm -rf var/cache/test
 
+      # Відомі вразливості в composer.lock (23.12.2026: набігло 125 попереджень, бо цього кроку не було). Останнім і завжди:
+      # нове попередження робить CI червоним навіть без змін у коді, але тести перед ним уже показали свій результат.
+      - name: Security audit
+        if: ${{ !cancelled() }}
+        run: composer audit --locked
 
   # bin/site: shellcheck, валідатор реєстру й паків, compose стенда, сухі прогони команд і запобіжники (tests/site/run.sh)
   site-ops:
