@@ -108,7 +108,7 @@ final class BlogSearchTest extends HttpKernelTestCase
         self::assertStringContainsString('&lt;script&gt;', $html);
     }
 
-    public function testSearchInRussianFallsBackToUkrainianText(): void
+    public function testSearchInRussianCoversOnlyTranslatedPosts(): void
     {
         $this->post('p1', 'Дрифт на Хортиці', null, '<p>Змагання</p>', '-1 day');
         $ru = $this->post('p2', 'Нові шини', null, '<p>Тест</p>', '-2 days');
@@ -119,7 +119,7 @@ final class BlogSearchTest extends HttpKernelTestCase
         $repo = $this->repo();
         $slugs = static fn (array $posts): array => array_map(static fn (ServicePost $p): string => $p->slug('uk'), $posts);
         self::assertSame(['p2'], $slugs($repo->findSearch($this->site(), 'ru', 'шины', 1, 10)), 'власний ru-заголовок');
-        self::assertSame(['p1'], $slugs($repo->findSearch($this->site(), 'ru', 'дрифт', 1, 10)), 'без ru-тексту — uk');
+        self::assertSame([], $slugs($repo->findSearch($this->site(), 'ru', 'дрифт', 1, 10)), 'без ru-версії статті в ru-пошуку нема');
     }
 
     public function testSearchIsNotAvailableOnServiceBrand(): void
@@ -168,7 +168,8 @@ final class BlogSearchTest extends HttpKernelTestCase
 
     public function testRussianSearchRoute(): void
     {
-        $this->post('p1', 'Дрифт на Хортиці', null, '<p>Змагання</p>', '-1 day');
+        $this->post('p1', 'Дрифт на Хортиці', null, '<p>Змагання</p>', '-1 day')->setTitleRu('Дрифт на Хортице');
+        $this->em()->flush();
         $r = $this->get('/ru/search/?q=' . rawurlencode('дрифт'));
         self::assertSame(200, $r->getStatusCode());
         $html = (string) $r->getContent();

@@ -353,6 +353,12 @@ class ServiceSite implements TimestampableInterface
         return $this;
     }
 
+    /** ru — головна (перша збережена) мова бренду: її тексти можуть лежати в uk-полях */
+    public function isMainlyRussian(): bool
+    {
+        return ($this->locales[0] ?? null) === 'ru';
+    }
+
     /**
      * Увімкнені мови бренду в порядку мов розгортання (перша — без префікса).
      *

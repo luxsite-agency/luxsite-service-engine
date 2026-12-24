@@ -15,7 +15,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
  * Англомовні статті (22.10.2026): кілька статей без uk-слага на одному сайті (slug_uk NULL), предикат «існує мовою»
- * у списках і пошуку за слагом, uk/ru — як раніше.
+ * у списках і пошуку за слагом; ru — лише з titleRu (крім брендів із головною ru).
  */
 final class EnglishPostsTest extends KernelTestCase
 {
@@ -71,7 +71,43 @@ final class EnglishPostsTest extends KernelTestCase
         self::assertNotNull($repo->findOnePublishedBySlug($site, 'first', 'en'));
         self::assertNull($repo->findOnePublishedBySlug($site, 'draft', 'en'), 'без titleEn — 404');
         self::assertNull($repo->findOnePublishedBySlug($site, 'first', 'uk'));
-        self::assertNotNull($repo->findOnePublishedBySlug($site, 'chernetka', 'ru'), 'ru падає на uk-слаг, як і раніше');
+        self::assertNull($repo->findOnePublishedBySlug($site, 'chernetka', 'ru'), 'без titleRu російської версії нема');
+    }
+
+    public function testRussianListsOnlyPostsWithRussianVersion(): void
+    {
+        $em = $this->em();
+        $site = $em->find(ServiceSite::class, $this->siteId) ?? self::fail('сайт є');
+        $site->setLocales(['uk', 'ru']);
+        $past = new \DateTimeImmutable('-1 day');
+        $em->persist((new ServicePost())->setSite($site)->setSlugRu('tolko')->setTitleRu('Только')->setPublishedAt($past));
+        $em->persist((new ServicePost())->setSite($site)->setSlugUk('obydvi')->setTitleUk('Обидві')->setTitleRu('Обе')->setPublishedAt($past));
+        $em->flush();
+        /** @var ServicePostRepository $repo */
+        $repo = $em->getRepository(ServicePost::class);
+        $titles = static function (array $posts): array {
+            $out = array_map(static fn (ServicePost $p): string => (string) $p->loc('title', 'ru'), $posts);
+            sort($out);
+
+            return $out;
+        };
+
+        self::assertSame(['Обе', 'Только'], $titles($repo->findPublishedBySitePage($site, 1, 10, 'ru')));
+        self::assertSame(2, $repo->countPublishedBySite($site, 'ru'));
+        self::assertSame(2, $repo->countPublishedBySite($site, 'uk'), 'uk — за uk-слагом, як і раніше');
+        self::assertNotNull($repo->findOnePublishedBySlug($site, 'obydvi', 'ru'), 'порожній slugRu = uk-слаг');
+        self::assertNotNull($repo->findOnePublishedBySlug($site, 'tolko', 'ru'));
+        self::assertNull($repo->findOnePublishedBySlug($site, 'chernetka', 'ru'));
+        foreach ($repo->findPublishedBySite($site, 50, 'ru') as $post) {
+            self::assertTrue($post->existsIn('ru'));
+        }
+
+        // головна мова бренду ru: тексти в uk-полях лишаються видимими
+        $site->setLocales(['ru']);
+        $em->flush();
+        self::assertSame(3, $repo->countPublishedBySite($site, 'ru'));
+        $draft = $repo->findOnePublishedBySlug($site, 'chernetka', 'ru') ?? self::fail('стаття є');
+        self::assertTrue($draft->existsIn('ru'));
     }
 
     public function testEnglishFieldsHaveNoUkrainianFallback(): void
