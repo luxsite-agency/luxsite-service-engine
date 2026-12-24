@@ -82,14 +82,16 @@ class DashboardController extends AbstractDashboardController
         // ⚠️ не класти в public/admin/ - реальна тека затіняє роут /admin (nginx $uri/)
         return Assets::new()
             // увесь власний CSS адмінки — лише в цьому файлі
-            ->addCssFile('assets/admin.css')
+            ->addCssFile('assets/admin.css?v=3')
             ->addJsFile('assets/admin-tabs.js')
             // кругла підказка біля назв колонок у списках
             ->addJsFile('assets/admin-hints.js')
             // умовні поля (show_if) і вибір типу блока в додаткових полях
-            ->addJsFile('assets/admin-blocks.js')
+            ->addJsFile('assets/admin-blocks.js?v=2')
+            // мовні версії полів табами; стоїть перед html-editor.js
+            ->addJsFile('assets/admin-lang-tabs.js?v=1')
             // візуальний режим HTML-полів (HtmlField); правиш скрипт - підніми v, інакше браузер візьме старий з кешу
-            ->addJsFile('assets/html-editor.js?v=1');
+            ->addJsFile('assets/html-editor.js?v=2');
     }
 
     public function configureMenuItems(): iterable

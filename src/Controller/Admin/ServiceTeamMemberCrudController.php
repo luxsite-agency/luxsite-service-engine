@@ -18,7 +18,6 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
 use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IdField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
-use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
@@ -95,15 +94,15 @@ class ServiceTeamMemberCrudController extends AbstractCrudController
         }
         yield TextField::new('roleRu', 'Роль ru')->hideOnIndex()
             ->setHelp('Порожньо - показується українська посада.');
-        yield TextareaField::new('descUk', 'Опис uk')->hideOnIndex()
+        yield HtmlField::new('descUk', 'Опис uk')->hideOnIndex()
             ->setHelp('Кілька речень про досвід. Не обовʼязково: без опису картка теж виглядає нормально.');
         if (\in_array('en', $this->locales, true)) {
-            yield TextareaField::new('descEn', 'Опис en')->hideOnIndex()->setRequired(false);
+            yield HtmlField::new('descEn', 'Опис en')->hideOnIndex()->setRequired(false);
         }
         if (\in_array('es', $this->locales, true)) {
-            yield TextareaField::new('descEs', 'Опис es')->hideOnIndex()->setRequired(false);
+            yield HtmlField::new('descEs', 'Опис es')->hideOnIndex()->setRequired(false);
         }
-        yield TextareaField::new('descRu', 'Опис ru')->hideOnIndex()
+        yield HtmlField::new('descRu', 'Опис ru')->hideOnIndex()
             ->setHelp('Порожньо - показується український опис.');
         yield from $this->imageFields('/media/service_team');
         yield IntegerField::new('position', 'Порядок')

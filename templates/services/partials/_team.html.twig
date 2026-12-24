@@ -14,7 +14,7 @@
             {% set _url = entity_url(member, locale) %}
             <div class="card-name">{% if _url %}<a href="{{ _url }}">{{ member.loc('name', locale) }}</a>{% else %}{{ member.loc('name', locale) }}{% endif %}</div>
             {% if member.loc('role', locale) %}<p class="meta">{{ member.loc('role', locale) }}</p>{% endif %}
-            {% if member.loc('desc', locale) %}<p>{{ member.loc('desc', locale) }}</p>{% endif %}
+            {% if member.loc('desc', locale) %}<div class="card-desc">{{ member.loc('desc', locale)|raw }}</div>{% endif %}
         </div>
         {% endfor %}
     </div>

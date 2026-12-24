@@ -60,6 +60,37 @@ final class AdminBlocksFormTest extends SeoTestCase
         self::assertArrayNotHasKey('fields', $extra['layout']['data'][0], 'зайвих полів типу не лишилось');
     }
 
+    public function testHtmlFieldsGetVisualEditorAndKeepMultilineValue(): void
+    {
+        $html = "<h2>A</h2>\n<p class=\"x\">B</p>\n";
+        $page = (new ServicePage())->setSite($this->site())->setSlugUk('html-' . $this->s)->setTitleUk('Сторінка')
+            ->setExtra(['body' => ['uk' => $html], 'layout' => ['data' => [['type' => ['data' => 'certs'], 'fields' => ['data' => ['intro' => ['uk' => $html]]]]]]]);
+        $this->em()->persist($page);
+        $this->em()->flush();
+        $pageId = (int) $page->getId();
+        $this->em()->clear();
+
+        $this->login($this->adminHost, $this->moderatorEmail, $this->password);
+        $url = 'https://' . $this->adminHost . '/admin/service-page/' . $pageId . '/edit';
+        $form = (string) $this->http('GET', $url)->getContent();
+        $body = 'ServicePage[extraPlain][body][uk]';
+        $intro = 'ServicePage[extra][layout][data][0][f_certs][data][intro][uk]';
+        foreach ([$body, $intro] as $name) {
+            self::assertMatchesRegularExpression('~<textarea(?=[^>]*name="' . preg_quote($name, '~') . '")[^>]*data-html-editor="~', $form, $name);
+        }
+        self::assertDoesNotMatchRegularExpression('~<textarea(?=[^>]*name="ServicePage\[extraPlain\]\[plain\])[^>]*data-html-editor~', $form, 'textarea без редактора');
+        self::assertMatchesRegularExpression('~__\]\[f_certs\]\[data\]\[intro\]\[uk\]&quot;(?:(?!&gt;).)*data-html-editor~s', $form, 'прототип нового блока теж з редактором');
+
+        $fields = array_filter(self::formFields($form, 'ServicePage'), static fn (string $n): bool => !str_ends_with($n, '[file]'), \ARRAY_FILTER_USE_KEY);
+        $fields['ServicePage[site]'] = (string) $this->siteId;
+        $fields['ServicePage[extra][layout][data][0][type][data]'] = 'certs'; // select у harness не читається
+        $saved = $this->http('POST', $url, self::nest($fields) + ['ea' => ['editForm' => ['btn' => 'saveAndReturn']]]);
+        self::assertTrue($saved->isRedirect(), 'збережено: ' . $saved->getStatusCode());
+        $extra = json_decode((string) $this->db()->fetchOne('SELECT extra FROM service_page WHERE id = ?', [$pageId]), true);
+        self::assertSame(rtrim($html), $extra['body']['uk'], 'перенос наприкінці додаткові поля обрізають');
+        self::assertSame(rtrim($html), $extra['layout']['data'][0]['fields']['data']['intro']['uk'], 'перенос наприкінці додаткові поля обрізають');
+    }
+
     public function testMakeSharedFlagMovesBlockToServicePage(): void
     {
         $em = $this->em();

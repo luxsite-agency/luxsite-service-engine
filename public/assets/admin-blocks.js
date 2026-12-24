@@ -458,6 +458,7 @@
             e.dataTransfer.effectAllowed = 'move';
             e.dataTransfer.setData('text/plain', 'block');
             item.classList.add('is-dragging');
+            document.body.classList.add('blk-dragging');
         }
     });
     function clearMarks() {
@@ -488,7 +489,13 @@
         clearMarks();
         if (pl) {
             e.preventDefault();
+            var editors = dragged.querySelectorAll('textarea[data-html-editor]');
+            var tell = function (name) {
+                editors.forEach(function (area) { area.dispatchEvent(new CustomEvent(name)); });
+            };
+            tell('admin.html.before-move');
             pl.over.parentNode.insertBefore(dragged, pl.after ? pl.over.nextSibling : pl.over);
+            tell('admin.html.after-move');
         }
     });
     document.addEventListener('dragend', function () {
@@ -499,6 +506,7 @@
         dragged = null;
         item.draggable = false;
         item.classList.remove('is-dragging');
+        document.body.classList.remove('blk-dragging');
         clearMarks();
     });
 

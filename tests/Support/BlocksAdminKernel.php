@@ -19,9 +19,12 @@ final class BlocksAdminKernel extends Kernel
         $container->parameters()->set('app.pages', true);
         $container->parameters()->set('app.custom_fields', ['page' => [
             ['key' => 'tagline', 'type' => 'text', 'localized' => true, 'label' => ['uk' => 'Слоган']],
+            ['key' => 'body', 'type' => 'html', 'localized' => true, 'label' => ['uk' => 'Тіло']],
+            ['key' => 'plain', 'type' => 'textarea', 'label' => ['uk' => 'Примітка']],
             ['key' => 'layout', 'type' => 'blocks', 'label' => ['uk' => 'Блоки'], 'shared' => ['page' => 'shared-blocks'], 'types' => [
                 ['key' => 'certs', 'label' => ['uk' => 'Сертифікати'], 'fields' => [
                     ['key' => 'title', 'type' => 'text', 'localized' => true],
+                    ['key' => 'intro', 'type' => 'html'],
                     ['key' => 'mode', 'type' => 'select', 'options' => ['a' => 'A', 'b' => 'B']],
                     ['key' => 'note', 'type' => 'text', 'show_if' => ['field' => 'mode', 'equals' => 'b']],
                 ]],

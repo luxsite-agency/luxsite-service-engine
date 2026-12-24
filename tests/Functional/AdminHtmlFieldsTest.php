@@ -10,6 +10,7 @@ namespace App\Tests\Functional;
 use App\AdminApi\AdminApiTokens;
 use App\AdminApi\ApiScope;
 use App\Entity\ServicePage;
+use App\Entity\ServiceTeamMember;
 use App\Entity\User;
 use App\Tests\Support\TrilingualKernel;
 use Symfony\Component\HttpFoundation\Request;
@@ -28,6 +29,8 @@ final class AdminHtmlFieldsTest extends SeoTestCase
 
     private int $pageId;
 
+    private int $memberId;
+
     protected static function getKernelClass(): string
     {
         return TrilingualKernel::class;
@@ -44,8 +47,12 @@ final class AdminHtmlFieldsTest extends SeoTestCase
         $page = (new ServicePage())->setSite($this->site())->setSlugUk('page-' . $this->s)->setTitleUk('Сторінка')
             ->setDescUk(self::HTML)->setDescEn(self::HTML)->setSlugEn('page-en-' . $this->s)->setTitleEn('Page');
         $this->em()->persist($page);
+        $member = (new ServiceTeamMember())->setCity($this->em()->find(\App\Entity\ServiceCity::class, $this->apexCityId))
+            ->setNameUk('Іван')->setDescUk(self::HTML)->setDescRu(self::HTML)->setDescEn(self::HTML);
+        $this->em()->persist($member);
         $this->em()->flush();
         $this->pageId = (int) $page->getId();
+        $this->memberId = (int) $member->getId();
         $this->em()->clear();
     }
 
@@ -61,6 +68,8 @@ final class AdminHtmlFieldsTest extends SeoTestCase
                 ['descUk' => 'desc_uk', 'desc3Uk' => 'desc3_uk']],
             ['service-page', 'ServicePage', 'service_page', $this->pageId, 'titleEn', 'Edited page',
                 ['descUk' => 'desc_uk', 'descEn' => 'desc_en']],
+            ['service-team-member', 'ServiceTeamMember', 'service_team_member', $this->memberId, 'nameEn', 'John',
+                ['descUk' => 'desc_uk', 'descRu' => 'desc_ru', 'descEn' => 'desc_en']],
             ['service-site', 'ServiceSite', 'service_site', $this->siteId, 'aboutTitleEn', 'About us',
                 ['aboutUk' => 'about_uk', 'aboutEn' => 'about_en', 'privacyUk' => 'privacy_uk']],
         ];
@@ -92,6 +101,12 @@ final class AdminHtmlFieldsTest extends SeoTestCase
                 self::assertMatchesRegularExpression('~<textarea(?=[^>]*name="' . $form . '\[' . $field . '\]")[^>]*data-html-editor="' . preg_quote((string) $version, '~') . '"~', $page, $route . ' ' . $field);
             }
         }
+    }
+
+    public function testTeamBlockRendersDescriptionAsHtml(): void
+    {
+        $page = (string) $this->http('GET', 'https://' . $this->apex . '/about/')->getContent();
+        self::assertStringContainsString('<div class="card-desc">' . self::HTML . '</div>', $page);
     }
 
     public function testEditorAssetsAreCopiedByComposerScript(): void
