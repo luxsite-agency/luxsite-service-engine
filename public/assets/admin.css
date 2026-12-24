@@ -40,3 +40,6 @@
 
 /* вибір записів поля records */
 .rec-found { max-height: 14rem; overflow: auto; }
+
+/* під час перетягування блока iframe редактора не забирає події */
+.blk-dragging .tox iframe { pointer-events: none; }

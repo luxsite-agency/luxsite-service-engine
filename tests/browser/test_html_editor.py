@@ -112,6 +112,24 @@ class HtmlEditorTest(unittest.TestCase):
         self.assertIsNotNone(Handler.posted, 'форма відправлена')
         return Handler.posted
 
+    def test_moved_field_keeps_its_text(self):
+        """Перетягування блока (admin-blocks.js): редактор закривається перед перенесенням і відкривається знову."""
+        self.open(visual=['plain', 'table', 'bare', 'empty'])
+        self.body('plain').locator('li').last.click()
+        self.page.keyboard.press('End')
+        self.page.keyboard.type(' і ще')
+        self.page.evaluate("""() => {
+            const area = document.getElementById('plain'), wrap = area.parentNode;
+            area.dispatchEvent(new CustomEvent('admin.html.before-move'));
+            wrap.parentNode.insertBefore(wrap, document.getElementById('send'));
+            area.dispatchEvent(new CustomEvent('admin.html.after-move'));
+        }""")
+        self.page.wait_for_function("() => tinymce.get('plain') && tinymce.get('plain').initialized")
+        self.assertIn('два і ще', self.body('plain').inner_text())
+        sent = self.send()
+        self.assertIn('<li>два і ще</li>', sent['plain'])
+        self.assertEqual(TABLE, sent['table'])
+
     def test_untouched_fields_are_sent_byte_for_byte(self):
         self.open(visual=['plain', 'table', 'bare', 'empty'])
         self.assertEqual(FIELDS, self.send())

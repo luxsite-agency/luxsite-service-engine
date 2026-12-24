@@ -383,6 +383,22 @@
             });
         }
 
+        // Перенесення в DOM (перетягування блоків) спорожнює iframe редактора: до нього редактор закривається, після - знову
+        var moved = false;
+        area.addEventListener('admin.html.before-move', function () {
+            moved = editor !== null;
+            if (moved) {
+                sync();
+                close();
+            }
+        });
+        area.addEventListener('admin.html.after-move', function () {
+            if (moved) {
+                moved = false;
+                show('visual');
+            }
+        });
+
         if (area.form) {
             area.form.addEventListener('submit', sync, true);
         }

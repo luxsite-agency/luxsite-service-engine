@@ -34,7 +34,7 @@ final class HtmlField
     }
 
     /** Версія TinyMCE: скрипт дописує її до адрес файлів, щоб після оновлення браузер не брав старі з кешу. */
-    private static function editorVersion(): string
+    public static function editorVersion(): string
     {
         return InstalledVersions::isInstalled('tinymce/tinymce') ? (string) InstalledVersions::getPrettyVersion('tinymce/tinymce') : '0';
     }

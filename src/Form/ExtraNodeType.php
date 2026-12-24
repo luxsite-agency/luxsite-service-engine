@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace App\Form;
 
+use App\Controller\Admin\HtmlField;
 use App\ServiceSite\CustomFields;
 use App\ServiceSite\SiteLocales;
 use Symfony\Component\Form\AbstractType;
@@ -60,7 +61,9 @@ final class ExtraNodeType extends AbstractType
             $builder->addEventListener(FormEvents::PRE_SET_DATA, static function (FormEvent $event) use ($options): void {
                 $data = $event->getData();
                 foreach ($options as $lang => $opts) {
-                    if (\is_array($data) && \is_string($data[$lang] ?? null) && str_contains($data[$lang], "\n")) {
+                    // html і textarea вже багаторядкові: підміна зняла б із html редактор і захист від перезапису
+                    if ($event->getForm()->get($lang)->getConfig()->getType()->getInnerType() instanceof TextType
+                        && \is_array($data) && \is_string($data[$lang] ?? null) && str_contains($data[$lang], "\n")) {
                         $event->getForm()->add($lang, TextareaType::class, $opts);
                     }
                 }
@@ -278,7 +281,7 @@ final class ExtraNodeType extends AbstractType
         if ($def['type'] === 'textarea') {
             $opts['attr'] = ['rows' => 4];
         } elseif ($def['type'] === 'html') {
-            $opts['attr'] = ['rows' => 8, 'class' => 'font-monospace', 'spellcheck' => 'false'];
+            $opts['attr'] = ['rows' => 8, 'class' => 'font-monospace', 'spellcheck' => 'false', 'data-html-editor' => HtmlField::editorVersion()];
         }
         if ($lang === 'ru' && $def['localized']) {
             $opts['help'] = 'Порожньо = як uk';

@@ -87,9 +87,9 @@ class DashboardController extends AbstractDashboardController
             // кругла підказка біля назв колонок у списках
             ->addJsFile('assets/admin-hints.js')
             // умовні поля (show_if) і вибір типу блока в додаткових полях
-            ->addJsFile('assets/admin-blocks.js')
+            ->addJsFile('assets/admin-blocks.js?v=2')
             // візуальний режим HTML-полів (HtmlField); правиш скрипт - підніми v, інакше браузер візьме старий з кешу
-            ->addJsFile('assets/html-editor.js?v=1');
+            ->addJsFile('assets/html-editor.js?v=2');
     }
 
     public function configureMenuItems(): iterable
