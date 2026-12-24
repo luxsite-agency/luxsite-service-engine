@@ -87,8 +87,8 @@ final class BlogController extends AbstractController
         if ($page > $pages) {
             throw $this->createNotFoundException('Такої сторінки блогу немає.');
         }
-        $altUrls = $page === 1 ? $this->altUrls('sv_blog') : $this->withPage(
-            $this->altUrls('sv_blog_page', ['page' => (string) $page]),
+        $altUrls = $this->withPage(
+            $page === 1 ? $this->altUrls('sv_blog') : $this->altUrls('sv_blog_page', ['page' => (string) $page]),
             $request->getLocale(),
             $page,
             $perPage,
@@ -369,14 +369,18 @@ final class BlogController extends AbstractController
                 ? $this->altUrls('sv_blog_category', static fn (string $l): array => ['slug' => $category->slug($l) ?: '-'])
                 : $this->altUrls('sv_blog_category_page', static fn (string $l): array => ['slug' => $category->slug($l) ?: '-', 'page' => (string) $page]);
             $altUrls = array_intersect_key($altUrls, array_flip(array_filter(array_keys($altUrls), $category->existsIn(...))));
-            if ($page > 1) {
-                $altUrls = $this->withPage($altUrls, $locale, $page, $perPage, fn (string $l): int => $this->posts->countPublishedFiltered($site, $l, $category, null));
-            }
+            $altUrls = $this->withPage($altUrls, $locale, $page, $perPage, fn (string $l): int => $this->posts->countPublishedFiltered($site, $l, $category, null));
         } elseif ($author !== null) {
-            $altUrls = $this->altUrls('sv_author', ['slug' => $author->getSlug()]);
+            $altUrls = $this->withPage(
+                $this->altUrls('sv_author', ['slug' => $author->getSlug()]),
+                $locale,
+                $page,
+                $perPage,
+                fn (string $l): int => $this->posts->countPublishedFiltered($site, $l, null, $author),
+            );
         } else {
-            $altUrls = $page === 1 ? $this->altUrls('sv_blog') : $this->withPage(
-                $this->altUrls('sv_blog_page', ['page' => (string) $page]),
+            $altUrls = $this->withPage(
+                $page === 1 ? $this->altUrls('sv_blog') : $this->altUrls('sv_blog_page', ['page' => (string) $page]),
                 $locale,
                 $page,
                 $perPage,
@@ -402,8 +406,9 @@ final class BlogController extends AbstractController
     }
 
     /**
-     * hreflang і перемикач сторінки N списку — лише мовами, де ця сторінка є (статей різними мовами різна кількість);
-     * поточна мова лишається завжди (canonical).
+     * hreflang і перемикач сторінки N списку — лише мовами, де ця сторінка є (статей різними мовами різна кількість;
+     * без жодної статті мовою немає й першої); $perPage <= 0 — усе однією сторінкою. Поточна мова лишається завжди
+     * (canonical).
      *
      * @param array<string, string> $altUrls
      * @param \Closure(string): int  $count
@@ -414,7 +419,7 @@ final class BlogController extends AbstractController
     {
         return array_filter(
             $altUrls,
-            static fn (string $l): bool => $l === $locale || ($perPage > 0 && $page <= (int) ceil($count($l) / $perPage)),
+            static fn (string $l): bool => $l === $locale || $page <= ($perPage > 0 ? (int) ceil($count($l) / $perPage) : min(1, $count($l))),
             \ARRAY_FILTER_USE_KEY,
         );
     }

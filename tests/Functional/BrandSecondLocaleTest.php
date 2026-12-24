@@ -117,6 +117,22 @@ final class BrandSecondLocaleTest extends HttpKernelTestCase
         $sitemap = (string) $this->http('GET', $this->two . '/sitemap.xml')->getContent();
         self::assertStringContainsString($this->two . '/blog/stattia/', $sitemap);
         self::assertStringNotContainsString($this->two . '/ru/blog/stattia/', $sitemap);
+        // жодної російської статті: порожніх списків /ru/ немає ні в карті, ні в hreflang
+        self::assertStringContainsString('<loc>' . $this->two . '/blog/</loc>', $sitemap);
+        self::assertStringContainsString($this->two . '/blog/category/rubryka/', $sitemap);
+        self::assertStringNotContainsString($this->two . '/ru/blog/', $sitemap);
+        foreach (['/blog/', '/blog/category/rubryka/'] as $path) {
+            self::assertStringNotContainsString('href="' . $this->two . '/ru/blog/', (string) $this->http('GET', $this->two . $path)->getContent(), $path);
+        }
+
+        // те саме в сервісного бренду
+        $em = $this->em();
+        $em->getConnection()->executeStatement('UPDATE service_site SET mode = ? WHERE slug LIKE ?', [ServiceSite::MODE_SERVICES, 'ci-two-%']);
+        $em->clear();
+        $sitemap = (string) $this->http('GET', $this->two . '/sitemap.xml')->getContent();
+        self::assertStringContainsString('<loc>' . $this->two . '/blog/</loc>', $sitemap);
+        self::assertStringNotContainsString($this->two . '/ru/blog/', $sitemap);
+        self::assertStringNotContainsString('href="' . $this->two . '/ru/blog/', (string) $this->http('GET', $this->two . '/blog/')->getContent());
     }
 
     public function testSlugChangeRedirectsUnderPrefix(): void

@@ -121,12 +121,18 @@ final class SitemapController extends AbstractController
         // На міських хостах блог теж не показуємо: статті там ті самі, що на
         // апексі, і canonical веде саме туди. Карта має містити лише ті адреси,
         // які ми хочемо бачити в індексі.
-        // статті, що існують мовою без префікса: чи є блог у карті
-        $posts = $this->posts->findPublishedBySite($site, 50, $this->container->get(SiteLocales::class)->default());
         $apex = $this->cities->findActiveApex($site);
         $blogBelongsHere = $apex === null || $apex->getId() === $city->getId();
-        if ($posts !== [] && $blogBelongsHere) {
-            $add('sv_blog');
+        if ($blogBelongsHere) {
+            // список блогу — лише мовами, якими є хоч одна стаття
+            $blogUrls = array_filter(
+                $this->altUrls('sv_blog'),
+                fn (string $l): bool => $this->posts->countPublishedBySite($site, $l) > 0,
+                \ARRAY_FILTER_USE_KEY,
+            );
+            if ($blogUrls !== []) {
+                $entries[] = ['urls' => $blogUrls, 'lastmod' => null];
+            }
             // статті всіх мов, кожна — лише адресами тих мов, якими вона є (ru-only не випадає, /ru/ без перекладу не з'являється)
             foreach ($this->posts->findPublishedBySite($site, 50) as $post) {
                 $urls = array_filter(
@@ -201,31 +207,36 @@ final class SitemapController extends AbstractController
         $add('sv_home', [], $city->getUpdatedAt());
         $apex = $this->cities->findActiveApex($site);
         if ($apex === null || $apex->getId() === $city->getId()) {
-            $posts = $this->posts->findPublishedBySite($site, 5000, $default);
-            if ($posts !== []) {
-                $add('sv_blog');
+            $posts = $this->posts->findPublishedBySite($site, 5000);
+            // блог, рубрики й автори — кожною мовою лише там, де є статті цією мовою (без порожніх списків у карті)
+            $withPosts = ['blog' => [], 'cat' => [], 'author' => []];
+            foreach ($posts as $post) {
+                foreach ($locales as $l) {
+                    if (!$post->existsIn($l)) {
+                        continue;
+                    }
+                    $withPosts['blog'][$l] = true;
+                    if ($post->getCategory() !== null) {
+                        $withPosts['cat'][$l][$post->getCategory()->getId()] = true;
+                    }
+                    if ($post->getAuthor() !== null) {
+                        $withPosts['author'][$l][$post->getAuthor()->getId()] = true;
+                    }
+                }
             }
-            $withPosts = ['cat' => [], 'author' => []];
-            // адреси статей — усіма мовами, якими вони є; рубрики й автори — за статтями мови за замовчуванням
-            foreach ($this->posts->findPublishedBySite($site, 5000) as $post) {
+            // рубрики, де стаття лише додаткова: запит на мову замість ледачого читання колекції кожної статті
+            foreach ($locales as $l) {
+                foreach ($this->posts->findExtraCategoryIds($site, $l) as $extraId) {
+                    $withPosts['cat'][$l][$extraId] = true;
+                }
+            }
+            $add('sv_blog', [], null, static fn (string $l): bool => isset($withPosts['blog'][$l]));
+            foreach ($posts as $post) {
                 $add('sv_blog_post', static fn (string $l): array => ['slug' => $post->slug($l) ?: '-'], $post->modifiedAt(), $post->existsIn(...));
             }
-            foreach ($posts as $post) {
-                if ($post->getCategory() !== null) {
-                    $withPosts['cat'][$post->getCategory()->getId()] = true;
-                }
-                if ($post->getAuthor() !== null) {
-                    $withPosts['author'][$post->getAuthor()->getId()] = true;
-                }
-            }
-            // рубрики, де стаття лише додаткова: один запит замість ледачого читання колекції кожної статті
-            foreach ($this->posts->findExtraCategoryIds($site, $default) as $extraId) {
-                $withPosts['cat'][$extraId] = true;
-            }
-            foreach ($this->postCategories->findActiveBySite($site, $default) as $c) {
-                if (isset($withPosts['cat'][$c->getId()])) {
-                    $add('sv_blog_category', static fn (string $l): array => ['slug' => $c->slug($l) ?: '-'], null, $c->existsIn(...));
-                }
+            foreach ($this->postCategories->findBy(['site' => $site, 'active' => true], ['position' => 'ASC', 'id' => 'ASC']) as $c) {
+                $filled = static fn (string $l): bool => $c->existsIn($l) && isset($withPosts['cat'][$l][$c->getId()]);
+                $add('sv_blog_category', static fn (string $l): array => ['slug' => $c->slug($l) ?: '-'], null, $filled);
             }
             // теги — лише мовами, де сторінка індексується (від ServicePostTag::INDEX_MIN_POSTS статей, тобто з першої)
             $tagCounts = [];
@@ -241,9 +252,7 @@ final class SitemapController extends AbstractController
                 $add('sv_blog_tag', static fn (string $l): array => ['slug' => $t->slug($l) ?: '-'], null, $indexed);
             }
             foreach ($this->authors->findActiveBySite($site) as $a) {
-                if (isset($withPosts['author'][$a->getId()])) {
-                    $add('sv_author', ['slug' => $a->getSlug()]);
-                }
+                $add('sv_author', ['slug' => $a->getSlug()], null, static fn (string $l): bool => isset($withPosts['author'][$l][$a->getId()]));
             }
         }
         if ($site->aboutFor($default) !== null || $city->aboutFor($default) !== null) {
