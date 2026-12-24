@@ -87,7 +87,13 @@ final class BlogController extends AbstractController
         if ($page > $pages) {
             throw $this->createNotFoundException('Такої сторінки блогу немає.');
         }
-        $altUrls = $page === 1 ? $this->altUrls('sv_blog') : $this->altUrls('sv_blog_page', ['page' => (string) $page]);
+        $altUrls = $page === 1 ? $this->altUrls('sv_blog') : $this->withPage(
+            $this->altUrls('sv_blog_page', ['page' => (string) $page]),
+            $request->getLocale(),
+            $page,
+            $perPage,
+            fn (string $l): int => $this->posts->countPublishedBySite($site, $l),
+        );
 
         return $this->render('services/blog/index.html.twig', [
             'site' => $site,
@@ -363,10 +369,19 @@ final class BlogController extends AbstractController
                 ? $this->altUrls('sv_blog_category', static fn (string $l): array => ['slug' => $category->slug($l) ?: '-'])
                 : $this->altUrls('sv_blog_category_page', static fn (string $l): array => ['slug' => $category->slug($l) ?: '-', 'page' => (string) $page]);
             $altUrls = array_intersect_key($altUrls, array_flip(array_filter(array_keys($altUrls), $category->existsIn(...))));
+            if ($page > 1) {
+                $altUrls = $this->withPage($altUrls, $locale, $page, $perPage, fn (string $l): int => $this->posts->countPublishedFiltered($site, $l, $category, null));
+            }
         } elseif ($author !== null) {
             $altUrls = $this->altUrls('sv_author', ['slug' => $author->getSlug()]);
         } else {
-            $altUrls = $page === 1 ? $this->altUrls('sv_blog') : $this->altUrls('sv_blog_page', ['page' => (string) $page]);
+            $altUrls = $page === 1 ? $this->altUrls('sv_blog') : $this->withPage(
+                $this->altUrls('sv_blog_page', ['page' => (string) $page]),
+                $locale,
+                $page,
+                $perPage,
+                fn (string $l): int => $this->posts->countPublishedFiltered($site, $l, null, null),
+            );
         }
 
         return $this->render('services/content/list.html.twig', [
@@ -384,5 +399,23 @@ final class BlogController extends AbstractController
             'altUrls' => $altUrls,
             'canonicalUrls' => $this->apexUrls($altUrls, $city, $this->cities->findActiveApex($site)),
         ]);
+    }
+
+    /**
+     * hreflang і перемикач сторінки N списку — лише мовами, де ця сторінка є (статей різними мовами різна кількість);
+     * поточна мова лишається завжди (canonical).
+     *
+     * @param array<string, string> $altUrls
+     * @param \Closure(string): int  $count
+     *
+     * @return array<string, string>
+     */
+    private function withPage(array $altUrls, string $locale, int $page, int $perPage, \Closure $count): array
+    {
+        return array_filter(
+            $altUrls,
+            static fn (string $l): bool => $l === $locale || ($perPage > 0 && $page <= (int) ceil($count($l) / $perPage)),
+            \ARRAY_FILTER_USE_KEY,
+        );
     }
 }

@@ -30,13 +30,17 @@ class ServicePostRepository extends ServiceEntityRepository
     }
 
     /**
-     * Предикат «стаття існує мовою» (дзеркало ServicePost::existsIn): uk і ru — є uk-слаг (ru падає на нього, як і раніше),
-     * en — є і slugEn, і titleEn. null — без умови за мовою (як до 22.10.2026).
+     * Предикат «стаття існує мовою» (дзеркало ServicePost::existsIn): uk — є uk-слаг; en — є і slugEn, і titleEn;
+     * ru — є titleRu і слаг (slugRu, порожній = uk-слаг). Коли ru — головна мова бренду ($mainRussian), російські тексти
+     * можуть лежати в uk-полях, тож titleRu не обов'язковий. null — без умови за мовою (як до 22.10.2026).
      */
-    public static function localeCondition(?string $locale, string $alias = 'p'): ?string
+    public static function localeCondition(?string $locale, string $alias = 'p', bool $mainRussian = false): ?string
     {
+        $anyRuSlug = "(($alias.slugRu IS NOT NULL AND $alias.slugRu <> '') OR ($alias.slugUk IS NOT NULL AND $alias.slugUk <> ''))";
+
         return match ($locale) {
             null => null,
+            'ru' => $mainRussian ? $anyRuSlug : "($alias.titleRu IS NOT NULL AND $alias.titleRu <> '' AND $anyRuSlug)",
             'en' => "($alias.slugEn IS NOT NULL AND $alias.slugEn <> '' AND $alias.titleEn IS NOT NULL AND $alias.titleEn <> '')",
             default => "($alias.slugUk IS NOT NULL AND $alias.slugUk <> '')",
         };
@@ -397,7 +401,7 @@ class ServicePostRepository extends ServiceEntityRepository
             ->where('p.site = :site')->setParameter('site', $site)
             ->andWhere('p.active = true')
             ->andWhere('p.publishedAt IS NOT NULL AND p.publishedAt <= :now')->setParameter('now', new \DateTimeImmutable());
-        $cond = self::localeCondition($locale);
+        $cond = self::localeCondition($locale, 'p', $site->isMainlyRussian());
         if ($cond !== null) {
             $qb->andWhere($cond);
         }
@@ -412,7 +416,8 @@ class ServicePostRepository extends ServiceEntityRepository
     public function findOnePublishedBySlug(ServiceSite $site, string $slug, string $locale): ?ServicePost
     {
         $condition = match ($locale) {
-            'ru' => '(p.slugRu = :slug OR (p.slugRu IS NULL AND p.slugUk = :slug))',
+            'ru' => "(p.slugRu = :slug OR ((p.slugRu IS NULL OR p.slugRu = '') AND p.slugUk = :slug))"
+                . ($site->isMainlyRussian() ? '' : " AND p.titleRu IS NOT NULL AND p.titleRu <> ''"),
             'en' => "(p.slugEn = :slug AND p.titleEn IS NOT NULL AND p.titleEn <> '')",
             default => 'p.slugUk = :slug',
         };

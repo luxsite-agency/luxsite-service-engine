@@ -121,14 +121,22 @@ final class SitemapController extends AbstractController
         // На міських хостах блог теж не показуємо: статті там ті самі, що на
         // апексі, і canonical веде саме туди. Карта має містити лише ті адреси,
         // які ми хочемо бачити в індексі.
-        // статті, що існують мовою без префікса (для uk/ru — усі з uk-слагом, як і раніше)
+        // статті, що існують мовою без префікса: чи є блог у карті
         $posts = $this->posts->findPublishedBySite($site, 50, $this->container->get(SiteLocales::class)->default());
         $apex = $this->cities->findActiveApex($site);
         $blogBelongsHere = $apex === null || $apex->getId() === $city->getId();
         if ($posts !== [] && $blogBelongsHere) {
             $add('sv_blog');
-            foreach ($posts as $post) {
-                $add('sv_blog_post', static fn (string $l): array => ['slug' => $post->slug($l)], $post->modifiedAt());
+            // статті всіх мов, кожна — лише адресами тих мов, якими вона є (ru-only не випадає, /ru/ без перекладу не з'являється)
+            foreach ($this->posts->findPublishedBySite($site, 50) as $post) {
+                $urls = array_filter(
+                    $this->altUrls('sv_blog_post', static fn (string $l): array => ['slug' => $post->slug($l) ?: '-']),
+                    $post->existsIn(...),
+                    \ARRAY_FILTER_USE_KEY,
+                );
+                if ($urls !== []) {
+                    $entries[] = ['urls' => $urls, 'lastmod' => $post->modifiedAt()];
+                }
             }
         }
         if ($site->aboutFor($this->container->get(SiteLocales::class)->default()) !== null) {
@@ -198,8 +206,11 @@ final class SitemapController extends AbstractController
                 $add('sv_blog');
             }
             $withPosts = ['cat' => [], 'author' => []];
-            foreach ($posts as $post) {
+            // адреси статей — усіма мовами, якими вони є; рубрики й автори — за статтями мови за замовчуванням
+            foreach ($this->posts->findPublishedBySite($site, 5000) as $post) {
                 $add('sv_blog_post', static fn (string $l): array => ['slug' => $post->slug($l) ?: '-'], $post->modifiedAt(), $post->existsIn(...));
+            }
+            foreach ($posts as $post) {
                 if ($post->getCategory() !== null) {
                     $withPosts['cat'][$post->getCategory()->getId()] = true;
                 }

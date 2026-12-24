@@ -822,11 +822,16 @@ class ServicePost implements TimestampableInterface
     }
 
     /**
-     * Чи існує стаття цією мовою: є слаг і заголовок (ru — з фолбеком на uk, як і раніше). Той самий предикат —
+     * Чи існує стаття цією мовою: є слаг і заголовок. ru — лише з власним titleRu (слаг може бути uk); фолбек заголовка
+     * на uk — тільки коли ru головна мова бренду. Той самий предикат —
      * у ServicePostRepository::localeCondition() для списків, sitemap і пошуку за слагом.
      */
     public function existsIn(string $locale): bool
     {
+        if ($locale === 'ru' && !($this->site?->isMainlyRussian() ?? false) && trim((string) $this->titleRu) === '') {
+            return false;
+        }
+
         return trim((string) $this->loc('slug', $locale)) !== '' && trim((string) $this->loc('title', $locale)) !== '';
     }
 

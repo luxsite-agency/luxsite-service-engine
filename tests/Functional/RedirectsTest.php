@@ -221,7 +221,7 @@ final class RedirectsTest extends SeoTestCase
         $this->assertInvalid('відкривається на сайті', fn () => $m->save($site, null, '/contacts/', RedirectCode::Permanent, "/x-$s/"));
         $this->assertInvalid('відкривається на сайті', fn () => $m->save($site, null, "/districts/district-$s/", RedirectCode::Gone, null), 'район апекса: жива хоча б в одному місті');
         self::assertTrue($m->save($site, $this->city($this->branchCityId), "/districts/district-$s/", RedirectCode::Gone, null), 'а на хості філії — 404, можна');
-        $this->assertInvalid('відкривається на сайті', fn () => $m->save($site, null, "/ru/blog/post-$s/", RedirectCode::Gone, null), 'ru-адреса без власного slug жива через uk');
+        self::assertNull($m->check($site, null, "/ru/blog/post-$s/", RedirectCode::Gone, null), 'статті без titleRu під /ru/ немає - адреса не жива');
         $this->assertInvalid('відкривається на сайті', fn () => $m->save($site, null, "/blog/post-$s/", RedirectCode::Gone, null));
 
         // свій хост — шлях; менеджеру чужі домени не можна
