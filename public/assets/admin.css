@@ -43,3 +43,10 @@
 
 /* під час перетягування блока iframe редактора не забирає події */
 .blk-dragging .tox iframe { pointer-events: none; }
+
+/* мовні версії поля табами (admin-lang-tabs.js) */
+.lang-tabs-nav { display: flex; align-items: flex-end; gap: .25rem; margin-bottom: .75rem; border-bottom: 1px solid var(--bs-border-color); }
+.lang-tabs-title { align-self: center; margin-right: .5rem; }
+.lang-tabs-button { margin-bottom: -1px; padding: .4rem 1rem; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius) var(--bs-border-radius) 0 0; background: var(--bs-tertiary-bg); color: var(--bs-secondary-color); font-weight: 600; text-transform: uppercase; cursor: pointer; }
+.lang-tabs-button:hover { color: var(--bs-body-color); }
+.lang-tabs-button.active { border-bottom-color: var(--bs-body-bg); background: var(--bs-body-bg); color: var(--bs-body-color); }
