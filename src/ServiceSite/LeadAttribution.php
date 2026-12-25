@@ -9,6 +9,7 @@ namespace App\ServiceSite;
 
 use App\Entity\ServiceLead;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Джерело заявки з прихованих полів форми.
@@ -47,7 +48,7 @@ final class LeadAttribution
     }
 
     /** Рядок для листа й для CRM: «google / cpc / spring-sale». */
-    public static function summary(ServiceLead $lead): string
+    public static function summary(ServiceLead $lead, ?TranslatorInterface $translator = null, string $locale = 'uk'): string
     {
         $parts = array_filter([
             $lead->getUtmSource(),
@@ -60,9 +61,11 @@ final class LeadAttribution
 
         $referrer = $lead->getReferrer();
         if ($referrer !== null && $referrer !== '') {
-            return 'перехід з ' . (parse_url($referrer, PHP_URL_HOST) ?: $referrer);
+            $host = parse_url($referrer, PHP_URL_HOST) ?: $referrer;
+
+            return $translator?->trans('source.referral', ['%host%' => $host], 'lead_mail', $locale) ?? 'перехід з ' . $host;
         }
 
-        return 'прямий захід';
+        return $translator?->trans('source.direct', [], 'lead_mail', $locale) ?? 'прямий захід';
     }
 }

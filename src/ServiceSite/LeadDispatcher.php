@@ -24,7 +24,7 @@ final class LeadDispatcher
     }
 
     /**
-     * @param string $subjectPrefix «Заявка» або «Заявка з калькулятора»
+     * @param string $subjectPrefix ключ теми: lead або calculator
      * @param string $host          хост сайту для адреси відправника, коли в бренду нема апекс-домену
      *
      * @return bool заявка пішла в CRM (crm_external_id заповнено)

@@ -301,7 +301,7 @@ final class SiteReceiverController extends AbstractController
         // лист — лише на явно задані адреси міста («Пересилка заявок», lead_emails), без запасного email міста:
         // адресу на сайті може не обслуговувати пошта, а адресата задає власник, не рушій
         if ($spamReason === null && $this->email && trim((string) $lead->getCity()?->getLeadEmails()) !== '') {
-            $accepted = $this->notifier->notify($lead, 'Заявка', $request->getHost()) || $accepted;
+            $accepted = $this->notifier->notify($lead, 'lead', $request->getHost()) || $accepted;
         }
 
         return $accepted;
