@@ -67,6 +67,13 @@ final class SiteThemeBrandsTest extends TestCase
         new SiteTheme([], '', ['eplus' => ['templates' => '../news']]);
     }
 
+    public function testFeedFulltextMustBeBoolean(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('feed_fulltext');
+        new SiteTheme([], '', ['alpha' => ['feed_fulltext' => 'yes']]);
+    }
+
     public function testUnknownBrandKeysRejected(): void
     {
         $this->expectException(\InvalidArgumentException::class);

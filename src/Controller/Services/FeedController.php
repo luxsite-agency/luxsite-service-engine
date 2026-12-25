@@ -102,10 +102,11 @@ final class FeedController extends AbstractController
         $host = $apex?->getHost() ?: $request->getHost();
         $base = $request->getScheme() . '://' . $host;
 
+        $fulltext = $this->brandSettings->feedFulltext($site);
         $items = [];
         $updated = null;
         foreach ($this->posts->findPublishedFiltered($site, $locale, $category, null, 1, self::LIMIT) as $post) {
-            $items[] = $this->item($post, $locale, $base, $host);
+            $items[] = $this->item($post, $locale, $base, $host, $fulltext);
             // змістовне оновлення, а не технічна мітка (імпорт зсунув би lastBuildDate на дату імпорту)
             $at = $post->modifiedAt();
             if ($at !== null && ($updated === null || $at > $updated)) {
@@ -120,6 +121,7 @@ final class FeedController extends AbstractController
             'channelTitle' => $catTitle !== null ? $brand . ': ' . $catTitle : $brand,
             'channelDescription' => $catTitle !== null ? $catTitle . ' — ' . $brand : $brand,
             'items' => $items,
+            'fulltext' => $fulltext,
             'channelLink' => $category !== null ? $base . $this->generateUrl('sv_blog_category', ['slug' => $category->slug($locale), '_locale' => $locale]) : $home,
             'selfUrl' => $base . $request->getPathInfo(),
             'lastBuild' => ($updated ?? new \DateTimeImmutable())->format(\DATE_RSS),
@@ -132,7 +134,7 @@ final class FeedController extends AbstractController
     }
 
     /** @return array<string, string|int|null> */
-    private function item(ServicePost $post, string $locale, string $base, string $host): array
+    private function item(ServicePost $post, string $locale, string $base, string $host, bool $fulltext): array
     {
         $lead = self::plain((string) $post->loc('lead', $locale));
         if ($lead === '') {
@@ -160,6 +162,7 @@ final class FeedController extends AbstractController
             'guid' => $host . '-post-' . $post->getId(),
             'pubDate' => ($post->getPublishedAt() ?? new \DateTimeImmutable())->format(\DATE_RSS),
             'description' => $lead,
+            'content' => $fulltext ? self::fullHtml((string) $post->loc('desc', $locale), $base) : null,
             'category' => $cat !== null && $cat->existsIn($locale) ? self::xmlSafe((string) $cat->loc('title', $locale)) : null,
             'image' => $image,
             'imageType' => $imageType,
@@ -178,6 +181,23 @@ final class FeedController extends AbstractController
         $text = html_entity_decode(strip_tags($html), \ENT_QUOTES | \ENT_HTML5, 'UTF-8');
 
         return self::xmlSafe(trim((string) preg_replace('~\s+~u', ' ', $text)));
+    }
+
+    /**
+     * Тіло статті для content:encoded: HTML як на сторінці, але без script/style і коментарів, а посилання й картинки від
+     * кореня — абсолютні (в агрегаторі «/novyny/…» вела б на його домен). «]]>» у тексті ділимо на два CDATA.
+     */
+    private static function fullHtml(string $html, string $base): string
+    {
+        $html = (string) preg_replace('~<(script|style)\b[^>]*>.*?</\1>|<!--.*?-->~si', '', $html);
+        $html = (string) preg_replace('~(\s(?:href|src|poster)\s*=\s*["\'])/(?!/)~i', '${1}' . $base . '/', $html);
+        $html = (string) preg_replace_callback(
+            '~(\ssrcset\s*=\s*)(["\'])(.*?)\2~si',
+            static fn (array $m): string => $m[1] . $m[2] . preg_replace('~(^|,)(\s*)/(?!/)~', '${1}${2}' . $base . '/', $m[3]) . $m[2],
+            $html,
+        );
+
+        return str_replace(']]>', ']]]]><![CDATA[>', trim(self::xmlSafe($html)));
     }
 
     /** Без символів, заборонених у XML 1.0 (керівні з Word/імпорту WP): один такий ламав би всю стрічку */
