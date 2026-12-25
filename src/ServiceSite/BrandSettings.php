@@ -20,11 +20,13 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *    одним набором (24.10.2026: сім новинних брендів поруч з англійськими). Читає App\Twig\BrandTemplateLoader;
  *  - blog_per_page: N — статей на сторінку списку й головної бренду замість app.blog_per_page (новини — 20, решта — 12);
  *  - category_url: root — рубрики блогу від кореня (/<рубрика>/ замість /<блог>/category/<рубрика>/; 24.10.2026, новинні
- *    бренди з WP-адресами). Типово — як було. Маршрути — BlogController, генерація — App\Routing\BrandRouter.
+ *    бренди з WP-адресами). Типово — як було. Маршрути — BlogController, генерація — App\Routing\BrandRouter;
+ *  - feed_fulltext: true — RSS віддає й повний текст статті (content:encoded), як вимагають агрегатори новин (UKR.NET).
+ *    Типово false — лише анонс.
  */
 final class BrandSettings
 {
-    public const KEYS = ['theme', 'outbound', 'studio_on_public_host', 'templates', 'blog_per_page', 'category_url'];
+    public const KEYS = ['theme', 'outbound', 'studio_on_public_host', 'templates', 'blog_per_page', 'category_url', 'feed_fulltext'];
 
     /** @param array<string, array<string, mixed>> $brands app.brands */
     public function __construct(
@@ -64,6 +66,12 @@ final class BrandSettings
     public function categoryRoot(ServiceSite $site): bool
     {
         return ($this->brands[$site->getSlug()]['category_url'] ?? null) === 'root';
+    }
+
+    /** Повний текст статей у RSS бренду (app.brands.<slug>.feed_fulltext: true) */
+    public function feedFulltext(ServiceSite $site): bool
+    {
+        return ($this->brands[$site->getSlug()]['feed_fulltext'] ?? null) === true;
     }
 
     public function studioOnPublicHost(ServiceSite $site): bool

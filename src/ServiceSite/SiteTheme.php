@@ -99,6 +99,9 @@ final class SiteTheme
             if (isset($brand['category_url']) && !\in_array($brand['category_url'], ['root', 'blog'], true)) {
                 throw new \InvalidArgumentException(sprintf('app.brands.%s.category_url: очікується root або blog.', $slug));
             }
+            if (isset($brand['feed_fulltext']) && !\is_bool($brand['feed_fulltext'])) {
+                throw new \InvalidArgumentException(sprintf('app.brands.%s.feed_fulltext: очікується true або false.', $slug));
+            }
             $theme = (array) ($brand['theme'] ?? []);
             // перевірка ключів одразу (як і app.theme), щоб одрук у паку валив деплой, а не сторінку бренду
             self::merge(self::DEFAULTS, $theme, 'app.brands.' . $slug . '.theme');

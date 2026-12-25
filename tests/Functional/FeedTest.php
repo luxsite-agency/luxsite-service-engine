@@ -57,7 +57,8 @@ final class FeedTest extends HttpKernelTestCase
         @mkdir(\dirname($this->cover), 0775, true);
         file_put_contents($this->cover, str_repeat('x', 1234));
         $em->persist((new ServicePost())->setSite($root)->setSlugUk('zaiava-uriadu')->setTitleUk('Уряд & громади: заява')->setLeadUk('<p>Лід <b>новини</b> про уряд.</p>')
-            ->setDescUk('<p>Текст</p>')->setCategory($pol)->setImageName($name)->setPublishedAt(new \DateTimeImmutable('-1 hour')));
+            ->setDescUk('<p>Повний <b>текст</b> & деталі: <a href="/novyny/kurs-hryvni/">курс</a>, <a href="https://example.org/a">джерело</a>, <a href="#d">далі</a>.</p><!-- службове -->'
+                . "<script>alert(1)</script><p>Код ]]> і\x0B символ</p>" . '<img src="/media/a.jpg" srcset="/media/a.jpg 1x, /media/b.jpg 2x" alt="">')->setCategory($pol)->setImageName($name)->setPublishedAt(new \DateTimeImmutable('-1 hour')));
         $em->persist((new ServicePost())->setSite($root)->setSlugUk('kurs-hryvni')->setTitleUk('Курс гривні')->setDescUk('<p>Текст без ліду про курс.</p>')
             ->setCategory($eco)->setPublishedAt(new \DateTimeImmutable('-2 hours')));
         $em->persist((new ServicePost())->setSite($root)->setSlugUk('chernetka')->setTitleUk('Чернетка')->setDescUk('<p>Ще не вийшла</p>')
@@ -114,6 +115,31 @@ final class FeedTest extends HttpKernelTestCase
         $second = $xml->channel->item[1];
         self::assertSame('Текст без ліду про курс.', (string) $second->description, 'без ліду — початок тексту');
         self::assertCount(0, $second->enclosure, 'без обкладинки — без enclosure');
+    }
+
+    /** app.brands.<slug>.feed_fulltext: true — повний текст для агрегаторів (UKR.NET); без ключа стрічка лише з анонсом */
+    public function testFullTextOnlyForBrandWithSetting(): void
+    {
+        $base = 'https://' . $this->rootHost;
+        $ns = 'http://purl.org/rss/1.0/modules/content/';
+        foreach (['/feed/', '/polityka/feed/'] as $path) {
+            $body = (string) $this->http('GET', $base . $path)->getContent();
+            $item = $this->xml($body)->channel->item[0];
+            $html = (string) $item->children($ns)->encoded;
+            self::assertStringContainsString('<content:encoded><![CDATA[<p>Повний <b>текст</b>', $body, 'HTML у CDATA');
+            self::assertStringContainsString('<a href="' . $base . '/novyny/kurs-hryvni/">курс</a>', $html, 'внутрішнє посилання — абсолютне');
+            self::assertStringContainsString('<a href="https://example.org/a">джерело</a>', $html, 'зовнішнє — без змін');
+            self::assertStringContainsString('<a href="#d">', $html, 'якір — без змін');
+            self::assertStringContainsString('src="' . $base . '/media/a.jpg" srcset="' . $base . '/media/a.jpg 1x, ' . $base . '/media/b.jpg 2x"', $html);
+            self::assertStringContainsString('<p>Код ]]> і символ</p>', $html, 'кінець CDATA в тексті й керівний символ не ламають XML');
+            self::assertStringNotContainsString('<script', $html);
+            self::assertStringNotContainsString('службове', $html, 'без HTML-коментарів');
+            self::assertSame('Лід новини про уряд.', (string) $item->description, 'анонс лишається');
+        }
+
+        $plain = (string) $this->http('GET', 'https://' . $this->plainHost . '/feed/')->getContent();
+        self::assertCount(1, $this->xml($plain)->channel->item);
+        self::assertStringNotContainsString('content:encoded', $plain, 'бренд без ключа повний текст не віддає');
     }
 
     public function testCategoryFeedsAndHeadLinks(): void

@@ -290,7 +290,7 @@ when@test:
         app.legacy_redirects: { 'ci-pack-old': '/ci-pack-new/' }
         # бренди з рубриками від кореня (BrandCategoryRootTest, StudioCategoryTest, FeedTest, StudioTagTest — ще й 2 статті на сторінку,
         # щоб перевірити пагінацію тегу); решта брендів тестів — без запису, як було
-        app.brands: { 'ci-catroot': { category_url: root }, 'ci-studiocat': { category_url: root }, 'ci-studiotag': { category_url: root, blog_per_page: 2 }, 'ci-feed': { category_url: root } }
+        app.brands: { 'ci-catroot': { category_url: root }, 'ci-studiocat': { category_url: root }, 'ci-studiotag': { category_url: root, blog_per_page: 2 }, 'ci-feed': { category_url: root, feed_fulltext: true } }
     services:
         App\Tests\Support\ThemeSmokeMock: ~
         App\Tests\Support\ImageFetchMock: ~
