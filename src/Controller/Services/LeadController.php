@@ -213,8 +213,8 @@ final class LeadController extends AbstractController
             throw $e;
         }
 
-        // лист менеджерам міста і CRM сайту (app.crm): best effort, помилку конектор пише в заявку, добере app:crm:sync
-        $this->dispatcher->dispatch($lead, 'Заявка', $request->getHost());
+        // після відповіді: лист менеджерам міста і CRM сайту (app.crm): best effort, помилку конектор пише в заявку, добере app:crm:sync
+        $this->dispatcher->dispatchAfterResponse($lead, 'Заявка', $request->getHost());
 
         // успіх веде на сенкю-сторінку (ціль конверсії), помилки лишаються флешами на формі;
         // src = тип форми (form | magnet — лід-магніт головної) → lead_type у dataLayer, щоб GA4 бачив, звідки заявка
