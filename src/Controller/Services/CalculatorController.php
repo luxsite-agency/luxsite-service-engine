@@ -365,8 +365,8 @@ final class CalculatorController extends AbstractController
         $this->em->persist($lead);
         $this->em->flush();
 
-        // лист менеджерам міста і CRM сайту (app.crm): best effort, помилку конектор пише в заявку, добере app:crm:sync
-        $this->dispatcher->dispatch($lead, 'Заявка з калькулятора', $request->getHost());
+        // після відповіді: лист менеджерам міста і CRM сайту (app.crm): best effort, помилку конектор пише в заявку, добере app:crm:sync
+        $this->dispatcher->dispatchAfterResponse($lead, 'Заявка з калькулятора', $request->getHost());
 
         return $this->redirectToRoute('sv_thanks', ['_locale' => $locale, 'src' => 'calc']);
     }
