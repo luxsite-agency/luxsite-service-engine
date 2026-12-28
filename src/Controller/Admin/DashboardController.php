@@ -97,7 +97,9 @@ class DashboardController extends AbstractDashboardController
         if (!\in_array('districts', $hide, true)) {
             yield MenuItem::linkTo(ServiceDistrictCrudController::class, 'Райони', 'fa fa-map');
         }
-        yield MenuItem::linkTo(ServiceReviewCrudController::class, 'Відгуки клієнтів', 'fa fa-star-half-stroke');
+        if (!\in_array('reviews', $hide, true)) {
+            yield MenuItem::linkTo(ServiceReviewCrudController::class, 'Відгуки клієнтів', 'fa fa-star-half-stroke');
+        }
         yield MenuItem::linkTo(ServiceTeamMemberCrudController::class, 'Команда', 'fa fa-people-group');
         yield MenuItem::linkTo(ServicePostCrudController::class, 'Блог', 'fa fa-pen');
         // сторінки від кореня (вакансії, ліцензії) — лише на сайтах, де пак увімкнув app.pages
