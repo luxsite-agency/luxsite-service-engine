@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Entity\ServiceWork;
+use App\Repository\ServiceCityRepository;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
@@ -34,6 +35,10 @@ class ServiceWorkCrudController extends AbstractCrudController
     /** У списку виноситься наперед: назва роботи, а не місто */
     private const INDEX_PRIMARY = 'titleUk';
 
+    public function __construct(private readonly ServiceCityRepository $cities)
+    {
+    }
+
     public static function getEntityFqcn(): string
     {
         return ServiceWork::class;
@@ -41,23 +46,29 @@ class ServiceWorkCrudController extends AbstractCrudController
 
     public function configureCrud(Crud $crud): Crud
     {
+        // назву розділу може змінити пак (app.admin_menu.works_label): на сайті клініки це просто «Фото»
+        $label = ((array) $this->getParameter('app.admin_menu'))['works_label'] ?? 'Наші роботи';
+
         return $crud
-            ->setEntityLabelInSingular('Наша робота')
-            ->setEntityLabelInPlural('Наші роботи')
+            ->setEntityLabelInSingular($label === 'Наші роботи' ? 'Наша робота' : $label)
+            ->setEntityLabelInPlural($label)
             ->setDefaultSort(['position' => 'ASC', 'id' => 'DESC'])
             ->setSearchFields(['titleUk', 'titleRu', 'captionUk', 'captionRu'])
             ->setHelp(
                 'index',
                 'Власні фото з об’єктів. Показуються на сторінках послуг і в галереї. '
-                . 'Порожнє місто = фото видно на всіх чотирьох сайтах, порожня послуга = на всіх сторінках послуг.'
+                . ($this->severalCities() ? 'Порожнє місто = фото видно на всіх чотирьох сайтах, порожня послуга = на всіх сторінках послуг.' : 'Порожня послуга = фото видно на всіх сторінках послуг.')
             )
             ->setEntityPermission('ROLE_MODERATOR');
     }
 
     public function configureFilters(Filters $filters): Filters
     {
+        if ($this->severalCities()) {
+            $filters->add(EntityFilter::new('city', 'Місто'));
+        }
+
         return $filters
-            ->add(EntityFilter::new('city', 'Місто'))
             ->add(EntityFilter::new('item', 'Послуга'))
             ->add(BooleanFilter::new('active', 'Активна'));
     }
@@ -89,8 +100,10 @@ class ServiceWorkCrudController extends AbstractCrudController
         yield TextField::new('captionRu', 'Уточнення ru')->hideOnIndex()->setColumns(6);
 
         yield FormField::addFieldset('Де показувати');
-        yield AssociationField::new('city', 'Місто')->hideOnIndex()->setColumns(6)
-            ->setHelp('Порожньо = фото видно на всіх чотирьох сайтах. Ставте місто лише тоді, коли кадр упізнаваний саме там.');
+        if ($this->severalCities()) {
+            yield AssociationField::new('city', 'Місто')->hideOnIndex()->setColumns(6)
+                ->setHelp('Порожньо = фото видно на всіх чотирьох сайтах. Ставте місто лише тоді, коли кадр упізнаваний саме там.');
+        }
         yield AssociationField::new('item', 'Послуга')->hideOnIndex()->setColumns(6)
             ->setHelp('Сторінка послуги, де фото показується першим. Порожньо = загальний кадр для всіх послуг і галереї.');
         yield IntegerField::new('position', 'Порядок')->setColumns(6)
@@ -135,9 +148,17 @@ class ServiceWorkCrudController extends AbstractCrudController
             ->onlyOnForms();
         yield TextField::new('beforeAlt', 'Alt фото «до»')->hideOnIndex()->setRequired(false);
 
-        yield AssociationField::new('city', 'Місто')->onlyOnIndex()
-            ->formatValue(static fn ($v, $e) => $e->getCity()?->getNameNomUk() ?? 'усі міста');
+        if ($this->severalCities()) {
+            yield AssociationField::new('city', 'Місто')->onlyOnIndex()
+                ->formatValue(static fn ($v, $e) => $e->getCity()?->getNameNomUk() ?? 'усі міста');
+        }
         yield AssociationField::new('item', 'Послуга')->onlyOnIndex()
             ->formatValue(static fn ($v, $e) => $e->getItem()?->getTitleUk() ?? 'усі послуги');
+    }
+
+    /** На сайті одного міста колонка, фільтр і поле «Місто» зайві */
+    private function severalCities(): bool
+    {
+        return $this->cities->count([]) > 1;
     }
 }

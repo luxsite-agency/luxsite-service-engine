@@ -77,6 +77,10 @@ class DashboardController extends AbstractDashboardController
 
     public function configureMenuItems(): iterable
     {
+        // пункти, які сайту не потрібні, вимикає пак (app.admin_menu)
+        $menu = (array) $this->getParameter('app.admin_menu');
+        $hide = (array) ($menu['hide'] ?? []);
+
         yield MenuItem::linkToDashboard('Дашборд', 'fa fa-home');
 
         yield MenuItem::section('Контент');
@@ -88,7 +92,9 @@ class DashboardController extends AbstractDashboardController
             yield MenuItem::linkTo(ServiceCategoryCityCrudController::class, 'Категорії: тексти по містах', 'fa fa-city');
         }
         yield MenuItem::linkTo(ServicePriceCrudController::class, 'Прайс', 'fa fa-coins');
-        yield MenuItem::linkTo(ServiceDistrictCrudController::class, 'Райони', 'fa fa-map');
+        if (!\in_array('districts', $hide, true)) {
+            yield MenuItem::linkTo(ServiceDistrictCrudController::class, 'Райони', 'fa fa-map');
+        }
         yield MenuItem::linkTo(ServiceReviewCrudController::class, 'Відгуки клієнтів', 'fa fa-star-half-stroke');
         yield MenuItem::linkTo(ServiceTeamMemberCrudController::class, 'Команда', 'fa fa-people-group');
         yield MenuItem::linkTo(ServicePostCrudController::class, 'Блог', 'fa fa-pen');
@@ -96,12 +102,14 @@ class DashboardController extends AbstractDashboardController
         if ($this->getParameter('app.pages')) {
             yield MenuItem::linkTo(ServicePageCrudController::class, 'Сторінки', 'fa fa-file-lines');
         }
-        yield MenuItem::linkTo(ServiceWorkCrudController::class, 'Наші роботи', 'fa fa-camera');
+        yield MenuItem::linkTo(ServiceWorkCrudController::class, $menu['works_label'] ?? 'Наші роботи', 'fa fa-camera');
 
-        yield MenuItem::section('Калькулятор');
-        yield MenuItem::linkTo(ServiceCalcTypeCrudController::class, 'Типи: базові ціни', 'fa fa-broom');
-        yield MenuItem::linkTo(ServiceCalcTypeCityCrudController::class, 'Типи: ціни по містах', 'fa fa-city');
-        yield MenuItem::linkTo(ServiceCalcFactorCrudController::class, 'Коефіцієнти', 'fa fa-percent');
+        if (!\in_array('calculator', $hide, true)) {
+            yield MenuItem::section('Калькулятор');
+            yield MenuItem::linkTo(ServiceCalcTypeCrudController::class, 'Типи: базові ціни', 'fa fa-broom');
+            yield MenuItem::linkTo(ServiceCalcTypeCityCrudController::class, 'Типи: ціни по містах', 'fa fa-city');
+            yield MenuItem::linkTo(ServiceCalcFactorCrudController::class, 'Коефіцієнти', 'fa fa-percent');
+        }
         // Додаткові опції калькулятора переїхали в «Прайс»: один рядок - і
         // таблиця на сторінці послуги, і позиція в розрахунку. Стара таблиця
         // лишається кодом як запасний варіант, але з меню прибрана, щоб не
