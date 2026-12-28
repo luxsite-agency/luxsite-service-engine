@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Admin;
 
+use App\Repository\ServiceCityRepository;
 use App\Repository\ServiceSiteRepository;
 use App\Security\GoogleOAuthConfig;
 use App\Settings\AdminBranding;
@@ -28,6 +29,7 @@ class DashboardController extends AbstractDashboardController
         private readonly AdminBranding $branding,
         private readonly GoogleOAuthConfig $googleOAuth,
         private readonly ServiceSiteRepository $sites,
+        private readonly ServiceCityRepository $cities,
         private readonly AdminUrlGeneratorInterface $adminUrls,
     ) {
     }
@@ -80,8 +82,11 @@ class DashboardController extends AbstractDashboardController
         yield MenuItem::section('Контент');
         yield MenuItem::linkTo(ServiceCategoryCrudController::class, 'Категорії послуг', 'fa fa-folder-tree');
         yield MenuItem::linkTo(ServiceItemCrudController::class, 'Послуги', 'fa fa-screwdriver-wrench');
-        yield MenuItem::linkTo(ServiceItemCityCrudController::class, 'Послуги: тексти по містах', 'fa fa-city');
-        yield MenuItem::linkTo(ServiceCategoryCityCrudController::class, 'Категорії: тексти по містах', 'fa fa-city');
+        // тексти по містах потрібні лише там, де міст кілька: на сайті одного міста працюють базові тексти
+        if ($this->cities->count([]) > 1) {
+            yield MenuItem::linkTo(ServiceItemCityCrudController::class, 'Послуги: тексти по містах', 'fa fa-city');
+            yield MenuItem::linkTo(ServiceCategoryCityCrudController::class, 'Категорії: тексти по містах', 'fa fa-city');
+        }
         yield MenuItem::linkTo(ServicePriceCrudController::class, 'Прайс', 'fa fa-coins');
         yield MenuItem::linkTo(ServiceDistrictCrudController::class, 'Райони', 'fa fa-map');
         yield MenuItem::linkTo(ServiceReviewCrudController::class, 'Відгуки клієнтів', 'fa fa-star-half-stroke');
