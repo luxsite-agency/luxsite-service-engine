@@ -39,7 +39,9 @@ class DashboardController extends AbstractDashboardController
         // «Вхід через Google не налаштовано» — по кожному активному сайту, з посиланням на його налаштування (лише адміну)
         $sites = $this->sites->findAllActive();
         $google = [];
-        foreach ($sites as $site) {
+        // сайту з відгуками лише з Google Business Profile форма «Залишити відгук» не потрібна (app.admin_menu.hide: google_reviews)
+        $hide = (array) (((array) $this->getParameter('app.admin_menu'))['hide'] ?? []);
+        foreach (\in_array('google_reviews', $hide, true) ? [] : $sites as $site) {
             if (!$this->googleOAuth->isConfigured($site)) {
                 $google[] = [
                     'site' => \count($sites) > 1 ? $site->getName() : null,
@@ -48,7 +50,7 @@ class DashboardController extends AbstractDashboardController
             }
         }
 
-        return $this->render('admin/dashboard.html.twig', ['google_warnings' => $google, 'admin_title' => $this->branding->title()]);
+        return $this->render('admin/dashboard.html.twig', ['google_warnings' => $google, 'admin_title' => $this->branding->title(), 'single_city' => $this->branding->singleSite() && $this->cities->count([]) <= 1]);
     }
 
     public function configureDashboard(): Dashboard

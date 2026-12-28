@@ -9,7 +9,11 @@
     <div class="alert alert-warning" data-google-warning>{{ 'dashboard.google_warning'|trans({'%site%': g.site ? ' (' ~ g.site ~ ')' : ''}, 'admin') }}
         {% if is_granted('ROLE_ADMIN') %} <a href="{{ g.url }}" class="alert-link">{{ 'dashboard.google_link'|trans({}, 'admin') }}</a>{% endif %}</div>
     {% endfor %}
+    {% if single_city|default(false) %}
+    <p>Розділи - у меню ліворуч.</p>
+    {% else %}
     <p>Платформа сервісних сайтів: {{ 'now'|date('d.m.Y') }}.</p>
     <p>Розділи - у меню ліворуч. Новий бренд = «Сайти-бренди», нове місто бренду  -
         «Міста сервісів» (хост + контакти + тексти головної), ключі й коди сайту — «Налаштування сайту».</p>
+    {% endif %}
 {% endblock %}
